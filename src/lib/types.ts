@@ -84,11 +84,23 @@ export type Dish = {
   category: DishCategory
   protein_tag: string | null
   photos: string[]
+  active: boolean
+}
+
+/** Macros por prato E tamanho (migration 20261202100000).
+ *
+ *  Não fica em `dishes` porque o valor MUDA com o tamanho — o Frango teriyaki
+ *  tem 415 kcal no Small e 630 no Large. Um campo só fazia quem pede Large ler
+ *  o número de outra pessoa, e o site da LifeBox mostra os dois.
+ *
+ *  `number` com decimal: a planilha tem 4,5 g de proteína. */
+export type DishNutrition = {
+  dish_id: string
+  size_id: string
   calories: number | null
   protein_g: number | null
   carbs_g: number | null
   fat_g: number | null
-  active: boolean
 }
 
 export type Menu = {

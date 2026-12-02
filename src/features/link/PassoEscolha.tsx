@@ -242,6 +242,13 @@ export function PassoPratos({
   const tamanhosCustom = catalogo.sizes.filter((s) =>
     catalogo.custom_prices.some((c) => c.size_id === s.id))
 
+  /* De que tamanho o cartao mostra os macros. No plano, do tamanho escolhido —
+   * um so para o pedido inteiro. No Personalizado, de todos os que estao a
+   * venda, porque a pessoa pede Small e Large do mesmo prato. */
+  const tamanhosDoCartao = custom
+    ? tamanhosCustom
+    : catalogo.sizes.filter((s) => s.id === escolha.size_id)
+
   // ------------------------------------------------- a trava desta etapa
   // Antes: `refeicoes + breakfasts > 0` — UM item em QUALQUER categoria
   // liberava o botão. Era por isso que dava para seguir com 4 de 5 refeições
@@ -326,14 +333,30 @@ export function PassoPratos({
               </div>
             )}
 
-            {d.calories !== null && (
-              <div className="flex gap-2.5 text-[10.5px] text-ink-3 tnum">
-                <span>Cal <strong>{d.calories}</strong></span>
-                {d.protein_g !== null && <span>Prot <strong>{d.protein_g}g</strong></span>}
-                {d.carbs_g !== null && <span>Carbs <strong>{d.carbs_g}g</strong></span>}
-                {d.fat_g !== null && <span>Fat <strong>{d.fat_g}g</strong></span>}
-              </div>
-            )}
+            {/* Macros do TAMANHO que a pessoa escolheu. No plano o tamanho é um
+                só para o pedido inteiro (§5.1), então sai uma linha sem rótulo;
+                no Personalizado ela pede Small e Large do mesmo prato, então
+                cada linha diz de qual tamanho é.
+
+                Mostrar um número sem dizer o tamanho seria pior que não
+                mostrar: o cliente conferiria a dieta pelo valor errado. */}
+            {tamanhosDoCartao.map((s) => {
+              // `?? []` porque o front e o banco não sobem no mesmo segundo: com
+              // a migration ainda não aplicada o servidor não manda `nutrition`,
+              // e `undefined.find` derrubaria o cartão NA TELA DO CLIENTE. Sem
+              // nutrição a linha some, que é o que ele já via antes.
+              const n = (d.nutrition ?? []).find((x) => x.size_id === s.id)
+              if (!n || n.calories === null) return null
+              return (
+                <div key={s.id} className="flex gap-2.5 text-[10.5px] text-ink-3 tnum">
+                  {custom && <span className="text-ink-muted font-semibold">{s.name}</span>}
+                  <span>Cal <strong>{n.calories}</strong></span>
+                  {n.protein_g !== null && <span>Prot <strong>{n.protein_g}g</strong></span>}
+                  {n.carbs_g !== null && <span>Carbs <strong>{n.carbs_g}g</strong></span>}
+                  {n.fat_g !== null && <span>Fat <strong>{n.fat_g}g</strong></span>}
+                </div>
+              )
+            })}
 
             {d.allergens.length > 0 && (
               <div className="text-[10.5px] text-ink-muted">

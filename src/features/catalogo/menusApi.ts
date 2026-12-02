@@ -1,5 +1,5 @@
 import { supabase } from '../../lib/supabase'
-import type { Dish, DishCategory, Menu } from '../../lib/types'
+import type { Dish, DishCategory, DishNutrition, Menu, Size } from '../../lib/types'
 
 export type Tag = { id: string; code: string; label_pt: string; icon: string | null; position: number }
 export type Alergeno = { id: string; code: string; label_pt: string; icon: string | null }
@@ -20,6 +20,9 @@ export type Semana = {
 export type DadosMenus = {
   menus: Menu[]
   dishes: Dish[]
+  /** tamanhos ativos, em ordem: a nutrição é uma linha por tamanho */
+  sizes: Size[]
+  nutricao: DishNutrition[]
   menuDishes: MenuDish[]
   tags: Tag[]
   tagLinks: { dish_id: string; tag_id: string }[]
@@ -31,10 +34,12 @@ export type DadosMenus = {
 }
 
 export async function fetchMenus() {
-  const [menus, dishes, menuDishes, tags, tagLinks, alergenos, dishAlergenos, semanas, pedidos] =
+  const [menus, dishes, sizes, nutricao, menuDishes, tags, tagLinks, alergenos, dishAlergenos, semanas, pedidos] =
     await Promise.all([
       supabase.from('menus').select('*').order('cycle_position'),
       supabase.from('dishes').select('*').order('name_pt'),
+      supabase.from('sizes').select('*').eq('active', true).order('position'),
+      supabase.from('dish_nutrition').select('*'),
       supabase.from('menu_dishes').select('*').order('position'),
       supabase.from('dish_tags').select('id, code, label_pt, icon, position').eq('active', true).order('position'),
       supabase.from('dish_tag_links').select('dish_id, tag_id'),
@@ -44,7 +49,7 @@ export async function fetchMenus() {
       supabase.from('orders').select('week_id'),
     ])
 
-  const falha = [menus, dishes, menuDishes, tags, tagLinks, alergenos, dishAlergenos, semanas, pedidos]
+  const falha = [menus, dishes, sizes, nutricao, menuDishes, tags, tagLinks, alergenos, dishAlergenos, semanas, pedidos]
     .find((r) => r.error)
   if (falha?.error) return { data: null, error: { message: falha.error.message } }
 
@@ -53,6 +58,8 @@ export async function fetchMenus() {
     data: {
       menus: (menus.data ?? []) as Menu[],
       dishes: (dishes.data ?? []) as Dish[],
+      sizes: (sizes.data ?? []) as Size[],
+      nutricao: (nutricao.data ?? []) as DishNutrition[],
       menuDishes: (menuDishes.data ?? []) as MenuDish[],
       tags: (tags.data ?? []) as Tag[],
       tagLinks: (tagLinks.data ?? []) as { dish_id: string; tag_id: string }[],
@@ -76,11 +83,18 @@ export type PratoParaSalvar = {
   desc_en: string | null
   category: DishCategory
   protein_tag: string | null
+  photos: string[]
+}
+
+/** Uma linha por tamanho. Linha inteira em branco não é gravada — prato sem
+ *  macro cadastrado é o caso normal, e gravar quatro nulos faria a tela do
+ *  link mostrar "Cal —" em vez de esconder a linha. */
+export type NutricaoParaSalvar = {
+  size_id: string
   calories: number | null
   protein_g: number | null
   carbs_g: number | null
   fat_g: number | null
-  photos: string[]
 }
 
 /** Salva o prato e refaz os vínculos de tag e alérgeno.
@@ -93,6 +107,7 @@ export async function salvarPrato(
   tagIds: string[],
   alergenoIds: string[],
   menuId?: string,
+  nutricao?: NutricaoParaSalvar[],
 ) {
   const { data, error } = prato.id
     ? await supabase.from('dishes').update(prato).eq('id', prato.id).select('id').single()
@@ -100,6 +115,22 @@ export async function salvarPrato(
   if (error) return { error: { message: error.message } }
 
   const dishId = (data as { id: string }).id
+
+  // Nutrição por tamanho. `undefined` é "não mexer" — a segunda chamada do
+  // FormPrato, a que só grava o caminho da foto, não tem por que reescrever
+  // macro nenhum.
+  if (nutricao) {
+    const d = await supabase.from('dish_nutrition').delete().eq('dish_id', dishId)
+    if (d.error) return { error: { message: d.error.message } }
+    const linhas = nutricao
+      .filter((n) => n.calories !== null || n.protein_g !== null ||
+                     n.carbs_g !== null || n.fat_g !== null)
+      .map((n) => ({ ...n, dish_id: dishId }))
+    if (linhas.length) {
+      const r = await supabase.from('dish_nutrition').insert(linhas)
+      if (r.error) return { error: { message: r.error.message } }
+    }
+  }
 
   await supabase.from('dish_tag_links').delete().eq('dish_id', dishId)
   if (tagIds.length) {

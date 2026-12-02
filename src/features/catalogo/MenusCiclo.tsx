@@ -38,7 +38,7 @@ export function MenusCiclo({ podeEditar }: { podeEditar: boolean }) {
   if (error) return <ErrorState message={error} onRetry={reload} />
   if (!data || !contexto) return null
 
-  const { menus, dishes, menuDishes, tags, tagLinks } = data
+  const { menus, dishes, menuDishes, tags, tagLinks, sizes, nutricao } = data
   const menuId = menuAberto ?? contexto.menuEditavelId ?? menus[0]?.id ?? null
   const menu = menus.find((m) => m.id === menuId) ?? null
   const travado = menuId === contexto.menuEmExecucaoId && contexto.temPedidos
@@ -133,6 +133,8 @@ export function MenusCiclo({ podeEditar }: { podeEditar: boolean }) {
                 noMenu={noMenu}
                 tags={tags}
                 tagLinks={tagLinks}
+                sizes={sizes}
+                nutricao={nutricao}
                 podeEditar={podeEditar && !travado}
                 onEditar={setEditandoPrato}
                 onAlternar={async (prato, ativar) => {
@@ -215,13 +217,15 @@ function CartaoMenu({
 }
 
 function ColunaCategoria({
-  rotulo, pratos, noMenu, tags, tagLinks, podeEditar, onEditar, onAlternar,
+  rotulo, pratos, noMenu, tags, tagLinks, sizes, nutricao, podeEditar, onEditar, onAlternar,
 }: {
   rotulo: string
   pratos: Dish[]
   noMenu: (id: string) => boolean
   tags: DadosMenus['tags']
   tagLinks: DadosMenus['tagLinks']
+  sizes: DadosMenus['sizes']
+  nutricao: DadosMenus['nutricao']
   podeEditar: boolean
   onEditar: (d: Dish) => void
   onAlternar: (d: Dish, ativar: boolean) => void
@@ -268,9 +272,19 @@ function ColunaCategoria({
                         {t!.icon} {t!.code}
                       </span>
                     ))}
-                    {p.calories !== null && (
-                      <span className="text-[10px] text-ink-muted self-center tnum">{p.calories} cal</span>
-                    )}
+                    {/* caloria de CADA tamanho, com o código do lado. Um número
+                        só não diz de qual tamanho é — e os dois diferem muito:
+                        415 no Small contra 630 no Large no mesmo prato. */}
+                    {sizes.map((s) => {
+                      const n = nutricao.find((x) => x.dish_id === p.id && x.size_id === s.id)
+                      if (n?.calories == null) return null
+                      return (
+                        <span key={s.id} title={`${s.name}: ${n.calories} cal`}
+                          className="text-[10px] text-ink-muted self-center tnum">
+                          {s.code} {n.calories} cal
+                        </span>
+                      )
+                    })}
                   </div>
                 </div>
                 {podeEditar && (

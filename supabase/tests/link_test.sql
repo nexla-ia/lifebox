@@ -37,8 +37,15 @@ begin
   insert into extra_prices (plan_id, size_id, item_kind, unit_price_cents)
     values (v_plan, v_s, 'meal', 1200);
 
-  insert into dishes (name_pt, name_en, category, calories)
-    values ('Prato link', 'Link dish', 'classico', 500) returning id into v_d1;
+  insert into dishes (name_pt, name_en, category)
+    values ('Prato link', 'Link dish', 'classico') returning id into v_d1;
+  -- macros por TAMANHO (migration 20261202100000): o mesmo prato tem numero
+  -- diferente no Small e no Large, e e isso que a tela tem de mostrar.
+  insert into dish_sizes (dish_id, size_id)
+    select v_d1, id from sizes where active;
+  insert into dish_nutrition (dish_id, size_id, calories, protein_g, carbs_g, fat_g)
+    values (v_d1, (select id from sizes where code = 'S'), 500, 38, 31, 15),
+           (v_d1, (select id from sizes where code = 'L'), 760, 50, 49, 25);
   insert into dishes (name_pt, name_en, category)
     values ('Fora do menu', 'Off menu', 'classico') returning id into v_d2;
 
@@ -95,9 +102,31 @@ begin
   perform assert_eq(
     (select count(*)::int from jsonb_array_elements(r->'dishes') d
       where d->>'name_en' = 'Off menu'), 0, 'prato fora do menu nao vai');
+  -- a nutricao vai junto E vem por tamanho. Um numero so por prato fazia quem
+  -- pedia Large ler a caloria do Small: 500 contra 760 no mesmo prato.
   perform assert_eq(
-    (select (d->>'calories')::int from jsonb_array_elements(r->'dishes') d
-      where d->>'name_en' = 'Link dish'), 500, 'nutricao vai junto (tela 6b)');
+    (select jsonb_array_length(d->'nutrition') from jsonb_array_elements(r->'dishes') d
+      where d->>'name_en' = 'Link dish'), 2, 'nutricao vai junto, um por tamanho (tela 6b)');
+  perform assert_eq(
+    (select (n->>'calories')::numeric
+       from jsonb_array_elements(r->'dishes') d,
+            jsonb_array_elements(d->'nutrition') n
+      where d->>'name_en' = 'Link dish'
+        and n->>'size_id' = (select id::text from sizes where code = 'S')),
+    500::numeric, 'Small le o valor do Small');
+  perform assert_eq(
+    (select (n->>'calories')::numeric
+       from jsonb_array_elements(r->'dishes') d,
+            jsonb_array_elements(d->'nutrition') n
+      where d->>'name_en' = 'Link dish'
+        and n->>'size_id' = (select id::text from sizes where code = 'L')),
+    760::numeric, 'Large le o do Large, nao o do Small');
+  -- e a ordem segue sizes.position, nao a ordem de insercao: a tela usa a
+  -- primeira linha quando a pessoa ainda nao escolheu tamanho
+  perform assert_eq(
+    (select (d->'nutrition'->0->>'calories')::numeric
+       from jsonb_array_elements(r->'dishes') d where d->>'name_en' = 'Link dish'),
+    500::numeric, 'o primeiro e o tamanho de menor position');
   perform assert_eq(
     (select (a->>'requires_plan')::boolean from jsonb_array_elements(r->'addons') a
       where a->>'name_en' = 'Link juice'), true, 'adicional que exige plano (§5.4)');

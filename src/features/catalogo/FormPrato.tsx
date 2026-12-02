@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
-import { apenasDigitos } from '../../lib/numero'
+import { apenasDecimal } from '../../lib/numero'
 import type { Dish, DishCategory } from '../../lib/types'
-import { enviarFoto, salvarPrato, type DadosMenus } from './menusApi'
+import { enviarFoto, salvarPrato, type DadosMenus, type NutricaoParaSalvar } from './menusApi'
 
 /* Cadastro de prato. Ref: protótipo 5e.
  *
@@ -16,6 +16,9 @@ const CATEGORIAS: { id: DishCategory; rotulo: string }[] = [
 ]
 
 const PROTEINAS = ['frango', 'carne', 'peru', 'porco', 'seafood', 'ovos', 'vegetariano']
+
+type Macros = { cal: string; prot: string; carb: string; gord: string }
+const VAZIO: Macros = { cal: '', prot: '', carb: '', gord: '' }
 
 type Props = {
   dados: DadosMenus
@@ -33,10 +36,22 @@ export function FormPrato({ dados, prato, menuId, menuNome, onCancelar, onSalvo 
   const [descEn, setDescEn] = useState(prato?.desc_en ?? '')
   const [categoria, setCategoria] = useState<DishCategory>(prato?.category ?? 'classico')
   const [proteina, setProteina] = useState(prato?.protein_tag ?? '')
-  const [cal, setCal] = useState(prato?.calories?.toString() ?? '')
-  const [prot, setProt] = useState(prato?.protein_g?.toString() ?? '')
-  const [carb, setCarb] = useState(prato?.carbs_g?.toString() ?? '')
-  const [gord, setGord] = useState(prato?.fat_g?.toString() ?? '')
+  /* Macros por TAMANHO. A chave é o id do tamanho, e os valores ficam como
+   * TEXTO enquanto a pessoa digita — campo numérico que guarda número troca
+   * "4," por 4 no meio da digitação e a vírgula não entra nunca. */
+  const [macros, setMacros] = useState<Record<string, Macros>>(() => {
+    const inicial: Record<string, Macros> = {}
+    for (const s of dados.sizes) {
+      const n = dados.nutricao.find((x) => x.dish_id === prato?.id && x.size_id === s.id)
+      inicial[s.id] = {
+        cal: n?.calories?.toString() ?? '',
+        prot: n?.protein_g?.toString() ?? '',
+        carb: n?.carbs_g?.toString() ?? '',
+        gord: n?.fat_g?.toString() ?? '',
+      }
+    }
+    return inicial
+  })
   const [foto, setFoto] = useState<string | null>(prato?.photos?.[0] ?? null)
   const [arquivo, setArquivo] = useState<File | null>(null)
   const [tagIds, setTagIds] = useState<string[]>(
@@ -61,12 +76,24 @@ export function FormPrato({ dados, prato, menuId, menuNome, onCancelar, onSalvo 
       setErro('Nome em PT e em EN são obrigatórios: a cozinha lê o PT, o cliente lê o EN.')
       return
     }
-    for (const [rotulo, v] of [['Cal', cal], ['Prot', prot], ['Carbs', carb], ['Fat', gord]] as const) {
-      if (v.trim() !== '' && (!Number.isFinite(Number(v)) || Number(v) < 0)) {
-        setErro(`Valor inválido em ${rotulo}: "${v}"`)
-        return
+    for (const s of dados.sizes) {
+      const m = macros[s.id] ?? VAZIO
+      for (const [rot, v] of [['Cal', m.cal], ['Prot', m.prot],
+                              ['Carbs', m.carb], ['Fat', m.gord]] as const) {
+        if (v.trim() !== '' && (!Number.isFinite(Number(v)) || Number(v) < 0)) {
+          setErro(`Valor inválido em ${rot} do ${s.name}: "${v}"`)
+          return
+        }
       }
     }
+    const nutricao: NutricaoParaSalvar[] = dados.sizes.map((s) => {
+      const m = macros[s.id] ?? VAZIO
+      return {
+        size_id: s.id,
+        calories: numero(m.cal), protein_g: numero(m.prot),
+        carbs_g: numero(m.carb), fat_g: numero(m.gord),
+      }
+    })
 
     setSalvando(true)
     const { error, dishId } = await salvarPrato(
@@ -76,11 +103,9 @@ export function FormPrato({ dados, prato, menuId, menuNome, onCancelar, onSalvo 
         desc_pt: descPt.trim() || null, desc_en: descEn.trim() || null,
         category: categoria,
         protein_tag: proteina || null,
-        calories: numero(cal), protein_g: numero(prot),
-        carbs_g: numero(carb), fat_g: numero(gord),
         photos: foto ? [foto] : [],
       },
-      tagIds, alergIds, menuId,
+      tagIds, alergIds, menuId, nutricao,
     )
 
     if (error) { setErro(error.message); setSalvando(false); return }
@@ -103,8 +128,6 @@ export function FormPrato({ dados, prato, menuId, menuNome, onCancelar, onSalvo 
         { id: dishId, name_pt: namePt.trim(), name_en: nameEn.trim(),
           desc_pt: descPt.trim() || null, desc_en: descEn.trim() || null,
           category: categoria, protein_tag: proteina || null,
-          calories: numero(cal), protein_g: numero(prot),
-          carbs_g: numero(carb), fat_g: numero(gord),
           photos: r.url ? [r.url] : [] },
         tagIds, alergIds,
       )
@@ -202,25 +225,38 @@ export function FormPrato({ dados, prato, menuId, menuNome, onCancelar, onSalvo 
 
       <div className="border-t border-line-soft pt-3">
         <span className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
-          Informação nutricional · por porção
+          Informação nutricional · por tamanho
         </span>
-        <div className="grid grid-cols-4 gap-2 mt-1.5">
-          {([['Cal', cal, setCal], ['Prot (g)', prot, setProt],
-             ['Carbs (g)', carb, setCarb], ['Fat (g)', gord, setGord]] as const).map(([r, v, set]) => (
-            <label key={r}>
-              <span className="text-[10.5px] text-ink-muted font-semibold">{r}</span>
-              <input
-                aria-label={r}
-                inputMode="numeric"
-                className={`${campo} tnum`}
-                value={v}
-                onChange={(e) => set(apenasDigitos(e.target.value))}
-              />
-            </label>
-          ))}
-        </div>
-        <p className="text-[10.5px] text-ink-muted mt-1">
-          Aparece no cartão do prato, no link público. Deixe em branco se ainda não souber.
+        {/* Uma linha por tamanho: o mesmo prato tem número diferente no Small e
+            no Large, e o cliente vê o do tamanho que ele escolheu. */}
+        {dados.sizes.map((s) => {
+          const m = macros[s.id] ?? VAZIO
+          const muda = (campoM: keyof Macros, v: string) =>
+            setMacros({ ...macros, [s.id]: { ...m, [campoM]: apenasDecimal(v, 1) } })
+          return (
+            <div key={s.id} className="mt-2">
+              <span className="text-[10.5px] font-semibold text-ink-2">{s.name}</span>
+              <div className="grid grid-cols-4 gap-2 mt-1">
+                {([['Cal', 'cal'], ['Prot (g)', 'prot'],
+                   ['Carbs (g)', 'carb'], ['Fat (g)', 'gord']] as const).map(([r, k]) => (
+                  <label key={k}>
+                    <span className="text-[10.5px] text-ink-muted font-semibold">{r}</span>
+                    <input
+                      aria-label={`${r} ${s.name}`}
+                      inputMode="decimal"
+                      className={`${campo} tnum`}
+                      value={m[k]}
+                      onChange={(e) => muda(k, e.target.value)}
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+          )
+        })}
+        <p className="text-[10.5px] text-ink-muted mt-1.5">
+          Aparece no cartão do prato, no link público, no tamanho que o cliente
+          escolheu. Deixe em branco se ainda não souber.
         </p>
       </div>
 

@@ -1,0 +1,67 @@
+{
+  "_fonte": "Planilha 'Nutritional Facts menu 2026' da LifeBox (contact@lifeboxfoods.com), lida do Google Drive em 02/12/2026.",
+  "_observacoes": [
+    "As abas Menu C e Menu D existem e estao VAZIAS na origem (so o cabecalho). O PDF que chegou por aqui foi a exportacao da aba Menu D, por isso veio em branco.",
+    "Os pratos do Menu Brasileiro NAO tem macros na planilha, nos dois menus. Entram sem nutricao ate a LifeBox preencher.",
+    "A planilha traz macros SEPARADOS por tamanho (Small e Large). A tabela dishes guarda UM conjunto so, em integer: 'Bolo de coco com laranja sem gluten' tem 4.5 e 29.5 g, que arredondariam.",
+    "foto_drive_id e o id do arquivo no Drive da LifeBox. Em 02/12/2026 esses arquivos NAO estavam compartilhados: get_file_metadata devolve 'Requested entity was not found'."
+  ],
+  "menus": [
+    {
+      "aba": "Menu A",
+      "pratos": [
+        {"categoria": "classico", "name_pt": "Frango com mostarda, arroz jasmine e brócolis", "name_en": "Mustard Chicken with Jasmine Rice and Broccoli", "small": {"kcal": 365, "prot": 39, "carb": 35, "gord": 7}, "large": {"kcal": 550, "prot": 54, "carb": 55, "gord": 12}, "foto_drive_id": "1ZrP0xo1bKAjHEdqyrYLjYt6ddnZHsjBJ"},
+        {"categoria": "classico", "name_pt": "Lasanha de berinjela à bolonhesa", "name_en": "Eggplant Lasagna with Beef Bolognese", "small": {"kcal": 429, "prot": 39, "carb": 14, "gord": 18}, "large": {"kcal": 620, "prot": 41, "carb": 18, "gord": 22}, "foto_drive_id": "1vYKZR59m85fbdUua3HUSg8eSdfUvZpk0"},
+        {"categoria": "classico", "name_pt": "Carne moída com purê de batata e brócolis", "name_en": "Ground Beef with Mashed Potatoes and Broccoli", "small": {"kcal": 400, "prot": 36, "carb": 24, "gord": 17}, "large": {"kcal": 580, "prot": 50, "carb": 39, "gord": 24}, "foto_drive_id": "1qv6r5TFRJic28_1lmmR1qr96oh_MSOr3"},
+        {"categoria": "classico", "name_pt": "Tilápia assada com arroz integral, quinoa e vegetais", "name_en": "Baked Tilapia with Brown Rice, Quinoa and Vegetables", "small": {"kcal": 342, "prot": 31, "carb": 20, "gord": 6}, "large": {"kcal": 530, "prot": 43, "carb": 33, "gord": 9}, "foto_drive_id": "1qdxLqgRyMYNNwBFExa3WOKm6H93Y_NYP"},
+        {"categoria": "classico", "name_pt": "Espaguete com turkey à bolonhesa", "name_en": "Spaghetti with Turkey Bolognese", "small": {"kcal": 495, "prot": 38, "carb": 44, "gord": 19}, "large": {"kcal": 785, "prot": 55, "carb": 75, "gord": 30}, "foto_drive_id": "1F1_O-dxPy1PWbum2geLGBz1yVgib2LdY"},
+        {"categoria": "classico", "name_pt": "Panqueca de frango com creme de milho", "name_en": "Chicken Crepe with Creamy Corn Sauce", "small": {"kcal": 385, "prot": 38, "carb": 24, "gord": 14}, "large": {"kcal": 770, "prot": 76, "carb": 48, "gord": 28}, "foto_drive_id": "1SFuwV0dKnCt9DwKK6nEXsXBEkDB6tB1v"},
+        {"categoria": "classico", "name_pt": "Escondidinho de abóbora com frango", "name_en": "Shredded Chicken and Butternut Squash Bake", "small": {"kcal": 270, "prot": 33, "carb": 12, "gord": 10}, "large": {"kcal": 445, "prot": 50, "carb": 23, "gord": 17}, "foto_drive_id": "12QRjTov3Zk_vdL_96OvkYgeDCRdCsVEv"},
+        {"categoria": "classico", "name_pt": "Salmão assado com purê de batata, abobrinha e cenoura", "name_en": "Baked Salmon with Mashed Potatoes, Zucchini and Carrots", "small": {"kcal": 475, "prot": 38, "carb": 22, "gord": 25}, "large": {"kcal": 695, "prot": 52, "carb": 42, "gord": 35}, "foto_drive_id": "1bwViET5haPpZBxXTvS_XEBjDbMla5YMm"},
+        {"categoria": "classico", "name_pt": "Porco desfiado com purê de batata e couve-de-bruxelas", "name_en": "Shredded Pork Loin with Mashed Potatoes and Brussels Sprouts", "small": {"kcal": 375, "prot": 34, "carb": 27, "gord": 13}, "large": {"kcal": 525, "prot": 47, "carb": 40, "gord": 19}, "foto_drive_id": "10MYcgjr7J7Kg_84bvQJEh2NAD0vBGBKO"},
+        {"categoria": "classico", "name_pt": "Frango teriyaki com arroz integral e vegetais", "name_en": "Teriyaki Chicken with Brown Rice and Mixed Vegetables", "small": {"kcal": 415, "prot": 38, "carb": 31, "gord": 15}, "large": {"kcal": 630, "prot": 50, "carb": 49, "gord": 25}, "foto_drive_id": "1bPLNuvN4_nNluFe_IoBf4v2EQim8L77E"},
+
+        {"categoria": "brasileiro", "name_pt": "Frango com mostarda, arroz, feijão e brócolis", "name_en": "Mustard Chicken with Rice, Beans and Broccoli", "small": null, "large": null, "foto_drive_id": "1CextrJW4n_fnRvS4aXJO1rLMWxcJuiY5"},
+        {"categoria": "brasileiro", "name_pt": "Carne moída, arroz, feijão e repolho refogado", "name_en": "Ground Beef with Rice, Beans and Sautéed Cabbage", "small": null, "large": null, "foto_drive_id": "14bdWjTIF9FyD7DE_UKnNX5k9SKrAmcot"},
+        {"categoria": "brasileiro", "name_pt": "Tilápia assada, arroz, feijão e brócolis", "name_en": "Baked Tilapia with Rice, Beans and Broccoli", "small": null, "large": null, "foto_drive_id": "1Rgyd5xDGBaa5w52-XA_T6xgzixoKYq_y"},
+        {"categoria": "brasileiro", "name_pt": "Porco desfiado com arroz, feijão e couve-de-bruxelas", "name_en": "Shredded Pork Loin with Rice, Beans and Brussels Sprouts", "small": null, "large": null, "foto_drive_id": "1yE9fBQwb7BWhwJ53PztTjWHJ9Sr_ilBD"},
+        {"categoria": "brasileiro", "name_pt": "Peito de frango grelhado, arroz, feijão e mix de vegetais", "name_en": "Grilled Chicken Breast with Rice, Beans and Mixed Vegetables", "small": null, "large": null, "foto_drive_id": "1oU25wsMkUtg7QTr0xdzVaqBDuKKke63F"},
+
+        {"categoria": "breakfast", "name_pt": "Muffin de banana sem glúten com gotas de chocolate", "name_en": "Gluten-Free Chocolate Chip Banana Muffin", "small": {"kcal": 180, "prot": 2, "carb": 20, "gord": 10}, "large": {"kcal": 361, "prot": 4, "carb": 42, "gord": 22}, "foto_drive_id": "1N_B4JqmZDND-Cd6vtFVuAodj60Mfz2t5"},
+        {"categoria": "breakfast", "name_pt": "Torta de aveia com queijo e peito de peru", "name_en": "Savory Oat Pie with Turkey Breast and Cheese", "small": {"kcal": 237, "prot": 12, "carb": 11, "gord": 16}, "large": {"kcal": 394, "prot": 20, "carb": 18, "gord": 27}, "foto_drive_id": "1LhJPs_NaC7gCO2g-z4qk-W6L5u0qLzer"},
+        {"categoria": "breakfast", "name_pt": "Copinhos de ovos com bacon e queijo", "name_en": "Bacon and Cheese Egg Cups", "small": {"kcal": 179, "prot": 16, "carb": 1, "gord": 12}, "large": {"kcal": 359, "prot": 32, "carb": 2, "gord": 24}, "foto_drive_id": "1rdiiocVKBLpysFHLdVDtdWP_AsJopx3i"},
+        {"categoria": "breakfast", "name_pt": "Omelete de frango com queijo", "name_en": "Chicken and Cheese Omelet", "small": {"kcal": 300, "prot": 36, "carb": 8, "gord": 13}, "large": {"kcal": 440, "prot": 50, "carb": 12, "gord": 20}, "foto_drive_id": "1JvkGoY2y2uAPHj4BRG5Cp6ZF0p6kpMT2"},
+        {"categoria": "breakfast", "name_pt": "Sanduíche de pesto, tomate e mussarela", "name_en": "Pesto, Tomato and Mozzarella Sandwich", "small": {"kcal": 203, "prot": 10, "carb": 20, "gord": 10}, "large": {"kcal": 405, "prot": 20, "carb": 40, "gord": 19}, "foto_drive_id": "1XX-uLi1NPrm1iogS312LhEZ1Fnl9iN1g"}
+      ]
+    },
+    {
+      "aba": "Menu B",
+      "pratos": [
+        {"categoria": "classico", "name_pt": "Salmão assado com pesto cremoso e legumes", "name_en": "Baked Salmon with Creamy Pesto and Mixed Vegetables", "small": {"kcal": 515, "prot": 39, "carb": 14, "gord": 33}, "large": {"kcal": 655, "prot": 52, "carb": 18, "gord": 41}, "foto_drive_id": "1aEOOseTFcftLtcDWRqwdjetenmqnZZZn"},
+        {"categoria": "classico", "name_pt": "Sopa de abóbora com quinoa e frango desfiado", "name_en": "Butternut Squash Soup with Quinoa and Shredded Chicken", "small": {"kcal": 290, "prot": 36, "carb": 23, "gord": 6}, "large": {"kcal": 425, "prot": 53, "carb": 34, "gord": 8}, "foto_drive_id": "1qmPFbhdzFoC-UsEjHXhkBS-3XB3EGO5I"},
+        {"categoria": "classico", "name_pt": "Sobrecoxa assada com ervas, creme de abóbora, arroz integral e aspargos", "name_en": "Herb-Roasted Chicken Thigh with Butternut Squash Sauce, Brown Rice and Asparagus", "small": {"kcal": 380, "prot": 32, "carb": 34, "gord": 13}, "large": {"kcal": 570, "prot": 45, "carb": 54, "gord": 19}, "foto_drive_id": "1dY5f8CK6cL--xJwZIlNkvTPk2eLabU97"},
+        {"categoria": "classico", "name_pt": "Feijoada saudável com arroz integral, couve, vinagrete e laranja", "name_en": "Black Bean and Pork Stew with Brown Rice, Collard Greens, Vinaigrette and Orange", "small": {"kcal": 425, "prot": 35, "carb": 55, "gord": 7}, "large": {"kcal": 690, "prot": 56, "carb": 92, "gord": 11}, "foto_drive_id": "1SavoU1Y1O67VRZugiZyDQF-Rxvs46dfE"},
+        {"categoria": "classico", "name_pt": "Porco desfiado com batatas assadas com ervas e espinafre", "name_en": "Shredded Pork Loin with Herb-Roasted Potatoes and Spinach", "small": {"kcal": 390, "prot": 35, "carb": 26, "gord": 17}, "large": {"kcal": 565, "prot": 49, "carb": 40, "gord": 24}, "foto_drive_id": "19t2Oy7vF_LcNeGOck46Ys91dKkhCk8bH"},
+        {"categoria": "classico", "name_pt": "Carne desfiada com purê de batata-doce e espinafre", "name_en": "Shredded Beef with Mashed Sweet Potatoes and Spinach", "small": {"kcal": 355, "prot": 35, "carb": 24, "gord": 14}, "large": {"kcal": 495, "prot": 48, "carb": 34, "gord": 19}, "foto_drive_id": "1glJZv47O3Wo17W8gA--e_ps0y44IpaL9"},
+        {"categoria": "classico", "name_pt": "Tilápia assada com quinoa, molho de limão e vegetais", "name_en": "Baked Tilapia with Quinoa, Lemon Sauce and Mixed Vegetables", "small": {"kcal": 330, "prot": 36, "carb": 29, "gord": 8}, "large": {"kcal": 465, "prot": 49, "carb": 40, "gord": 12}, "foto_drive_id": "1aiwbBgd5Y_eHPVZc3a5rQ8yX8uxCunDI"},
+        {"categoria": "classico", "name_pt": "Estrogonofe de carne com arroz integral e brócolis", "name_en": "Beef Stroganoff with Brown Rice and Broccoli", "small": {"kcal": 425, "prot": 36, "carb": 33, "gord": 16}, "large": {"kcal": 660, "prot": 51, "carb": 54, "gord": 25}, "foto_drive_id": "1l8SM2ZYUKZgdxJ2CjtTSIP2IPwOyZKBc"},
+        {"categoria": "classico", "name_pt": "Frango assado com creme de espinafre, arroz jasmine e legumes", "name_en": "Roasted Chicken with Creamed Spinach, Jasmine Rice and Mixed Vegetables", "small": {"kcal": 390, "prot": 41, "carb": 38, "gord": 7}, "large": {"kcal": 590, "prot": 56, "carb": 61, "gord": 11}, "foto_drive_id": "1ohoTIOXvm0XShzYDjMOhHwCeKZeqoI3m"},
+        {"categoria": "classico", "name_pt": "Penne Alfredo com frango e brócolis", "name_en": "Chicken and Broccoli Penne Alfredo", "small": {"kcal": 407, "prot": 41, "carb": 39, "gord": 7}, "large": {"kcal": 670, "prot": 63, "carb": 60, "gord": 15}, "foto_drive_id": "1F5v2LZbGRPOWV8sAzBvmD_avJOMXACuh"},
+
+        {"categoria": "brasileiro", "name_pt": "Peito de frango assado, arroz, feijão e mix de vegetais", "name_en": "Roasted Chicken Breast with Rice, Beans and Mixed Vegetables", "small": null, "large": null, "foto_drive_id": "1jWnI_F8S7wOWsOWpDwm1nSdB-dGmyEbg"},
+        {"categoria": "brasileiro", "name_pt": "Carne desfiada, arroz, feijão e brócolis", "name_en": "Shredded Beef with Rice, Beans and Broccoli", "small": null, "large": null, "foto_drive_id": "1OOK2wz4Vmery88tHhETln4YldOephFmE"},
+        {"categoria": "brasileiro", "name_pt": "Sobrecoxa assada com vegetais, arroz e feijão", "name_en": "Roasted Chicken Thigh with Vegetables, Rice and Beans", "small": null, "large": null, "foto_drive_id": "1TtnYUqqnYrYlsPNY7xHzWWOjKAiTwqsc"},
+        {"categoria": "brasileiro", "name_pt": "Porco desfiado, arroz, feijão e espinafre", "name_en": "Shredded Pork with Rice, Beans and Spinach", "small": null, "large": null, "foto_drive_id": "10_cJfmz91Q_MaF0uDoJJVK0RYNMs2pvz"},
+        {"categoria": "brasileiro", "name_pt": "Tilápia assada, arroz, feijão e aspargos", "name_en": "Baked Tilapia with Rice, Beans and Asparagus", "small": null, "large": null, "foto_drive_id": "129WmG8n78mP-JyGidgu_SUO_KeQ4kI8Y"},
+
+        {"categoria": "breakfast", "name_pt": "Panquecas de banana com frutas e mel", "name_en": "Banana Pancakes with Berries and Honey", "small": {"kcal": 345, "prot": 13, "carb": 58, "gord": 9}, "large": {"kcal": 489, "prot": 19, "carb": 78, "gord": 13}, "foto_drive_id": "1KnCGA5Kcq4L2_VG3GUOj5_SOiViVHNzk"},
+        {"categoria": "breakfast", "name_pt": "Torta de frango com aveia sem glúten", "name_en": "Gluten-Free Savory Chicken and Oat Pie", "small": {"kcal": 249, "prot": 18, "carb": 10, "gord": 15}, "large": {"kcal": 415, "prot": 30, "carb": 16, "gord": 25}, "foto_drive_id": "1949ymFiULMr3GdnG75eIfkwLjCUaCqtf"},
+        {"categoria": "breakfast", "name_pt": "Bolo de coco com laranja sem glúten", "name_en": "Gluten-Free Orange and Coconut Cake", "small": {"kcal": 300, "prot": 4.5, "carb": 29.5, "gord": 19}, "large": {"kcal": 499, "prot": 7.5, "carb": 49, "gord": 31}, "foto_drive_id": "1pzuyN6GKoVjmZz5joRMBltathEF9MS1_"},
+        {"categoria": "breakfast", "name_pt": "Quesadilla de frango, queijo e espinafre", "name_en": "Chicken, Cheese and Spinach Quesadilla", "small": {"kcal": 235, "prot": 24, "carb": 16, "gord": 7}, "large": {"kcal": 353, "prot": 36, "carb": 24, "gord": 11}, "foto_drive_id": "1MiN9VkB00Eao3kA0Y3VqRKjLyTmERf61"},
+        {"categoria": "breakfast", "name_pt": "Sanduíche de peito de peru com cottage", "name_en": "Turkey Breast and Cottage Cheese Sandwich", "small": {"kcal": 144, "prot": 10, "carb": 19, "gord": 3}, "large": {"kcal": 273, "prot": 17, "carb": 37, "gord": 6}, "foto_drive_id": "15IQS_TQfobBgzBmTpIgVHcPHcSGJ022H"}
+      ]
+    },
+    { "aba": "Menu C", "pratos": [] },
+    { "aba": "Menu D", "pratos": [] }
+  ]
+}

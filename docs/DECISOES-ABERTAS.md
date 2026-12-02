@@ -370,6 +370,37 @@ Os adicionais também estão sem foto (0 de 6). Por isso o link mostra o quadro
 cinza de "sem foto": não é falha do sistema, é campo em branco. As fotos do
 site de vocês servem — o upload é na própria tela do prato.
 
+### O que chegou em 02/12/2026, e o que ainda falta
+
+Vocês compartilharam a planilha **"Nutritional Facts menu 2026"**. Ela resolve
+boa parte do item, e deixa três coisas pendentes:
+
+**1. As abas Menu C e Menu D estão vazias.** Só o cabeçalho. O PDF que chegou
+por WhatsApp era a exportação da aba Menu D, por isso veio em branco — não foi
+problema de envio. O ciclo roda **quatro** menus (§4), e a planilha tem dois.
+
+> **O que fizemos enquanto isso:** o Menu A entra também no Menu 3 e o Menu B no
+> Menu 4, repetidos. Assim nenhuma semana abre o link sem prato — o que
+> aconteceria, sem aviso nenhum, nas semanas de 14/12 e 21/12. Quando vocês
+> preencherem C e D, é só avisar que trocamos.
+
+**2. Os 10 pratos do Menu Brasileiro estão sem macros**, nos dois menus. Os
+pratos entram assim mesmo e o cartão simplesmente não mostra a linha de
+nutrição. É só preencher na planilha ou na tela do prato.
+
+**3. As fotos não estão compartilhadas.** A planilha traz o link de cada uma
+(40 fotos, todas as do Drive de vocês), mas os arquivos em si não abrem para
+fora — o Drive responde "arquivo não encontrado" para quem não é vocês.
+
+> **O que resolve:** compartilhar com a Nexla a **pasta** onde essas 40 fotos
+> estão, com permissão de leitura. Com isso a gente baixa e sobe todas de uma
+> vez. Sem isso, cada foto tem de ser enviada à mão pela tela do prato.
+
+E uma observação que não é problema, é escolha de vocês: a planilha dá macros
+**separados para Small e para Large** (o Frango teriyaki tem 415 kcal no Small e
+630 no Large). O sistema guardava um número só por prato — foi mudado para
+guardar os dois, e o cliente passa a ver o do tamanho que ele escolheu.
+
 ---
 
 ## 19. Breakfast e refeição viraram etapas separadas ✅ feito

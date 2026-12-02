@@ -33,6 +33,14 @@ export type PlanoLink = {
 
 export type Rotulo = { code: string; label_pt: string; label_en: string; icon: string | null }
 
+export type NutricaoLink = {
+  size_id: string
+  calories: number | null
+  protein_g: number | null
+  carbs_g: number | null
+  fat_g: number | null
+}
+
 export type PratoLink = {
   id: string
   name_pt: string
@@ -41,10 +49,12 @@ export type PratoLink = {
   desc_en: string | null
   category: 'classico' | 'brasileiro' | 'breakfast'
   photo: string | null
-  calories: number | null
-  protein_g: number | null
-  carbs_g: number | null
-  fat_g: number | null
+  /** macros por TAMANHO, em ordem de `sizes.position`.
+   *
+   *  Era um conjunto só por prato, e quem pedia Large lia o número do Small —
+   *  415 kcal contra 630 no mesmo prato. O site da LifeBox mostra os dois,
+   *  então a diferença chegaria ao cliente. Migration 20261202100000. */
+  nutrition: NutricaoLink[]
   sizes: string[]
   tags: Rotulo[]
   allergens: Rotulo[]

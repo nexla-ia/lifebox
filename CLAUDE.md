@@ -150,6 +150,22 @@ as porções viravam breakfast extra e o erro mudava de assunto. Verde por meses
 vermelho no primeiro `db:reset`. Toda escolha de fixture leva `order by` e a
 categoria explícita.
 
+## Testes unitários
+
+`npm run test` (Vitest). **Rode de `C:\lifebox`, com C maiúsculo.**
+
+Partindo de `c:\lifebox`, os sete arquivos falham **todos** em `describe`, com
+`Cannot read properties of undefined (reading 'config')` — e falham igual num
+teste de duas linhas, com config mínima e sem os plugins do projeto. Não é o
+código nem a instalação: o Windows aceita as duas letras, o Node gera URL de
+módulo diferente para cada uma, e o arquivo de teste acaba importando uma
+instância do Vitest enquanto o runner registrou o estado na outra.
+
+Custou uma tarde: reinstalei `node_modules`, apaguei o cache do Vite, troquei a
+versão do Vitest e tentei voltar para a 4 — nada disso tinha a ver. O sinal que
+economiza o tempo é o teste mínimo falhando: se `expect(1+1).toBe(2)` não roda,
+o problema não é do projeto.
+
 ## Verificação de tipos
 
 `npm run typecheck`, **nunca `npx tsc --noEmit` solto**. O `tsconfig.json` da
@@ -813,6 +829,49 @@ noutro ciclo.
 Fotos vão para o bucket `dish-photos` (migration 0800): leitura pública, porque
 o link público é sem sessão; escrita só para a equipe. O upload acontece
 **depois** de o prato ter id, para o caminho no Storage nunca colidir.
+
+## Informação nutricional
+
+**É por prato E tamanho** (`dish_nutrition`, migration 20261202100000), não por
+prato. A planilha que a LifeBox mantém traz os dois: o Frango teriyaki tem 415
+kcal no Small e 630 no Large. Com um campo só, quem pedia Large lia o número de
+outra pessoa — e o site dela mostra os dois, então a diferença chegaria ao
+cliente. É a mesma forma que o preço já tem, e pelo mesmo motivo: o valor muda
+com o tamanho.
+
+`numeric`, não `int`: a planilha tem 4,5 g de proteína e 29,5 g de carboidrato.
+Arredondar valor que a cliente digitou é mudar o cadastro dela sem avisar.
+
+O cartão do link mostra a linha do tamanho ESCOLHIDO. No Personalizado, onde a
+mesma pessoa pede Small e Large do mesmo prato, sai uma linha por tamanho **com
+o nome do tamanho do lado** — número de macro sem dizer de qual porção é seria
+pior que não mostrar, porque alguém confere a dieta por ele.
+
+As quatro colunas antigas de `dishes` foram embora na mesma migration: duas
+respostas para "quantas calorias tem este prato" não dariam erro nenhum, só um
+número velho na tela.
+
+## Catálogo da cliente
+
+`supabase/tools/importar_catalogo.{sh,sql}` carrega o catálogo da planilha
+"Nutritional Facts menu 2026", transcrita em `catalogo_lifebox_2026.json`.
+**Não é migration** — é operação, e roda de novo a cada planilha nova.
+
+- Prato que sai do catálogo é **desativado, nunca apagado**: `order_items.dish_id`
+  não tem cascade e o DELETE falharia calado. O histórico não se perde de todo
+  jeito, porque o pedido guarda nome e preço em snapshot (§2).
+- Casa por `(name_pt, categoria)` **entre os ativos**, e por isso roda duas vezes
+  sem duplicar. Só entre os ativos importa: "Feijoada saudável…" existe no
+  catálogo velho e no da planilha, e o velho tem pedido preso nele.
+- A planilha tem **dois menus cheios** (A e B) e dois vazios (C e D), e o ciclo
+  do §4 roda quatro. A entra no Menu 1 e no 3, B no 2 e no 4 — senão a semana
+  que cair em 3 ou 4 abre o link sem prato nenhum, calada.
+- Os 10 pratos do **Menu Brasileiro vêm sem macros** na planilha, nos dois
+  menus. Entram sem nutrição e o cartão esconde a linha.
+
+Mexer em `menu_dishes` de menu que já teve pedido é seguro: a folha da cozinha e
+a matriz saem de `order_items`, que tem snapshot. O que `menu_dishes` decide é o
+que o link oferece **na semana corrente**.
 
 ## Pedido Personalizado (§5.3)
 
