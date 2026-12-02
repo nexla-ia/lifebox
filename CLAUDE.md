@@ -873,6 +873,30 @@ Mexer em `menu_dishes` de menu que já teve pedido é seguro: a folha da cozinha
 a matriz saem de `order_items`, que tem snapshot. O que `menu_dishes` decide é o
 que o link oferece **na semana corrente**.
 
+**As fotos vêm do Drive, em dois passos** (`fotos_do_drive.py` e depois
+`fotos_para_o_storage.py`). Separados de propósito: queda de rede no download
+deixaria metade do catálogo com foto e metade sem.
+
+- **Reduzir não é capricho.** As fotos da cliente são PNG de 1024×1536 com até
+  3 MB, e o cartão mostra 20 pratos por página — seriam **60 MB** no celular do
+  cliente antes de aparecer o primeiro prato. A 900px de largura e JPEG 82 os
+  80,8 MB viraram **4,7 MB**, e ainda cobre tela retina num cartão de ~380px. A
+  foto vai inteira, só menor: o corte 4:3 é do CSS (`object-cover`), e cortar na
+  origem tiraria a chance de reenquadrar depois.
+- O caminho no Storage é `<dish_id>/planilha-2026.jpg`, **nome fixo** com
+  upsert. A tela usa timestamp porque a pessoa troca a foto à mão; aqui o
+  arquivo é sempre o mesmo da planilha, e nome fixo deixa rodar de novo sem
+  empilhar órfão no bucket.
+- Quando o Drive recusa o download ele responde **200 com uma página HTML**.
+  Por isso o script abre cada arquivo com o Pillow antes de aceitar: sem isso o
+  catálogo ficaria com 40 arquivos que o navegador não abre, e isso só
+  apareceria na tela do cliente.
+- Os arquivos ficam em `.private/fotos/`, que o `.gitignore` já cobre — são
+  80 MB e o Drive da cliente já os guarda.
+
+Feito em 02/12/2026: 40 de 40, conferidas pelo endpoint anônimo (as 20 da
+semana corrente com foto, e a URL pública abrindo sem sessão).
+
 ## Pedido Personalizado (§5.3)
 
 O servidor sempre soube fazer — `fn_price_order` com `kind = 'custom'` cobra

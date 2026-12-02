@@ -60,10 +60,19 @@ test.describe('menus do ciclo', () => {
       await page.getByLabel(/Nome PT/).fill(`Prato ${sufixo}`)
       await page.getByLabel(/Nome EN/).fill(`Dish ${sufixo}`)
       await page.getByLabel('Descrição PT').fill('Descrição de teste')
-      await page.getByLabel('Cal').fill('448')
-      await page.getByLabel('Prot (g)').fill('33')
-      await page.getByLabel('Carbs (g)').fill('44')
-      await page.getByLabel('Fat (g)').fill('14')
+      /* Macros por TAMANHO (migration 20261202100000). Números DIFERENTES de
+       * propósito: com um conjunto só por prato, qualquer valor passava nos
+       * dois, e era exatamente esse o defeito — quem pedia Large lia a caloria
+       * do Small. O decimal também é de propósito: a planilha da cliente tem
+       * 4,5 g de proteína, e a coluna era `int`. */
+      await page.getByLabel('Cal Small').fill('448')
+      await page.getByLabel('Prot (g) Small').fill('4.5')
+      await page.getByLabel('Carbs (g) Small').fill('44')
+      await page.getByLabel('Fat (g) Small').fill('14')
+      await page.getByLabel('Cal Large').fill('690')
+      await page.getByLabel('Prot (g) Large').fill('7.5')
+      await page.getByLabel('Carbs (g) Large').fill('66')
+      await page.getByLabel('Fat (g) Large').fill('21')
 
       // tag e alérgeno vêm do seed base
       await page.getByRole('button', { name: /Sem glúten/ }).click()
@@ -73,7 +82,10 @@ test.describe('menus do ciclo', () => {
 
       const item = noCatalogo(page, `Prato ${sufixo}`)
       await expect(item).toBeVisible({ timeout: 20_000 })
-      await expect(item).toContainText('448 cal')
+      // os DOIS tamanhos aparecem, cada um com o código do lado: um número
+      // sozinho não diz de qual porção é
+      await expect(item).toContainText('S 448 cal')
+      await expect(item).toContainText('L 690 cal')
       await expect(item).toContainText('GF')
 
       // §5.5: o prato entra ativo no menu aberto
@@ -82,9 +94,17 @@ test.describe('menus do ciclo', () => {
       // persistiu?
       await page.reload()
       await page.getByRole('button', { name: 'Menus do ciclo' }).click()
-      await expect(
-        noCatalogo(page, `Prato ${sufixo}`),
-      ).toBeVisible({ timeout: 20_000 })
+      const depois = noCatalogo(page, `Prato ${sufixo}`)
+      await expect(depois).toBeVisible({ timeout: 20_000 })
+      await expect(depois).toContainText('S 448 cal')
+      await expect(depois).toContainText('L 690 cal')
+
+      // e o decimal sobreviveu à ida ao banco. `int` arredondaria 4,5 para 4 ou
+      // 5 sem dar erro nenhum, mudando o cadastro da cliente em silêncio.
+      await depois.getByRole('button', { name: 'Editar', exact: true }).click()
+      await expect(page.getByLabel('Prot (g) Small')).toHaveValue('4.5')
+      await expect(page.getByLabel('Prot (g) Large')).toHaveValue('7.5')
+      await expect(page.getByLabel('Cal Large')).toHaveValue('690')
     }
   })
 

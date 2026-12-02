@@ -375,9 +375,10 @@ site de vocês servem — o upload é na própria tela do prato.
 Vocês compartilharam a planilha **"Nutritional Facts menu 2026"**. Ela resolve
 boa parte do item, e deixa três coisas pendentes:
 
-**1. As abas Menu C e Menu D estão vazias.** Só o cabeçalho. O PDF que chegou
-por WhatsApp era a exportação da aba Menu D, por isso veio em branco — não foi
-problema de envio. O ciclo roda **quatro** menus (§4), e a planilha tem dois.
+**1. As abas Menu C e Menu D estão vazias**, e vocês confirmaram que é porque
+ainda estão montando — está tudo certo, era só confirmar. (O PDF que chegou por
+WhatsApp era a exportação da aba Menu D; veio em branco por isso, não por falha
+de envio.) O ciclo roda **quatro** menus (§4), e a planilha tem dois.
 
 > **O que fizemos enquanto isso:** o Menu A entra também no Menu 3 e o Menu B no
 > Menu 4, repetidos. Assim nenhuma semana abre o link sem prato — o que
@@ -388,13 +389,15 @@ problema de envio. O ciclo roda **quatro** menus (§4), e a planilha tem dois.
 pratos entram assim mesmo e o cartão simplesmente não mostra a linha de
 nutrição. É só preencher na planilha ou na tela do prato.
 
-**3. As fotos não estão compartilhadas.** A planilha traz o link de cada uma
-(40 fotos, todas as do Drive de vocês), mas os arquivos em si não abrem para
-fora — o Drive responde "arquivo não encontrado" para quem não é vocês.
+**3. As fotos: resolvido no mesmo dia.** ✅ Vocês compartilharam a pasta
+"LifeBox · Fotos dos Menus" e as **40 fotos já estão no sistema**, ligadas aos
+pratos. O link público mostra todas.
 
-> **O que resolve:** compartilhar com a Nexla a **pasta** onde essas 40 fotos
-> estão, com permissão de leitura. Com isso a gente baixa e sobe todas de uma
-> vez. Sem isso, cada foto tem de ser enviada à mão pela tela do prato.
+> Elas foram reduzidas para a web: eram PNG de até 3 MB cada, e o cartão mostra
+> 20 pratos por página — seriam 60 MB para o cliente baixar no celular antes de
+> ver o primeiro prato. Ficaram com a mesma imagem, só mais leves: 80,8 MB no
+> total viraram 4,7 MB. Quando vocês mandarem as fotos dos Menus C e D, é o
+> mesmo caminho e não dá trabalho nenhum.
 
 E uma observação que não é problema, é escolha de vocês: a planilha dá macros
 **separados para Small e para Large** (o Frango teriyaki tem 415 kcal no Small e
