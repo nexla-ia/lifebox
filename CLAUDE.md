@@ -337,6 +337,16 @@ de blocos de largura percentual e nunca estoura, então o verde não dizia nada.
 Hoje espera `.skeleton` e `aria-busy` zerarem. Conferido falhando com a nav
 antiga, que acusa "Overview estoura 102px" e nomeia os elementos.
 
+**Grade de uma coluna se mede pelo conteúdo mais largo, e `truncate` não
+entra nessa conta.** Em 03/12/2026 o Overview passou a estourar 50px no
+celular sem ninguém mexer nele: um prato do catálogo novo ("Salmão assado com
+purê de batata, abobrinha e cenoura") entrou no Top pratos, e o nome inteiro,
+numa linha, esticou a coluna da grade — e com ela todos os blocos. O
+`truncate` só corta quando a largura já está decidida. O conserto é `min-w-0`
+no `Bloco`; o teste acusou o gráfico de receita, que só estava na borda, então
+**o culpado nem sempre é quem o teste nomeia**. Dado novo quebra layout: este
+passou meses verde porque os nomes velhos eram curtos.
+
 A barra lateral tem `id="menu-lateral"`, e é por ele que os testes a leem:
 `locator('nav')` casava com DOIS elementos no Overview e no Config, que têm
 `<nav>` próprio para as abas — passava ou estourava conforme qual montasse

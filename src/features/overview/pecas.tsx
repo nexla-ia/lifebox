@@ -100,8 +100,16 @@ export function Delta({ pct }: { pct: number }) {
 export function Bloco({
   titulo, nota, children, acao,
 }: { titulo: string; nota?: ReactNode; children: ReactNode; acao?: ReactNode }) {
+  // `min-w-0` não é enfeite. No celular a grade tem UMA coluna automática, que
+  // se mede pelo maior conteúdo dos blocos — e o `truncate` só corta quando a
+  // largura já está decidida, então o nome inteiro do prato mais longo entra
+  // nessa medida. "Salmão assado com purê de batata, abobrinha e cenoura"
+  // (catálogo de 02/12/2026) esticou a coluna para 405px e levou TODOS os
+  // blocos junto; o teste de celular acusou o gráfico de receita, que só
+  // estava na borda. Com min-w-0 a coluna fica na largura da tela e o nome é
+  // cortado onde deve.
   return (
-    <section className="bg-surface border border-line rounded-xl px-4 py-3 flex flex-col gap-2">
+    <section className="min-w-0 bg-surface border border-line rounded-xl px-4 py-3 flex flex-col gap-2">
       <header className="flex items-center gap-2 flex-wrap">
         <h2 className="text-[12.5px] font-bold text-brand">{titulo}</h2>
         <div className="flex-1" />
