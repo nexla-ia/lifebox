@@ -115,7 +115,7 @@ tomada antes de a operação depender disso.
 
 ## Rodar a suíte SQL contra o Supabase
 
-Os dez testes ficam dentro de `begin; … rollback;`, então `db:test` com
+Os onze testes ficam dentro de `begin; … rollback;`, então `db:test` com
 `DATABASE_URL` apontando para o Supabase **não grava nada** — e é uma bateria
 diferente da local, não a mesma de novo. **Nunca `db:reset` lá**: aquele apaga.
 
@@ -129,6 +129,12 @@ de saber que o banco é o que o repositório diz: md5 de `pg_get_functiondef` de
 toda função, `relrowsecurity` de toda tabela, colunas, `security_invoker` das
 views e a lista de policies, dos dois lados, e `comm` entre eles. Em 09/11/2026
 deu 521 linhas idênticas nos dois sentidos.
+
+Tire o `
+` antes do md5 — `replace(pg_get_functiondef(oid), chr(13), '')`.
+Migration colada no SQL Editor a partir do Windows grava CRLF **dentro** do
+corpo da função: mesmo comportamento, hash diferente, e o teste acusa
+divergência onde não há (03/12/2026, `fn_planos_em_uso` e `fn_remover_plano`).
 
 **Teste que quebra quando a cliente usa a tela não prova regra, prende
 cadastro.** `semanas_test.sql` fixava "quinta 18:00" no código e falhava contra
@@ -913,6 +919,28 @@ que vai para o servidor.
 
 O resumo escreve o tamanho na linha. Sem isso o mesmo prato em S e em L aparece
 como duas linhas iguais com preços diferentes.
+
+## Retirar plano
+
+**Desativar é o caminho; apagar é a válvula.** O plano tinha `active` desde a
+primeira migration e o link já o respeitava, mas a linha só tinha "Editar" —
+o plano criado por engano ficava no topo do catálogo para sempre (relato da
+cliente, 03/12/2026). Desativado, ele sai do link, da tela de pedido e da
+tabela de extras, e continua no Catálogo, apagado e no fim, para poder voltar.
+
+Apagar só aparece para plano **inativo e sem pedido** (`fn_remover_plano`, o
+mesmo papel de `fn_remover_usuario`). Pedido **cancelado** também segura: a
+chave estrangeira não sabe de status. A tela pede `fn_planos_em_uso` junto com
+o catálogo para saber de antemão — senão ofereceria um botão que o servidor
+recusa, que é o beco sem saída de que ela reclamou. Plano com pedido diz
+quantos o seguram.
+
+O UPDATE de `active` confere a linha que voltou (`definirPlanoAtivo`), e
+`planos_test.sql` prende o porquê: a Operação recebe **zero linhas, sem erro**.
+
+**Ordem de deploy:** a tela chama `fn_planos_em_uso` ao abrir. Push antes da
+migration no Supabase derruba o Catálogo inteiro no estado de erro até alguém
+aplicá-la. Migration primeiro, push depois.
 
 ## Preço na tela de Catálogo
 

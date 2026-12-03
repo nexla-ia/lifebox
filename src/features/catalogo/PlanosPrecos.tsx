@@ -3,7 +3,10 @@ import { apenasDecimal, apenasDigitos } from '../../lib/numero'
 import { money } from '../../lib/supabase'
 import { finalPriceCents, moneyInput, parseMoney } from '../../lib/precos'
 import type { ExtraKind, Plan, Size } from '../../lib/types'
-import { saveCustomPrice, saveExtraPrice, savePlan, savePlanPrice, type Catalogo } from './api'
+import {
+  definirPlanoAtivo, removerPlano, saveCustomPrice, saveExtraPrice, savePlan, savePlanPrice,
+  type Catalogo,
+} from './api'
 import { EmptyState } from '../../ui/states'
 
 /* Preços do catálogo. Ref: protótipo 5a (Administrador) e 5b (Operação).
@@ -18,8 +21,10 @@ import { EmptyState } from '../../ui/states'
 type Props = { catalogo: Catalogo; podeEditar: boolean; onSaved: () => void }
 
 export function PlanosPrecos({ catalogo, podeEditar, onSaved }: Props) {
-  const { sizes, plans, planPrices, extraPrices, customPrices, settings } = catalogo
+  const { sizes, plans, planPrices, extraPrices, customPrices, settings, usoPlanos } = catalogo
   const [criandoPlano, setCriandoPlano] = useState(false)
+  // Extra é preço de pedido NOVO; plano inativo não recebe pedido novo.
+  const ativos = plans.filter((p) => p.active)
 
   const precoDe = (plan: string, size: string) =>
     planPrices.find((p) => p.plan_id === plan && p.size_id === size)?.base_price_cents ?? null
@@ -73,7 +78,7 @@ export function PlanosPrecos({ catalogo, podeEditar, onSaved }: Props) {
             <tr>
               <Th className="text-left">Plano</Th>
               {sizes.map((s) => <Th key={s.id} className="text-right w-48">{s.name}</Th>)}
-              {podeEditar && <Th className="w-20" />}
+              {podeEditar && <Th className="w-24" />}
             </tr>
           </thead>
           <tbody>
@@ -84,6 +89,7 @@ export function PlanosPrecos({ catalogo, podeEditar, onSaved }: Props) {
                 sizes={sizes}
                 precoDe={precoDe}
                 settings={settings}
+                uso={usoPlanos[plan.id] ?? { pedidos: 0, clientes: 0 }}
                 podeEditar={podeEditar}
                 onSaved={onSaved}
               />
@@ -93,7 +99,7 @@ export function PlanosPrecos({ catalogo, podeEditar, onSaved }: Props) {
         )}
       </Card>
 
-      {plans.length > 0 && (
+      {ativos.length > 0 && (
       <Card
         titulo="Refeição e breakfast extras"
         nota="Cobrados quando o pedido passa do limite do plano. O unitário muda por faixa: um extra no plano de 10 custa menos que no de 5."   /* §5.2 */
@@ -112,7 +118,7 @@ export function PlanosPrecos({ catalogo, podeEditar, onSaved }: Props) {
             </tr>
           </thead>
           <tbody>
-            {plans.map((plan) => (
+            {ativos.map((plan) => (
               <tr key={plan.id} className="hover:bg-cream/60">
                 <Td className="font-semibold text-ink">{plan.name_pt}</Td>
                 {(['meal', 'breakfast'] as ExtraKind[]).flatMap((k) =>
@@ -159,13 +165,19 @@ export function PlanosPrecos({ catalogo, podeEditar, onSaved }: Props) {
   )
 }
 
+/* Desativar é o caminho principal: sai do link e da tela de pedido, e os
+ * pedidos antigos ficam com o plano deles (§2, snapshot). Apagar só aparece
+ * para plano INATIVO e sem pedido nenhum — é a limpeza do plano criado por
+ * engano, em dois passos de propósito, porque não tem volta. Plano com pedido
+ * diz quantos o seguram, em vez de mostrar um botão que o servidor recusaria. */
 function LinhaPlano({
-  plan, sizes, precoDe, settings, podeEditar, onSaved,
+  plan, sizes, precoDe, settings, uso, podeEditar, onSaved,
 }: {
   plan: Plan
   sizes: Size[]
   precoDe: (p: string, s: string) => number | null
   settings: Catalogo['settings']
+  uso: { pedidos: number; clientes: number }
   podeEditar: boolean
   onSaved: () => void
 }) {
@@ -173,6 +185,27 @@ function LinhaPlano({
   const [valores, setValores] = useState<Record<string, string>>({})
   const [erro, setErro] = useState<string | null>(null)
   const [salvando, setSalvando] = useState(false)
+  const [confirmandoApagar, setConfirmandoApagar] = useState(false)
+  const podeApagar = !plan.active && uso.pedidos === 0
+
+  async function alternarAtivo() {
+    setSalvando(true)
+    setErro(null)
+    const { error } = await definirPlanoAtivo(plan.id, !plan.active)
+    setSalvando(false)
+    if (error) { setErro(error.message); return }
+    onSaved()
+  }
+
+  async function apagar() {
+    setSalvando(true)
+    setErro(null)
+    const { error } = await removerPlano(plan.id)
+    setSalvando(false)
+    setConfirmandoApagar(false)
+    if (error) { setErro(error.message); return }
+    onSaved()
+  }
 
   function abrir() {
     setValores(
@@ -211,13 +244,25 @@ function LinhaPlano({
 
   return (
     <>
-      <tr className="hover:bg-cream/60">
+      <tr className={`hover:bg-cream/60 ${plan.active ? '' : 'opacity-55'}`}>
         <Td className="font-semibold text-ink">
           {plan.name_pt}
+          {!plan.active && (
+            <span className="ml-2 align-middle bg-muted-bg border border-line text-ink-3 rounded-full px-2 py-0.5 text-[10.5px] font-semibold">
+              inativo
+            </span>
+          )}
           <div className="text-[11px] font-normal text-ink-muted">
             {plan.meals_qty} refeições
             {plan.breakfasts_qty > 0 && ` + ${plan.breakfasts_qty} breakfasts`}
           </div>
+          {!plan.active && (
+            <div className="text-[11px] font-normal text-ink-muted">
+              Fora do link e da tela de pedido.
+              {uso.pedidos > 0 && ` Fica no catálogo porque está em ${uso.pedidos} ${
+                uso.pedidos === 1 ? 'pedido' : 'pedidos'} já lançados.`}
+            </div>
+          )}
         </Td>
 
         {sizes.map((s) => {
@@ -266,10 +311,50 @@ function LinhaPlano({
                   {salvando ? 'Salvando…' : 'Salvar'}
                 </button>
               </div>
+            ) : confirmandoApagar ? (
+              <div className="flex flex-col items-end gap-1">
+                <span className="text-[11.5px] text-ink-3">Apagar de vez?</span>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setConfirmandoApagar(false)}
+                    className="text-[12px] text-ink-3 hover:text-ink acao-toque"
+                  >
+                    Não
+                  </button>
+                  <button
+                    onClick={apagar}
+                    disabled={salvando}
+                    className="bg-danger hover:opacity-90 disabled:opacity-60 text-white rounded-md px-3 py-1 text-[12px] font-semibold"
+                  >
+                    {salvando ? 'Apagando…' : 'Sim, apagar'}
+                  </button>
+                </div>
+              </div>
             ) : (
-              <button onClick={abrir} className="text-[12px] text-brand-mid hover:underline acao-toque">
-                Editar
-              </button>
+              <div className="flex flex-col items-end gap-0.5">
+                {plan.active && (
+                  <button onClick={abrir} className="text-[12px] text-brand-mid hover:underline acao-toque">
+                    Editar
+                  </button>
+                )}
+                <button
+                  onClick={alternarAtivo}
+                  disabled={salvando}
+                  aria-label={`${plan.active ? 'Desativar' : 'Reativar'} ${plan.name_pt}`}
+                  className="text-[11.5px] text-ink-3 hover:text-ink acao-toque"
+                >
+                  {plan.active ? 'Desativar' : 'Reativar'}
+                </button>
+                {podeApagar && (
+                  <button
+                    onClick={() => setConfirmandoApagar(true)}
+                    aria-label={`Apagar ${plan.name_pt}`}
+                    className="text-[11.5px] text-danger hover:underline acao-toque"
+                  >
+                    Apagar
+                  </button>
+                )}
+              </div>
             )}
           </Td>
         )}

@@ -64,6 +64,60 @@ test.describe('catálogo', () => {
     }
   })
 
+  /* Relato da cliente, 03/12/2026: o plano criado por engano não tinha como
+   * sair — a linha só tinha "Editar". Confere o EFEITO de cada clique, e que
+   * ele sobrevive ao F5: a policy barra UPDATE com zero linhas e sem erro, e
+   * uma tela que só olhasse a ausência de erro passaria aqui sem mudar nada.
+   * O plano COM pedido (que não pode ser apagado) é coberto em planos_test.sql:
+   * criar pedido aqui seria escrever no banco da cliente sem necessidade. */
+  test('plano criado por engano: desativa, reativa e apaga', async ({ page }) => {
+    const nome = `Engano ${sufixo}`
+    await page.goto('/catalogo')
+
+    await page.getByRole('button', { name: '＋ Novo plano' }).click()
+    await page.getByLabel('Nome (PT) *').fill(nome)
+    await page.getByLabel('Nome (EN) *').fill(`Mistake ${sufixo}`)
+    await page.getByLabel('Refeições no plano *').fill('10')
+    await page.getByRole('button', { name: 'Salvar plano' }).click()
+
+    const planos = () => page.locator('section').filter({ hasText: 'Fresh Plans' })
+    const extras = () => page.locator('section').filter({ hasText: 'Refeição e breakfast extras' })
+    const linha = () => planos().getByRole('row').filter({ hasText: nome })
+    await expect(linha()).toBeVisible({ timeout: 15_000 })
+
+    // ativo e novo: não se apaga direto — primeiro desativa, de propósito
+    await expect(linha().getByRole('button', { name: `Apagar ${nome}`, exact: true })).toHaveCount(0)
+
+    // --- desativar. `exact`: "Desativar X" e "Reativar X" não são prefixo um
+    // do outro, mas a casa já pagou essa armadilha em toggle (montagem.spec).
+    await linha().getByRole('button', { name: `Desativar ${nome}`, exact: true }).click()
+    await expect(linha()).toContainText('inativo', { timeout: 15_000 })
+    await expect(linha()).toContainText('Fora do link e da tela de pedido.')
+    await expect(linha().getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0)
+    // extra é preço de pedido novo; plano inativo não recebe pedido novo
+    await expect(extras().getByRole('row').filter({ hasText: nome })).toHaveCount(0)
+
+    await page.reload()
+    await expect(linha()).toContainText('inativo', { timeout: 15_000 })
+
+    // --- reativar volta tudo
+    await linha().getByRole('button', { name: `Reativar ${nome}`, exact: true }).click()
+    await expect(linha()).not.toContainText('inativo', { timeout: 15_000 })
+    await expect(linha().getByRole('button', { name: 'Editar', exact: true })).toBeVisible()
+    await expect(extras().getByRole('row').filter({ hasText: nome })).toHaveCount(1)
+
+    // --- desativar de novo e apagar, com a confirmação no meio
+    await linha().getByRole('button', { name: `Desativar ${nome}`, exact: true }).click()
+    await linha().getByRole('button', { name: `Apagar ${nome}`, exact: true }).click()
+    await expect(linha()).toContainText('Apagar de vez?')
+    await linha().getByRole('button', { name: 'Sim, apagar', exact: true }).click()
+    await expect(linha()).toHaveCount(0, { timeout: 15_000 })
+
+    await page.reload()
+    await expect(planos().getByRole('row').first()).toBeVisible({ timeout: 15_000 })
+    await expect(linha()).toHaveCount(0)
+  })
+
   test('cria adicional e respeita as chaves de tax, delivery e plano', async ({ page }) => {
     await page.goto('/catalogo')
     {

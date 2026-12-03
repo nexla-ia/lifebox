@@ -11,23 +11,32 @@ export type Catalogo = {
   extraPrices: ExtraPrice[]
   customPrices: CustomUnitPrice[]
   settings: PricingSettings
+  /** Quantos pedidos e clientes apontam para cada plano. É o que decide se
+   *  "Apagar" aparece: sem isso a tela ofereceria o botão e o servidor
+   *  recusaria, que é o beco sem saída de que a cliente reclamou. */
+  usoPlanos: Record<string, { pedidos: number; clientes: number }>
 }
 
 const num = (v: unknown, fallback: number) =>
   typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : fallback
 
 export async function fetchCatalogo(): Promise<{ data: Catalogo | null; error: { message: string } | null }> {
-  const [sizes, plans, planPrices, extraPrices, customPrices, settings] = await Promise.all([
+  const [sizes, plans, planPrices, extraPrices, customPrices, settings, uso] = await Promise.all([
     supabase.from('sizes').select('*').eq('active', true).order('position'),
-    supabase.from('plans').select('*').eq('active', true).order('position'),
+    // TODOS os planos, inclusive os inativos: senão quem desativa por engano
+    // não tem onde reativar. Inativo vai para o fim. As telas que LANÇAM
+    // pedido (Clientes, Pedidos) continuam pedindo só os ativos.
+    supabase.from('plans').select('*')
+      .order('active', { ascending: false }).order('position'),
     supabase.from('plan_prices').select('*'),
     supabase.from('extra_prices').select('*'),
     supabase.from('custom_unit_prices').select('*'),
     supabase.from('settings').select('key, value')
       .in('key', ['tax_rate', 'delivery_fee_cents', 'service_fee_cents']),
+    supabase.rpc('fn_planos_em_uso'),
   ])
 
-  const first = [sizes, plans, planPrices, extraPrices, customPrices, settings].find((r) => r.error)
+  const first = [sizes, plans, planPrices, extraPrices, customPrices, settings, uso].find((r) => r.error)
   if (first?.error) return { data: null, error: { message: first.error.message } }
 
   const cfg = Object.fromEntries((settings.data ?? []).map((s) => [s.key, s.value]))
@@ -45,6 +54,10 @@ export async function fetchCatalogo(): Promise<{ data: Catalogo | null; error: {
         delivery_fee_cents: num(cfg.delivery_fee_cents, 0),
         service_fee_cents: num(cfg.service_fee_cents, 0),
       },
+      usoPlanos: Object.fromEntries(
+        ((uso.data ?? []) as { plan_id: string; pedidos: number; clientes: number }[])
+          .map((u) => [u.plan_id, { pedidos: Number(u.pedidos), clientes: Number(u.clientes) }]),
+      ),
     },
   }
 }
@@ -88,6 +101,19 @@ export const savePlan = (p: Partial<Plan>) =>
   p.id
     ? supabase.from('plans').update(p).eq('id', p.id)
     : supabase.from('plans').insert(p)
+
+/** Devolve erro quando o UPDATE não pegou linha nenhuma. A RLS barra UPDATE
+ *  de quem não é Administrador com ZERO linhas e sem erro — sem conferir o
+ *  que voltou, a tela diria "desativado" e o plano seguiria no link. */
+export async function definirPlanoAtivo(id: string, active: boolean) {
+  const { data, error } = await supabase.from('plans').update({ active }).eq('id', id).select('id')
+  if (error) return { error: { message: error.message } }
+  if (!data?.length) return { error: { message: 'O plano não foi alterado. Só o Administrador mexe em planos.' } }
+  return { error: null }
+}
+
+/** Só passa para plano sem pedido; a recusa (LB409) traz a frase pronta. */
+export const removerPlano = (id: string) => supabase.rpc('fn_remover_plano', { p_plan: id })
 
 export const saveAddon = (a: Partial<Addon>) =>
   a.id
