@@ -21,6 +21,7 @@ export function LinkPublico() {
   if (!data) return null
 
   const base = `${window.location.origin}/pedido`
+  const cardapio = `${window.location.origin}/cardapio`
   const s = data.semana
 
   async function copiar(url: string) {
@@ -76,6 +77,25 @@ export function LinkPublico() {
         <p className="text-[11.5px] text-ink-muted leading-relaxed">
           O mesmo link serve todas as semanas: ele sempre mostra o menu da semana aberta e
           fecha sozinho no cutoff. Não é preciso mandar um link novo toda segunda.
+        </p>
+      </section>
+
+      {/* Pedido da cliente, 07/12/2026: quem só quer olhar não precisa
+          começar pelo telefone. O endereço mora aqui pelo mesmo motivo do
+          link de pedido — senão ninguém sabe que ele existe. */}
+      <section className="bg-surface border border-line rounded-xl px-4 py-4 flex flex-col gap-3">
+        <h2 className="text-[13.5px] font-bold text-brand">Só o cardápio, para quem quer olhar</h2>
+
+        <Endereco rotulo="Cardápio" ajuda="Mostra os pratos da semana sem pedir nenhum dado."
+          url={cardapio} copiado={copiado === cardapio} onCopiar={() => copiar(cardapio)} />
+        <Endereco rotulo="Cardápio em português" ajuda="O mesmo, já em PT."
+          url={`${cardapio}?lang=pt`} copiado={copiado === `${cardapio}?lang=pt`}
+          onCopiar={() => copiar(`${cardapio}?lang=pt`)} />
+
+        <p className="text-[11.5px] text-ink-muted leading-relaxed">
+          Fotos, descrição, informação nutricional de cada tamanho e alérgenos — sem preço,
+          que no pedido depende do tamanho e de entrega ou retirada. O botão "Quero fazer meu
+          pedido" leva para o link de pedido no mesmo idioma.
         </p>
       </section>
 

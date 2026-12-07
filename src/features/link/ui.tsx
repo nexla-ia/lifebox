@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { T, type Idioma } from './i18n'
 
 /* Peças pequenas do link público. Ficam à parte porque o fluxo tem seis
  * telas e todas repetem campo, contador e botão — e porque o link é a única
@@ -150,5 +151,41 @@ export function Foto({ src, alt }: { src: string | null; alt: string }) {
   return (
     <img src={src} alt={alt} loading="lazy"
       className="w-full aspect-[4/3] rounded-lg object-cover bg-muted-bg" />
+  )
+}
+
+/** Moldura do link: marca, faixa da semana e o seletor de idioma. Fica fora do
+ *  AppLayout de propósito — quem abre o link não é da equipe e não tem menu.
+ *  O cardápio aberto usa a mesma: é a mesma vitrine. */
+export function Moldura({
+  lang, onTrocarIdioma, faixa, children,
+}: {
+  lang: Idioma; onTrocarIdioma: () => void
+  faixa?: ReactNode; children: ReactNode
+}) {
+  return (
+    <div className="min-h-dvh bg-cream">
+      <header className="bg-brand text-cream">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
+          <span className="font-bold tracking-wide text-[15px]">
+            LIFE <span className="bg-lime text-brand rounded px-1">✓</span> BOX
+          </span>
+          <div className="flex-1" />
+          <button onClick={onTrocarIdioma}
+            className="border border-cream/40 rounded-lg px-2.5 py-1 text-[11.5px] hover:bg-cream/10">
+            {T[lang].idioma}
+          </button>
+        </div>
+        {faixa && (
+          <div className="max-w-3xl mx-auto px-4 pb-3 text-[11.5px] text-cream/85">{faixa}</div>
+        )}
+      </header>
+
+      <main className="max-w-3xl mx-auto px-4 py-5">{children}</main>
+
+      <footer className="max-w-3xl mx-auto px-4 pb-8 text-[10.5px] text-ink-muted text-center">
+        LifeBox Foods
+      </footer>
+    </div>
   )
 }

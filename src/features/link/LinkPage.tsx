@@ -16,7 +16,7 @@ import {
 } from './PassoEscolha'
 import { PassoConfirmado, PassoRevisao } from './PassoRevisao'
 import { dataCurta, quandoCutoff, T, type Idioma } from './i18n'
-import { Aviso } from './ui'
+import { Aviso, Moldura } from './ui'
 
 /* Tela 9.7 · Link público. Ref: protótipo 6e, 6g, 6f, 6a, 6c, 6b, 6d, 6h, 6i,
  * 6j, 6k, 6m.
@@ -249,40 +249,5 @@ export function LinkPage() {
         <PassoConfirmado t={t} lang={lang} pedido={pronto} telefone={dados.telefone} />
       )}
     </Moldura>
-  )
-}
-
-/** Moldura do link: marca, faixa da semana e o seletor de idioma. Fica fora do
- *  AppLayout de propósito — quem abre o link não é da equipe e não tem menu. */
-function Moldura({
-  lang, onTrocarIdioma, faixa, children,
-}: {
-  lang: Idioma; onTrocarIdioma: () => void
-  faixa?: React.ReactNode; children: React.ReactNode
-}) {
-  return (
-    <div className="min-h-dvh bg-cream">
-      <header className="bg-brand text-cream">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
-          <span className="font-bold tracking-wide text-[15px]">
-            LIFE <span className="bg-lime text-brand rounded px-1">✓</span> BOX
-          </span>
-          <div className="flex-1" />
-          <button onClick={onTrocarIdioma}
-            className="border border-cream/40 rounded-lg px-2.5 py-1 text-[11.5px] hover:bg-cream/10">
-            {T[lang].idioma}
-          </button>
-        </div>
-        {faixa && (
-          <div className="max-w-3xl mx-auto px-4 pb-3 text-[11.5px] text-cream/85">{faixa}</div>
-        )}
-      </header>
-
-      <main className="max-w-3xl mx-auto px-4 py-5">{children}</main>
-
-      <footer className="max-w-3xl mx-auto px-4 pb-8 text-[10.5px] text-ink-muted text-center">
-        LifeBox Foods
-      </footer>
-    </div>
   )
 }

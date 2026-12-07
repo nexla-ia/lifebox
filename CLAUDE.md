@@ -691,6 +691,20 @@ o mesmo texto. Some no leitor de tela e quebra busca por nome.
 revisão do link o **rótulo** sai do catálogo no idioma da tela e só o **valor**
 vem do servidor — senão aparece "Plano 10+5" no meio de uma tela em inglês.
 
+**Cardápio aberto: `/cardapio`, sem nenhum dado** (pedido da cliente,
+07/12/2026). Tem quem só quer olhar, e o link de pedido começa pelo telefone.
+Não tem consulta nova: são as duas que o link já faz ANTES da identificação
+(`fn_link_semana`, `fn_link_catalogo`), então não abre nada para o anon que
+ele já não alcançasse. "Quero fazer meu pedido" leva a `/pedido` no mesmo
+idioma; depois do cutoff o botão some e fica o aviso de quando reabre. Sem
+preço e sem o menu da semana seguinte no fim de semana — as duas são decisão
+dela, DECISOES-ABERTAS item 20.
+
+**O cartão do prato é um só** (`CartaoPrato`), no pedido e no cardápio. Dois
+cartões escritos à parte iam divergir na primeira vez que alguém mexesse num.
+No cardápio as macros saem de TODOS os tamanhos, cada linha com o nome da
+porção — quem só olha ainda não escolheu tamanho.
+
 **Armadilha, já paga:** `fn_semana_atual()` dentro do `WHERE` não roda quando
 `weeks` está vazia. Função volátil só é avaliada por linha varrida; sem linha,
 a semana nunca é criada. O link abriria em branco justamente na segunda de

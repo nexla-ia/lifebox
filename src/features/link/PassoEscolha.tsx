@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { money } from '../../lib/supabase'
 import type { AdicionalLink, CatalogoLink, PlanoLink, PratoLink } from './api'
 import { descr, nome, rotulo, type Idioma, type Textos } from './i18n'
-import { Aviso, BotaoPrincipal, Chip, Contador, Foto, Voltar } from './ui'
+import { CartaoPrato } from './CartaoPrato'
+import { Aviso, BotaoPrincipal, Contador, Foto, Voltar } from './ui'
 
 /* Passos 2, 3 e 4 do link (telas 6a, 6c, 6b, 6d, 6h).
  *
@@ -318,52 +319,8 @@ export function PassoPratos({
 
       <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {visiveis.map((d) => (
-          <article key={d.id} className="bg-surface border border-line rounded-xl p-3 flex flex-col gap-2">
-            <Foto src={d.photo} alt={nome(d, lang)} />
-            <div>
-              <h2 className="text-[13.5px] font-bold text-ink leading-tight">{nome(d, lang)}</h2>
-              {descr(d, lang) && (
-                <p className="text-[11.5px] text-ink-3 leading-snug mt-0.5">{descr(d, lang)}</p>
-              )}
-            </div>
-
-            {d.tags.length > 0 && (
-              <div className="flex gap-1 flex-wrap">
-                {d.tags.map((tg) => <Chip key={tg.code}>{tg.icon} {rotulo(tg, lang)}</Chip>)}
-              </div>
-            )}
-
-            {/* Macros do TAMANHO que a pessoa escolheu. No plano o tamanho é um
-                só para o pedido inteiro (§5.1), então sai uma linha sem rótulo;
-                no Personalizado ela pede Small e Large do mesmo prato, então
-                cada linha diz de qual tamanho é.
-
-                Mostrar um número sem dizer o tamanho seria pior que não
-                mostrar: o cliente conferiria a dieta pelo valor errado. */}
-            {tamanhosDoCartao.map((s) => {
-              // `?? []` porque o front e o banco não sobem no mesmo segundo: com
-              // a migration ainda não aplicada o servidor não manda `nutrition`,
-              // e `undefined.find` derrubaria o cartão NA TELA DO CLIENTE. Sem
-              // nutrição a linha some, que é o que ele já via antes.
-              const n = (d.nutrition ?? []).find((x) => x.size_id === s.id)
-              if (!n || n.calories === null) return null
-              return (
-                <div key={s.id} className="flex gap-2.5 text-[10.5px] text-ink-3 tnum">
-                  {custom && <span className="text-ink-muted font-semibold">{s.name}</span>}
-                  <span>Cal <strong>{n.calories}</strong></span>
-                  {n.protein_g !== null && <span>Prot <strong>{n.protein_g}g</strong></span>}
-                  {n.carbs_g !== null && <span>Carbs <strong>{n.carbs_g}g</strong></span>}
-                  {n.fat_g !== null && <span>Fat <strong>{n.fat_g}g</strong></span>}
-                </div>
-              )
-            })}
-
-            {d.allergens.length > 0 && (
-              <div className="text-[10.5px] text-ink-muted">
-                {t.contains} {d.allergens.map((a) => `${a.icon ?? ''} ${rotulo(a, lang)}`).join(', ')}
-              </div>
-            )}
-
+          <CartaoPrato key={d.id} d={d} lang={lang} t={t}
+            tamanhos={tamanhosDoCartao} rotularTamanho={custom}>
             <div className="mt-auto pt-1">
               {custom ? (
                 <div className="flex flex-col gap-1.5">
@@ -412,7 +369,7 @@ export function PassoPratos({
                 </div>
               </Aviso>
             )}
-          </article>
+          </CartaoPrato>
         ))}
       </div>
 

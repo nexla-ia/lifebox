@@ -427,6 +427,37 @@ para dar para ver o que falta.
 
 ---
 
+## 20. Cardápio aberto, só para olhar — dois pontos para vocês decidirem
+
+> **Status:** a página está pronta (pedido de vocês, 07/12/2026). O endereço
+> fica em **Configurações › Link público**, logo abaixo do link de pedido.
+
+Quem só quer ver os pratos não precisa mais começar pelo telefone. A página
+mostra o cardápio da semana — foto, descrição, informação nutricional de cada
+tamanho, alérgenos — e tem o botão **"Quero fazer meu pedido"**, que leva ao
+link de pedido no mesmo idioma.
+
+Fizemos duas escolhas provisórias, e as duas são de vocês:
+
+**1. Sem preço.** No link de pedido o preço do plano só aparece depois que a
+pessoa escolhe o tamanho, e o valor final muda se ela recebe em casa ou retira.
+Um preço solto no cardápio poderia não bater com o que ela vai pagar.
+
+> **O que precisamos saber:** querem os preços dos planos no cardápio? Se sim,
+> qual: o preço base, ou já com tax e entrega?
+
+**2. Depois do cutoff, mostra o cardápio que está sendo entregue.** Da sexta
+à noite até domingo, a página continua mostrando o menu da semana que fechou,
+com um aviso de que os pedidos encerraram e da data em que abre a próxima. O
+menu da semana seguinte é outro (são quatro menus em rodízio), e ele ainda não
+aparece nesse intervalo.
+
+> **O que precisamos saber:** nesse intervalo, preferem já mostrar o cardápio
+> da próxima semana? Dá para fazer — só não fizemos sem perguntar, porque muda
+> o que o cliente vê no fim de semana.
+
+---
+
 ## Sobre o catálogo
 
 Pratos, planos, preços, adicionais, formas de pagamento e origens **não vêm

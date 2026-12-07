@@ -14,6 +14,7 @@ import { ProducaoPage } from '../features/producao/ProducaoPage'
 import { MontagemPage } from '../features/montagem/MontagemPage'
 import { BagsPage } from '../features/montagem/BagsPage'
 import { LinkPage } from '../features/link/LinkPage'
+import { CardapioPage } from '../features/link/CardapioPage'
 import { ConvitePage } from '../features/convite/ConvitePage'
 import { OverviewPage } from '../features/overview/OverviewPage'
 
@@ -51,6 +52,9 @@ export function AppRoutes() {
           e não tem perfil. Quem protege é a RLS — o role anon só alcança as
           funções fn_link_* (migration 1400). */}
       <Route path="/pedido" element={<ErrorBoundary><LinkPage /></ErrorBoundary>} />
+      {/* Cardápio aberto: o mesmo público e as mesmas funções do link, sem
+          pedir telefone. "Quero pedir" leva ao /pedido (07/12/2026). */}
+      <Route path="/cardapio" element={<ErrorBoundary><CardapioPage /></ErrorBoundary>} />
 
       {/* §3 · primeiro acesso: quem abre ainda não tem conta, então também
           fica fora do guarda. O token é a única credencial (migration 1600). */}

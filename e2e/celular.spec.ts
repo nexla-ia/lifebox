@@ -141,4 +141,15 @@ test.describe('no celular', () => {
       expect(r.estouro, `o link estoura: ${r.culpados.join(' | ')}`)
         .toBeLessThanOrEqual(1)
     })
+
+  // quem só quer olhar o cardápio também está no celular, e é a primeira
+  // impressão da LifeBox para quem ainda não é cliente
+  test('o cardápio aberto cabe no celular', async ({ page }) => {
+    await page.setViewportSize(CELULAR)
+    await page.goto('/cardapio')
+    await expect(page.locator('article').first()).toBeVisible({ timeout: 20_000 })
+    const r = await page.evaluate(MEDIR) as { estouro: number; culpados: string[] }
+    expect(r.estouro, `o cardápio estoura: ${r.culpados.join(' | ')}`)
+      .toBeLessThanOrEqual(1)
+  })
 })
