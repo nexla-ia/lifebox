@@ -264,4 +264,85 @@ begin
   raise notice 'CLIENTES SUMINDO OK';
 end $sumindo$;
 
+-- ------------------------------------------------ semana corrente para todos
+-- Relato da cliente, segunda 07/12/2026: a Produção mostrava a W49 porque lia
+-- "a última semana que existe", e a W50 só nascia quando alguém abria a tela
+-- Semana. O que se prova: a COZINHA, que não escreve em weeks, recebe a semana
+-- do calendário — criada se faltar — e não a anterior.
+do $fx$
+begin
+  insert into auth.users (id, email, email_confirmed_at) values
+    ('7e57a000-0000-4000-8000-00000000c001', 'cozinha.semana@teste.local', now()),
+    ('7e57a000-0000-4000-8000-00000000c002', 'semperfil.semana@teste.local', now());
+  update profiles set role = 'cozinha', status = 'ativo'
+   where id = '7e57a000-0000-4000-8000-00000000c001';
+  -- o segundo fica sem perfil ATIVO: e o caso do guard
+  update profiles set status = 'desativado'
+   where id = '7e57a000-0000-4000-8000-00000000c002';
+
+  -- Garante o cenário da segunda de manhã quando dá: semana do dia AUSENTE e
+  -- uma anterior presente. Contra o Supabase a semana do dia pode já ter
+  -- pedido e não sai; aí o teste ainda prova a escolha, só não a criação.
+  perform fn_ensure_week(fn_hoje_operacional() - 7);
+  delete from weeks w
+   where w.starts_on = fn_inicio_semana(fn_hoje_operacional())
+     and not exists (select 1 from orders o where o.week_id = w.id);
+  -- o esperado é calculado AQUI, como superusuário: a Cozinha não lê
+  -- settings, de onde sai o fuso, e calcular lá dentro dava nulo
+  perform set_config('lb.semana_do_dia',
+    fn_codigo_semana(fn_inicio_semana(fn_hoje_operacional())), false);
+  perform set_config('lb.semana_faltava',
+    (not exists (select 1 from weeks
+                  where starts_on = fn_inicio_semana(fn_hoje_operacional())))::text, false);
+end $fx$;
+
+set local role authenticated;
+set local request.jwt.claim.sub = '7e57a000-0000-4000-8000-00000000c001';
+
+do $t$
+declare
+  v_codigo text := current_setting('lb.semana_do_dia');
+  v_veio   text;
+begin
+  raise notice 'a Cozinha abre a Producao na semana do calendario';
+  select iso_code into v_veio from fn_semana_corrente();
+  perform assert_eq(v_veio, v_codigo, 'semana do dia, nao a ultima cadastrada');
+  -- chamar de novo devolve a MESMA, sem empilhar outra
+  perform assert_eq((select iso_code from fn_semana_corrente()), v_codigo,
+                    'idempotente');
+end $t$;
+
+reset role;
+do $t$
+begin
+  if current_setting('lb.semana_faltava')::boolean then
+    perform assert_eq(
+      (select count(*)::int from weeks
+        where starts_on = fn_inicio_semana(fn_hoje_operacional())),
+      1, 'a semana que faltava foi criada pela Cozinha, uma vez so');
+  else
+    raise notice '  --  semana do dia ja tinha pedido; criacao provada no banco local';
+  end if;
+end $t$;
+
+set local role authenticated;
+set local request.jwt.claim.sub = '7e57a000-0000-4000-8000-00000000c002';
+do $t$
+begin
+  raise notice 'sem perfil ativo, nao cria nada';
+  begin
+    perform fn_semana_corrente();
+    raise exception 'FALHOU: perfil desativado abriu semana';
+  exception when sqlstate 'LB403' then raise notice '  ok  perfil desativado recusado (LB403)';
+  end;
+end $t$;
+
+reset role;
+do $t$
+begin
+  perform assert_eq(has_function_privilege('anon', 'fn_semana_corrente()', 'execute'),
+                    false, 'anon nao alcanca: a porta dele e fn_link_*');
+  raise notice 'SEMANA CORRENTE OK';
+end $t$;
+
 rollback;

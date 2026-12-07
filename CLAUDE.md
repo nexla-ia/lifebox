@@ -453,10 +453,16 @@ A Cozinha alcança só `v_production` e `v_kitchen_notes` (§3). A **matriz**
 mostra nome de cliente, então é consulta direta a `order_items` e nem aparece
 para ela — se aparecesse, a RLS devolveria vazio.
 
-A Produção **não cria semana**: `fetchSemanaCorrente` só lê. Criar é escrita, e
-a Cozinha não escreve em `weeks`. A migration 1100 abriu leitura de `weeks`,
-`menus` e `sizes` a qualquer autenticado — a folha precisa do código da semana
-e das colunas S/L, e nada disso é sensível.
+**Produção e Montagem abrem na semana do CALENDÁRIO**, por
+`fn_semana_corrente`, que a cria se faltar. Antes liam "a última semana que
+existe", porque a Cozinha não escreve em `weeks` — e numa segunda de manhã,
+antes de alguém abrir a tela Semana, a última era a da semana PASSADA. A
+Cozinha via a produção da W49 como se fosse a da W50 (relato da cliente,
+07/12/2026). Criar a semana é a escrita mais inofensiva do sistema — sai de
+`settings` e do ciclo, é idempotente, e o link público já a faz sem login —
+então a função é `security definer` para qualquer perfil ativo. A migration
+1100 abriu leitura de `weeks`, `menus` e `sizes` a qualquer autenticado — a
+folha precisa do código da semana e das colunas S/L, e nada disso é sensível.
 
 Ordem das colunas de tamanho vem de `sizes.position`, **nunca** de sort
 alfabético: "L" < "S" inverteria Large e Small.

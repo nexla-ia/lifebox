@@ -42,15 +42,15 @@ export type SemanaLeve = {
   menu_id: string | null; cutoff_at: string
 }
 
-/** A semana corrente, SEM criar. A Produção não abre semana: ela lê a que
- *  existe. Criar é escrita, e o perfil Cozinha não escreve em weeks (§3). */
+/** A semana do CALENDÁRIO, no fuso da operação — criada se ainda não existir.
+ *
+ *  Antes era "a última semana cadastrada", e numa segunda de manhã, antes de
+ *  alguém abrir a tela Semana, isso era a semana PASSADA: a Cozinha via a
+ *  produção da W49 como se fosse a da W50 (relato da cliente, 07/12/2026).
+ *  `fn_semana_corrente` cria pela Cozinha também, que não escreve em `weeks`
+ *  — é a mesma criação que o link público já faz sem login. */
 export async function fetchSemanaCorrente() {
-  const { data, error } = await supabase
-    .from('weeks')
-    .select('id, iso_code, starts_on, ends_on, menu_id, cutoff_at')
-    .order('starts_on', { ascending: false })
-    .limit(1)
-    .maybeSingle()
+  const { data, error } = await supabase.rpc('fn_semana_corrente').maybeSingle()
   if (error) return { data: null, error: { message: error.message } }
   return { data: (data as SemanaLeve | null), error: null }
 }
