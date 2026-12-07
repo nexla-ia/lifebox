@@ -16,7 +16,12 @@ import {
  *  resto, e o telefone é a chave que cruza cliente e conversa do WhatsApp. */
 
 const marca = Date.now().toString().slice(-6)
-const ZIP_OK = '02118'
+/* ZIP FICTÍCIO, de propósito. Era o 02118 — South End, que a LifeBox atende —
+ * e o beforeAll gravava por cima do cadastro dela enquanto o afterAll APAGAVA
+ * a linha: cada rodada tirava o South End da área de entrega. Descoberto em
+ * 07/12/2026, quando ela mandou a lista oficial e o 02118 não estava lá.
+ * Mesma faixa do 09999 de clientes.spec, que nenhum endereço de MA usa. */
+const ZIP_OK = '09998'
 const ZIP_FORA = '99999'
 const telefone = `+1508${marca}1`
 const digitado = `508${marca}1`

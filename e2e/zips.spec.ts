@@ -12,8 +12,10 @@ import { limparZips } from './supabaseTest'
 const email = process.env.E2E_EMAIL
 const senha = process.env.E2E_SENHA
 
-// Medway tem poucos ZIPs — teste rápido e limpeza trivial
-const CIDADE = 'Medway'
+/* Williamstown: um ZIP só, e no extremo oeste do estado — a LifeBox nunca vai
+ * entregar lá. Era Medway, que ENTROU na área dela (rota Marlborough) em
+ * 07/12/2026: o teste importaria por cima e o afterAll apagaria o ZIP real. */
+const CIDADE = 'Williamstown'
 const paraLimpar: string[] = []
 
 test.describe('ZIP codes', () => {
@@ -61,6 +63,12 @@ test.describe('ZIP codes', () => {
     await page.getByRole('button', { name: 'ZIP Codes', exact: true }).click()
 
     {
+      // o que JÁ existia desta cidade não é do teste e não sai no afterAll
+      const lista0 = page.locator('section').filter({ hasText: 'ZIP codes atendidos' })
+      await expect(lista0).toBeVisible({ timeout: 15_000 })
+      const antes = await lista0.locator('li')
+        .filter({ hasText: CIDADE }).locator('strong').allInnerTexts()
+
       await page.getByLabel('Cidade (Massachusetts)').fill(CIDADE)
       await page.getByRole('button', { name: 'Buscar ZIPs' }).click()
 
@@ -79,7 +87,7 @@ test.describe('ZIP codes', () => {
       // dado real da cliente para limpar o próprio rastro.
       const importados = await lista.locator('li')
         .filter({ hasText: CIDADE }).locator('strong').allInnerTexts()
-      paraLimpar.push(...importados)
+      paraLimpar.push(...importados.filter((z) => !antes.includes(z)))
       expect(importados.length).toBeGreaterThan(0)
 
       // persistiu? recarrega do banco

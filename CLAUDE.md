@@ -257,6 +257,12 @@ vieram de quebrar de verdade:
   `lerItensProducao()` dão a linha de base no `beforeAll`.
 - **Estado que exige tabela vazia não se força.** Confira o estado que existe:
   esvaziar seria apagar dado real.
+- **Fixture nunca usa valor que a cliente possa ter cadastrado.** O link.spec
+  gravava e APAGAVA o ZIP 02118 — South End, área real dela — e cada rodada
+  tirava o bairro da entrega sem erro nenhum (descoberto em 07/12/2026, quando
+  ela mandou a lista oficial). ZIP de teste é da faixa 099xx; ZIP "fora da
+  área" é do oeste do estado (Pittsfield, Williamstown), que ela nunca vai
+  atender. O cadastro de ZIPs sai de `supabase/tools/importar_zips.sql`.
 
 **Não rode a suíte logo depois de aplicar DDL no Supabase.** O PostgREST
 recarrega o cache de schema quando a estrutura muda, e requisições nessa janela

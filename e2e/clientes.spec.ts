@@ -49,14 +49,16 @@ test.describe('clientes', () => {
     await entrar(page)
     await page.getByRole('button', { name: '＋ Novo cliente' }).click()
 
-    // 02151 é Revere de verdade; a consulta externa traz a cidade mesmo não
-    // estando na nossa lista de atendimento
-    await page.getByLabel('ZIP Code').fill('02151')
+    // 01201 é Pittsfield de verdade, no extremo oeste do estado: a consulta
+    // externa traz a cidade e a LifeBox não entrega lá. Era 02151 (Revere),
+    // que entrou na área em 07/12/2026 — ZIP "fora" tem de ser um que ela
+    // nunca vá atender, senão o teste quebra quando ela cresce.
+    await page.getByLabel('ZIP Code').fill('01201')
     await page.getByLabel('ZIP Code').blur()
 
     await expect(page.getByText(/Fora da área de entrega/)).toBeVisible({ timeout: 15_000 })
     await expect(page.getByText(/link público recusará o pedido/)).toBeVisible()
-    await expect(page.getByLabel('Cidade')).toHaveValue('Revere')
+    await expect(page.getByLabel('Cidade')).toHaveValue('Pittsfield')
   })
 
   test('telefone bagunçado vira E.164 e a ficha mostra formatado', async ({ page }) => {
