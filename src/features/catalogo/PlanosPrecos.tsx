@@ -165,11 +165,11 @@ export function PlanosPrecos({ catalogo, podeEditar, onSaved }: Props) {
   )
 }
 
-/* Desativar é o caminho principal: sai do link e da tela de pedido, e os
- * pedidos antigos ficam com o plano deles (§2, snapshot). Apagar só aparece
- * para plano INATIVO e sem pedido nenhum — é a limpeza do plano criado por
- * engano, em dois passos de propósito, porque não tem volta. Plano com pedido
- * diz quantos o seguram, em vez de mostrar um botão que o servidor recusaria. */
+/* Desativar tira o plano do link e da tela de pedido, e ele fica aqui para
+ * voltar. Apagar tira daqui também, sem volta pela tela. Plano com pedido não
+ * sai do banco — os pedidos antigos continuam dizendo qual plano era — mas
+ * some de toda tela, e para quem clica é igual (fn_remover_plano). A
+ * confirmação diz isso, porque é a pergunta que a pessoa vai ter. */
 function LinhaPlano({
   plan, sizes, precoDe, settings, uso, podeEditar, onSaved,
 }: {
@@ -186,7 +186,6 @@ function LinhaPlano({
   const [erro, setErro] = useState<string | null>(null)
   const [salvando, setSalvando] = useState(false)
   const [confirmandoApagar, setConfirmandoApagar] = useState(false)
-  const podeApagar = !plan.active && uso.pedidos === 0
 
   async function alternarAtivo() {
     setSalvando(true)
@@ -259,8 +258,6 @@ function LinhaPlano({
           {!plan.active && (
             <div className="text-[11px] font-normal text-ink-muted">
               Fora do link e da tela de pedido.
-              {uso.pedidos > 0 && ` Fica no catálogo porque está em ${uso.pedidos} ${
-                uso.pedidos === 1 ? 'pedido' : 'pedidos'} já lançados.`}
             </div>
           )}
         </Td>
@@ -311,25 +308,6 @@ function LinhaPlano({
                   {salvando ? 'Salvando…' : 'Salvar'}
                 </button>
               </div>
-            ) : confirmandoApagar ? (
-              <div className="flex flex-col items-end gap-1">
-                <span className="text-[11.5px] text-ink-3">Apagar de vez?</span>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => setConfirmandoApagar(false)}
-                    className="text-[12px] text-ink-3 hover:text-ink acao-toque"
-                  >
-                    Não
-                  </button>
-                  <button
-                    onClick={apagar}
-                    disabled={salvando}
-                    className="bg-danger hover:opacity-90 disabled:opacity-60 text-white rounded-md px-3 py-1 text-[12px] font-semibold"
-                  >
-                    {salvando ? 'Apagando…' : 'Sim, apagar'}
-                  </button>
-                </div>
-              </div>
             ) : (
               <div className="flex flex-col items-end gap-0.5">
                 {plan.active && (
@@ -345,20 +323,50 @@ function LinhaPlano({
                 >
                   {plan.active ? 'Desativar' : 'Reativar'}
                 </button>
-                {podeApagar && (
-                  <button
-                    onClick={() => setConfirmandoApagar(true)}
-                    aria-label={`Apagar ${plan.name_pt}`}
-                    className="text-[11.5px] text-danger hover:underline acao-toque"
-                  >
-                    Apagar
-                  </button>
-                )}
+                <button
+                  onClick={() => { setErro(null); setConfirmandoApagar(true) }}
+                  disabled={confirmandoApagar}
+                  aria-label={`Apagar ${plan.name_pt}`}
+                  className="text-[11.5px] text-danger hover:underline disabled:opacity-50 acao-toque"
+                >
+                  Apagar
+                </button>
               </div>
             )}
           </Td>
         )}
       </tr>
+
+      {confirmandoApagar && (
+        <tr>
+          <td colSpan={sizes.length + 2} className="px-3 pb-2">
+            <div role="alertdialog" aria-label={`Apagar ${plan.name_pt}?`}
+              className="bg-danger-bg border border-danger-line rounded-md px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="text-[12px] text-ink flex-1 min-w-48">
+                <strong>Apagar “{plan.name_pt}”?</strong>{' '}
+                Ele sai do catálogo, do link e da tela de pedido, e não volta por aqui.
+                {uso.pedidos > 0 && <> Os {uso.pedidos} {uso.pedidos === 1 ? 'pedido' : 'pedidos'} que
+                  já usaram este plano continuam como estão.</>}
+              </div>
+              <div className="flex gap-2 ml-auto">
+                <button
+                  onClick={() => setConfirmandoApagar(false)}
+                  className="text-[12px] text-ink-3 hover:text-ink acao-toque"
+                >
+                  Não
+                </button>
+                <button
+                  onClick={apagar}
+                  disabled={salvando}
+                  className="bg-danger hover:opacity-90 disabled:opacity-60 text-white rounded-md px-3 py-1 text-[12px] font-semibold"
+                >
+                  {salvando ? 'Apagando…' : 'Sim, apagar'}
+                </button>
+              </div>
+            </div>
+          </td>
+        </tr>
+      )}
 
       {erro && (
         <tr>

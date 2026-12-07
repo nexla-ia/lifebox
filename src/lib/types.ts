@@ -28,6 +28,8 @@ export type Plan = {
   breakfasts_qty: number
   position: number
   active: boolean
+  /** Apagado pela equipe mas preso a pedido antigo: some de toda tela. */
+  deleted_at: string | null
 }
 
 export type PlanPrice = {

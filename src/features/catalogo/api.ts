@@ -11,9 +11,8 @@ export type Catalogo = {
   extraPrices: ExtraPrice[]
   customPrices: CustomUnitPrice[]
   settings: PricingSettings
-  /** Quantos pedidos e clientes apontam para cada plano. É o que decide se
-   *  "Apagar" aparece: sem isso a tela ofereceria o botão e o servidor
-   *  recusaria, que é o beco sem saída de que a cliente reclamou. */
+  /** Quantos pedidos e clientes apontam para cada plano. A confirmação de
+   *  "Apagar" usa para dizer que os pedidos antigos não mudam. */
   usoPlanos: Record<string, { pedidos: number; clientes: number }>
 }
 
@@ -26,7 +25,8 @@ export async function fetchCatalogo(): Promise<{ data: Catalogo | null; error: {
     // TODOS os planos, inclusive os inativos: senão quem desativa por engano
     // não tem onde reativar. Inativo vai para o fim. As telas que LANÇAM
     // pedido (Clientes, Pedidos) continuam pedindo só os ativos.
-    supabase.from('plans').select('*')
+    // Apagado com pedido fica no banco para o histórico, mas não aqui.
+    supabase.from('plans').select('*').is('deleted_at', null)
       .order('active', { ascending: false }).order('position'),
     supabase.from('plan_prices').select('*'),
     supabase.from('extra_prices').select('*'),
@@ -112,7 +112,8 @@ export async function definirPlanoAtivo(id: string, active: boolean) {
   return { error: null }
 }
 
-/** Só passa para plano sem pedido; a recusa (LB409) traz a frase pronta. */
+/** Plano sem pedido sai do banco; com pedido, sai de toda tela e fica no
+ *  banco para o histórico (fn_remover_plano). */
 export const removerPlano = (id: string) => supabase.rpc('fn_remover_plano', { p_plan: id })
 
 export const saveAddon = (a: Partial<Addon>) =>

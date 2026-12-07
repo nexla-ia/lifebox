@@ -4,8 +4,9 @@
 -- Tudo dentro de begin … rollback: roda contra o Supabase sem gravar nada.
 --
 -- O que mais importa aqui não é o caminho feliz:
---   * plano com pedido NÃO se apaga — nem com pedido cancelado, que segura a
---     chave estrangeira do mesmo jeito;
+--   * plano com pedido sai de toda tela mas NÃO sai do banco — nem com pedido
+--     cancelado, que segura a chave estrangeira do mesmo jeito — e o pedido
+--     antigo continua apontando para ele;
 --   * a Operação é recusada nas duas portas, e na do UPDATE a recusa é
 --     CALADA (zero linhas, sem erro). É isso que obriga a tela a conferir o
 --     que voltou em vez de confiar na ausência de erro.
@@ -104,9 +105,9 @@ do $t$
 declare
   v_com uuid := current_setting('lb.com')::uuid;
   v_sem uuid := current_setting('lb.sem')::uuid;
-  n int; v_msg text;
+  n int;
 begin
-  raise notice 'a tela sabe de antemao quem pode ser apagado';
+  raise notice 'a tela sabe quantos pedidos usam cada plano';
   perform assert_eq((select pedidos from fn_planos_em_uso() where plan_id = v_com)::int,
                     1, 'pedido CANCELADO conta como uso');
   perform assert_eq((select pedidos from fn_planos_em_uso() where plan_id = v_sem)::int,
@@ -114,22 +115,25 @@ begin
   perform assert_eq((select clientes from fn_planos_em_uso() where plan_id = v_sem)::int,
                     1, 'mas e o padrao de um cliente');
 
-  raise notice 'plano com pedido nao se apaga, e a recusa diz por que';
-  begin
-    perform fn_remover_plano(v_com);
-    raise exception 'FALHOU: apagou plano com pedido';
-  exception when sqlstate 'LB409' then
-    get stacked diagnostics v_msg = message_text;
-    perform assert_eq(v_msg like '%1 pedido(s)%', true, 'a mensagem diz quantos pedidos');
-    perform assert_eq(v_msg like '%Desativad%', true, 'e diz o que fazer no lugar');
-  end;
-
-  raise notice 'desativar: o Administrador pega a linha';
+  raise notice 'desativar e reativar: o Administrador pega a linha';
   update plans set active = false where id = v_com;
   get diagnostics n = row_count;
   perform assert_eq(n, 1, 'UPDATE do Administrador pega a linha');
+  update plans set active = true where id = v_com;
 
-  raise notice 'apagar o plano-engano';
+  raise notice 'apagar plano ATIVO com pedido: some das telas, fica no banco';
+  perform fn_remover_plano(v_com);
+  perform assert_eq((select deleted_at is not null from plans where id = v_com), true,
+                    'marcado como apagado');
+  perform assert_eq((select active from plans where id = v_com), false,
+                    'e inativo junto, que e o que link e pedido ja filtram');
+  begin
+    perform fn_remover_plano(v_com);
+    raise exception 'FALHOU: apagou duas vezes o mesmo plano';
+  exception when sqlstate 'LB409' then raise notice '  ok  apagar de novo recusado (LB409)';
+  end;
+
+  raise notice 'apagar plano SEM pedido: sai do banco de fato';
   perform fn_remover_plano(v_sem);
   perform assert_eq(exists (select 1 from plans where id = v_sem), false, 'plano apagado');
 
@@ -158,15 +162,18 @@ begin
                     'padrao do cliente virou nulo, em vez de segurar o DELETE');
   perform assert_eq((select plan_id from orders where code = 'ZZT-PLANO-1'), v_com,
                     'pedido antigo continua com o plano dele');
+  perform assert_eq((select p.name_pt from orders o join plans p on p.id = o.plan_id
+                      where o.code = 'ZZT-PLANO-1'), 'zzt plano com pedido',
+                    'e ainda sabe dizer qual plano era');
 
-  raise notice 'plano desativado sai do link publico';
+  raise notice 'plano apagado sai do link publico';
   -- Controle: sem ele, a chave mudar de nome faria `exists` dar falso por não
   -- achar NADA, e o teste passaria no vazio.
   perform assert_eq(jsonb_array_length(v_cat->'plans') > 0, true,
                     'o link continua oferecendo os outros planos');
   perform assert_eq(
     exists (select 1 from jsonb_array_elements(v_cat->'plans') p where (p->>'id')::uuid = v_com),
-    false, 'link nao oferece o plano desativado');
+    false, 'link nao oferece o plano apagado');
 
   raise notice 'o anon nao alcanca nenhuma das duas';
   perform assert_eq(has_function_privilege('anon', 'fn_remover_plano(uuid)', 'execute'),

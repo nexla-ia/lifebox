@@ -990,25 +990,34 @@ como duas linhas iguais com preços diferentes.
 
 ## Retirar plano
 
-**Desativar é o caminho; apagar é a válvula.** O plano tinha `active` desde a
-primeira migration e o link já o respeitava, mas a linha só tinha "Editar" —
-o plano criado por engano ficava no topo do catálogo para sempre (relato da
-cliente, 03/12/2026). Desativado, ele sai do link, da tela de pedido e da
-tabela de extras, e continua no Catálogo, apagado e no fim, para poder voltar.
+O plano tinha `active` desde a primeira migration e o link já o respeitava, mas
+a linha só tinha "Editar" — o plano criado por engano ficava no topo do
+catálogo para sempre (relato da cliente, 03/12/2026). Hoje há dois botões:
 
-Apagar só aparece para plano **inativo e sem pedido** (`fn_remover_plano`, o
-mesmo papel de `fn_remover_usuario`). Pedido **cancelado** também segura: a
-chave estrangeira não sabe de status. A tela pede `fn_planos_em_uso` junto com
-o catálogo para saber de antemão — senão ofereceria um botão que o servidor
-recusa, que é o beco sem saída de que ela reclamou. Plano com pedido diz
-quantos o seguram.
+- **Desativar** tira do link, das telas de pedido e de cliente e da tabela de
+  extras, e deixa no Catálogo, esmaecido e no fim, para poder voltar.
+- **Apagar** tira do Catálogo também, de qualquer plano, com confirmação. A
+  primeira versão só deixava apagar plano sem pedido, e a equipe pediu o botão
+  para todos: desativado, o "10 refe" continuava ali.
+
+**Apagar plano com pedido não apaga a linha** (`fn_remover_plano`, migration
+20261203110000). Apagar de fato obrigaria a apagar os pedidos — histórico,
+inclusive pago — ou deixá-los com `plan_id` nulo, e aí o Overview os conta em
+plano nenhum e a ficha perde o nome. O plano ganha `deleted_at` e `active =
+false`: some de toda tela, e os pedidos antigos continuam dizendo qual plano
+era. Sem pedido, sai do banco de fato. Para quem clica, é igual.
+
+`active = false` junto é de propósito: link, validação do pedido (LB422) e as
+telas de Clientes e Pedidos já filtram por ele, e nenhum precisou aprender a
+coluna nova. Só o Catálogo filtra `deleted_at`, porque é o único que lista
+inativo. Pedido **cancelado** também conta como uso: a FK não sabe de status.
 
 O UPDATE de `active` confere a linha que voltou (`definirPlanoAtivo`), e
 `planos_test.sql` prende o porquê: a Operação recebe **zero linhas, sem erro**.
 
-**Ordem de deploy:** a tela chama `fn_planos_em_uso` ao abrir. Push antes da
-migration no Supabase derruba o Catálogo inteiro no estado de erro até alguém
-aplicá-la. Migration primeiro, push depois.
+**Ordem de deploy:** a tela chama `fn_planos_em_uso` e filtra `deleted_at` ao
+abrir. Push antes da migration no Supabase derruba o Catálogo inteiro no estado
+de erro até alguém aplicá-la. Migration primeiro, push depois.
 
 ## Preço na tela de Catálogo
 

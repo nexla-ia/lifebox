@@ -68,9 +68,10 @@ test.describe('catálogo', () => {
    * sair — a linha só tinha "Editar". Confere o EFEITO de cada clique, e que
    * ele sobrevive ao F5: a policy barra UPDATE com zero linhas e sem erro, e
    * uma tela que só olhasse a ausência de erro passaria aqui sem mudar nada.
-   * O plano COM pedido (que não pode ser apagado) é coberto em planos_test.sql:
-   * criar pedido aqui seria escrever no banco da cliente sem necessidade. */
-  test('plano criado por engano: desativa, reativa e apaga', async ({ page }) => {
+   * O plano COM pedido (que sai da tela mas fica no banco) é coberto em
+   * planos_test.sql: criar pedido aqui seria escrever no banco da cliente sem
+   * necessidade. */
+  test('plano criado por engano: desativa, reativa e apaga direto', async ({ page }) => {
     const nome = `Engano ${sufixo}`
     await page.goto('/catalogo')
 
@@ -84,9 +85,6 @@ test.describe('catálogo', () => {
     const extras = () => page.locator('section').filter({ hasText: 'Refeição e breakfast extras' })
     const linha = () => planos().getByRole('row').filter({ hasText: nome })
     await expect(linha()).toBeVisible({ timeout: 15_000 })
-
-    // ativo e novo: não se apaga direto — primeiro desativa, de propósito
-    await expect(linha().getByRole('button', { name: `Apagar ${nome}`, exact: true })).toHaveCount(0)
 
     // --- desativar. `exact`: "Desativar X" e "Reativar X" não são prefixo um
     // do outro, mas a casa já pagou essa armadilha em toggle (montagem.spec).
@@ -106,11 +104,17 @@ test.describe('catálogo', () => {
     await expect(linha().getByRole('button', { name: 'Editar', exact: true })).toBeVisible()
     await expect(extras().getByRole('row').filter({ hasText: nome })).toHaveCount(1)
 
-    // --- desativar de novo e apagar, com a confirmação no meio
-    await linha().getByRole('button', { name: `Desativar ${nome}`, exact: true }).click()
+    // --- apagar direto do plano ATIVO, como a equipe pediu. "Não" desiste
+    // sem mexer em nada; só "Sim, apagar" apaga.
+    const confirmacao = planos().getByRole('alertdialog', { name: `Apagar ${nome}?` })
     await linha().getByRole('button', { name: `Apagar ${nome}`, exact: true }).click()
-    await expect(linha()).toContainText('Apagar de vez?')
-    await linha().getByRole('button', { name: 'Sim, apagar', exact: true }).click()
+    await expect(confirmacao).toContainText('não volta por aqui')
+    await confirmacao.getByRole('button', { name: 'Não', exact: true }).click()
+    await expect(confirmacao).toHaveCount(0)
+    await expect(linha()).toBeVisible()
+
+    await linha().getByRole('button', { name: `Apagar ${nome}`, exact: true }).click()
+    await confirmacao.getByRole('button', { name: 'Sim, apagar', exact: true }).click()
     await expect(linha()).toHaveCount(0, { timeout: 15_000 })
 
     await page.reload()
