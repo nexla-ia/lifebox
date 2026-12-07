@@ -874,7 +874,12 @@ as 27 cidades da W37 rendem ~84 ZIPs. A rota segue editável por ZIP, porque nã
 
 ## Menus do ciclo
 
-4 menus em rotação automática (§4). A trava do menu em execução **só vale
+4 menus em rotação automática (§4). **Conta semanas CORRIDAS, não o número da
+semana no ano** (migration 20261207150000): 2026 tem 53 semanas ISO, e pela
+conta antiga a W53 e a 2027-W01 davam o mesmo menu e todo o rodízio do ano
+seguinte andava uma casa. `menu_cycle_offset` em `settings` casa o ciclo com o
+da LifeBox; mudá-lo só vale para semana criada depois — a que já existe tem o
+`menu_id` gravado e se troca na própria linha. A trava do menu em execução **só vale
 quando a semana já tem pedido** — menu sem pedido nenhum segue editável, senão
 a equipe ficaria presa à toa. Sem semanas cadastradas, nada trava.
 

@@ -80,6 +80,25 @@ begin
           fn_menu_do_ciclo('2026-09-21')],
     'ciclo de 4 volta ao inicio');
 
+  -- 2026 tem 53 semanas ISO. Contando pelo número da semana no ano, a W53 e a
+  -- 2027-W01 davam o MESMO menu e o rodízio de 2027 inteiro andava uma casa
+  -- (medido no banco da cliente, 07/12/2026). Aqui: W52, W53, W01, W02, W03.
+  raise notice 'a virada do ano nao repete menu';
+  perform assert_eq(
+    array(select fn_menu_do_ciclo('2026-12-21'::date + (n * 7))
+            from generate_series(0, 4) n),
+    array[fn_menu_do_ciclo('2026-12-21'),
+          (fn_menu_do_ciclo('2026-12-21') % 4) + 1,
+          ((fn_menu_do_ciclo('2026-12-21') + 1) % 4) + 1,
+          ((fn_menu_do_ciclo('2026-12-21') + 2) % 4) + 1,
+          fn_menu_do_ciclo('2026-12-21')],
+    'W52 -> W53 -> 2027-W01 sem repetir');
+  -- qualquer dia da semana é a mesma semana, inclusive antes da âncora
+  perform assert_eq(fn_menu_do_ciclo('2026-12-27'), fn_menu_do_ciclo('2026-12-21'),
+                    'domingo = segunda');
+  perform assert_eq(fn_menu_do_ciclo('2025-12-28'), fn_menu_do_ciclo('2025-12-22'),
+                    'domingo = segunda, antes da ancora');
+
   raise notice 'criacao da semana';
   v_id := fn_ensure_week('2026-09-23');          -- uma quarta
   select * into v_w from weeks where id = v_id;
