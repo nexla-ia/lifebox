@@ -351,7 +351,7 @@ contra o que o site e o documento dizem, e essa escolha é de vocês.
 
 ---
 
-## 18. Fotos e informação dos pratos ⚠️ o que mais muda a cara do link
+## 18. Fotos e informação dos pratos — os quatro menus no sistema, faltam detalhes
 
 > **Status:** cadastro. Catálogo › Pratos.
 
@@ -398,6 +398,35 @@ pratos. O link público mostra todas.
 > ver o primeiro prato. Ficaram com a mesma imagem, só mais leves: 80,8 MB no
 > total viraram 4,7 MB. Quando vocês mandarem as fotos dos Menus C e D, é o
 > mesmo caminho e não dá trabalho nenhum.
+
+### O que chegou em 07/12/2026 ✅ os quatro menus no sistema
+
+Vocês completaram os **Menus C e D** na planilha, e eles já estão no sistema:
+o C entra na semana de **14/12** (W51) e o D na de **21/12** (W52), no lugar
+da repetição de A e B. Foram 40 pratos novos e 30 fotos novas, reduzidas como
+as primeiras. A semana em andamento (W50, Menu B) não mudou — inclusive a
+ordem que vocês deram aos pratos dela continua igual.
+
+**O que ainda falta, para vocês completarem quando puderem:**
+
+| O que | Onde |
+|---|---|
+| **Macros do Menu Brasileiro** | os 20 pratos brasileiros, nos quatro menus. O cartão esconde a linha de nutrição enquanto isso. |
+| **Fotos dos brasileiros de C e D** | 10 pratos, sem link na planilha. Aparecem com o quadro cinza de "sem foto". |
+| Macros incompletos | Moqueca (Large sem gordura), Panqueca de carne moída sem glúten (sem Small), Panqueca de chocolate (sem Large), Overnight oats e Waffles de pão de queijo (sem nenhum). |
+
+**Três coisas na planilha que parecem engano — vale conferir:**
+
+1. **Yakissoba de frango, Large: 47,6 g de gordura.** O Small tem 7,43 g, e
+   nenhum outro prato passa de 41 g no Large. Entrou como está na planilha.
+2. **A Tilápia grelhada do Menu D usa a mesma foto da Tilápia assada do Menu
+   B** (o link da foto é o mesmo nas duas linhas).
+3. **O Egg muffins do Menu C usa a mesma foto dos Copinhos de ovos do Menu
+   A.** Se for o mesmo prato, está certo; se não, falta a foto dele.
+
+Corrigir é na planilha (e nos avisar para rodar de novo) ou direto na tela do
+prato, em Catálogo › Pratos — o que vocês mudarem na tela não é desfeito
+quando a planilha roda de novo.
 
 E uma observação que não é problema, é escolha de vocês: a planilha dá macros
 **separados para Small e para Large** (o Frango teriyaki tem 415 kcal no Small e

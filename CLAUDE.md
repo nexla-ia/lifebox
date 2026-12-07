@@ -919,11 +919,18 @@ número velho na tela.
 - Casa por `(name_pt, categoria)` **entre os ativos**, e por isso roda duas vezes
   sem duplicar. Só entre os ativos importa: "Feijoada saudável…" existe no
   catálogo velho e no da planilha, e o velho tem pedido preso nele.
-- A planilha tem **dois menus cheios** (A e B) e dois vazios (C e D), e o ciclo
-  do §4 roda quatro. A entra no Menu 1 e no 3, B no 2 e no 4 — senão a semana
-  que cair em 3 ou 4 abre o link sem prato nenhum, calada.
-- Os 10 pratos do **Menu Brasileiro vêm sem macros** na planilha, nos dois
-  menus. Entram sem nutrição e o cartão esconde a linha.
+- Aba A vai para o Menu 1, B para o 2, C para o 3, D para o 4. Aba vazia usa
+  a do par (C → A, D → B), senão a semana que cair nela abre o link sem prato
+  nenhum, calada. Foi assim até 07/12/2026, quando C e D chegaram.
+- **O script não refaz o menu do zero.** Tira o prato que saiu da aba, põe o
+  que entrou, e o que já estava fica com a posição e o liga/desliga da tela. A
+  primeira versão fazia `delete from menu_dishes` e reinseria tudo; em
+  07/12/2026 a equipe tinha reordenado o Menu 2 — o da semana EM ANDAMENTO — e
+  rodar a planilha nova teria desfeito isso sem aviso. Pelo mesmo motivo,
+  `fotos_para_o_storage.py` não troca a foto de prato que já tem outra: foi a
+  equipe que trocou, na tela, e a planilha não sabe disso.
+- Os 20 pratos do **Menu Brasileiro vêm sem macros** na planilha, e os 10 de C
+  e D também sem foto. Entram assim e o cartão esconde o que falta.
 
 Mexer em `menu_dishes` de menu que já teve pedido é seguro: a folha da cozinha e
 a matriz saem de `order_items`, que tem snapshot. O que `menu_dishes` decide é o
@@ -951,7 +958,13 @@ deixaria metade do catálogo com foto e metade sem.
   80 MB e o Drive da cliente já os guarda.
 
 Feito em 02/12/2026: 40 de 40, conferidas pelo endpoint anônimo (as 20 da
-semana corrente com foto, e a URL pública abrindo sem sessão).
+semana corrente com foto, e a URL pública abrindo sem sessão). Em 07/12/2026,
+Menus C e D: 40 pratos e 30 fotos novas (68 arquivos únicos, 90,7 → 8,1 MB).
+
+A planilha sai do Drive em xlsx pelo link de exportação
+(`/spreadsheets/d/<id>/export?format=xlsx`), porque a leitura pelo conector do
+Drive devolve só uma AMOSTRA de cada aba — veio com 2 brasileiros por menu e
+nenhum breakfast, e parecia a planilha inteira.
 
 ## Pedido Personalizado (§5.3)
 

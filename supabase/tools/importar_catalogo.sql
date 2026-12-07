@@ -19,15 +19,21 @@
 --    seja só entre os ativos: "Feijoada saudável…" existe nos dois catálogos,
 --    o antigo e o da planilha, e o antigo tem pedido preso nele.
 --
--- 3. Refaz `menu_dishes` dos quatro menus do ciclo. A planilha tem DOIS menus
---    cheios (A e B) e dois vazios (C e D), e o ciclo do §4 roda quatro. Então
---    A entra no Menu 1 e no Menu 3, B no Menu 2 e no Menu 4 — senão as semanas
---    que caírem em 3 e 4 abrem o link sem prato nenhum, que é uma das quatro
---    formas de ele quebrar calado. Quando a LifeBox preencher C e D, é só
---    mandar a planilha de novo.
+-- 3. Acerta `menu_dishes`: aba A → Menu 1, B → 2, C → 3, D → 4. Aba VAZIA cai
+--    para a do mesmo par (C vazia usa A, D vazia usa B), senão a semana que
+--    cair naquele menu abre o link sem prato nenhum, calada. Foi assim até
+--    07/12/2026, quando C e D chegaram.
 --
--- 4. Posição vem da ORDEM DA PLANILHA, não de sort alfabético: é a ordem em que
---    a equipe conta na bancada e monta a sacola.
+--    NÃO refaz o menu do zero. Tira só o prato que saiu da aba e põe só o que
+--    entrou; o que já estava fica com a posição e o liga/desliga que a equipe
+--    deu na tela. A primeira versão fazia `delete from menu_dishes` e
+--    reinseria tudo — e em 07/12/2026 a equipe tinha REORDENADO o Menu 2, o da
+--    semana em andamento: rodar o script desfaria isso sem aviso.
+--
+-- 4. Prato NOVO entra na posição da ORDEM DA PLANILHA, não em sort alfabético:
+--    é a ordem em que a equipe conta na bancada e monta a sacola. No fim o
+--    menu é renumerado 1..N mantendo a ordem que já existia, para não deixar
+--    empate quando a aba muda só em parte.
 --
 -- Mexer em `menu_dishes` de menu que já teve pedido é seguro: a folha da
 -- cozinha e a matriz saem de `order_items`, que tem snapshot. O que `menu_dishes`
@@ -47,7 +53,8 @@ declare
   v_dish   uuid;
   v_menu   uuid;
   v_pos    int;
-  v_pos_ciclo int[];
+  v_n_tir  int;
+  v_n_pos  int;
   v_n_des  int;
   v_n_ins  int := 0;
   v_n_upd  int := 0;
@@ -117,27 +124,50 @@ begin
   end loop;
 
   -- ------------------------------------------- 3. os menus do ciclo
-  delete from menu_dishes;
+  create temp table _aba(dish_id uuid, n int) on commit drop;
+  foreach v_pos in array array[1, 2, 3, 4] loop
+    select id into v_menu from menus where cycle_position = v_pos;
+    if v_menu is null then continue; end if;
 
-  for v_aba in select * from jsonb_array_elements(v_cat->'menus') loop
-    -- A → ciclo 1 e 3; B → 2 e 4; C e D ainda vazios na planilha
-    v_pos_ciclo := case v_aba->>'aba'
-                     when 'Menu A' then array[1, 3]
-                     when 'Menu B' then array[2, 4]
-                     else array[]::int[] end;
+    -- a aba deste menu; vazia, a do par (C → A, D → B)
+    select m into v_aba from jsonb_array_elements(v_cat->'menus') m
+     where m->>'aba' = 'Menu ' || chr(64 + v_pos);
+    if v_aba is null or jsonb_array_length(v_aba->'pratos') = 0 then
+      select m into v_aba from jsonb_array_elements(v_cat->'menus') m
+       where m->>'aba' = 'Menu ' || chr(64 + ((v_pos - 1) % 2) + 1);
+    end if;
+    if v_aba is null or jsonb_array_length(v_aba->'pratos') = 0 then continue; end if;
 
-    foreach v_pos in array v_pos_ciclo loop
-      select id into v_menu from menus where cycle_position = v_pos;
-      if v_menu is null then continue; end if;
+    truncate _aba;
+    insert into _aba
+    select d.id, p.n::int
+      from jsonb_array_elements(v_aba->'pratos') with ordinality as p(prato, n)
+      join dishes d on d.active
+                   and d.name_pt  = p.prato->>'name_pt'
+                   and d.category = (p.prato->>'categoria')::dish_category;
 
-      insert into menu_dishes (menu_id, dish_id, active, position)
-      select v_menu, d.id, true, p.n::int
-        from jsonb_array_elements(v_aba->'pratos') with ordinality as p(prato, n)
-        join dishes d on d.active
-                     and d.name_pt  = p.prato->>'name_pt'
-                     and d.category = (p.prato->>'categoria')::dish_category
-      on conflict (menu_id, dish_id) do update set active = true, position = excluded.position;
-    end loop;
+    -- sai só o que não está mais na aba
+    delete from menu_dishes md
+     where md.menu_id = v_menu
+       and not exists (select 1 from _aba a where a.dish_id = md.dish_id);
+    get diagnostics v_n_tir = row_count;
+
+    -- entra só o que falta; o que já estava fica como a equipe deixou
+    insert into menu_dishes (menu_id, dish_id, active, position)
+    select v_menu, a.dish_id, true, a.n from _aba a
+    on conflict (menu_id, dish_id) do nothing;
+    get diagnostics v_n_pos = row_count;
+
+    -- 1..N sem empate, na ordem que já existia (posição, depois a da planilha)
+    update menu_dishes md set position = o.rn
+      from (select md2.dish_id,
+                   row_number() over (order by md2.position, a.n nulls last) as rn
+              from menu_dishes md2 left join _aba a on a.dish_id = md2.dish_id
+             where md2.menu_id = v_menu) o
+     where md.menu_id = v_menu and md.dish_id = o.dish_id and md.position <> o.rn;
+
+    raise notice 'Menu % (aba %): saíram %, entraram %',
+                 v_pos, v_aba->>'aba', v_n_tir, v_n_pos;
   end loop;
 
   raise notice 'desativados: %  |  inseridos: %  |  atualizados: %',

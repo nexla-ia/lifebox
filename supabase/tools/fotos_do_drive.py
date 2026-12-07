@@ -36,7 +36,13 @@ for d in (orig, web):
         os.makedirs(d)
 
 cat = json.load(io.open(sys.argv[1], encoding='utf-8'))
-pratos = [p for m in cat['menus'] for p in m['pratos']]
+# Prato sem foto na planilha (os brasileiros de C e D, em 07/12/2026) fica de
+# fora; foto repetida entre pratos e baixada uma vez so.
+vistos, pratos = set(), []
+for p in (p for m in cat['menus'] for p in m['pratos']):
+    if p.get('foto_drive_id') and p['foto_drive_id'] not in vistos:
+        vistos.add(p['foto_drive_id'])
+        pratos.append(p)
 print('fotos a preparar:', len(pratos))
 print('saida:', web)
 
