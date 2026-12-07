@@ -138,9 +138,19 @@ test.describe('painel da semana', () => {
 
     await expect(cartaoNoQuadro(page)).toBeVisible({ timeout: 20_000 })
 
+    // Relato da cliente, 07/12/2026: confirmou pelo quadro e a faixa "Sem
+    // pagamento" continuou oferecendo Cancelar para o pedido pago, até o F5.
+    // A faixa tinha consulta própria e o quadro não a recarregava. Por isso
+    // as duas conferências abaixo são SEM reload.
+    const naFaixa = page.locator('section').filter({ hasText: 'Sem pagamento' })
+      .filter({ hasText: `Cliente ${marca}` })
+    await expect(naFaixa).toHaveCount(1, { timeout: 20_000 })
+
     await cartaoNoQuadro(page).getByRole('button', { name: /Comprovante recebido/ }).click()
     await expect(cartaoNoQuadro(page).getByRole('button', { name: /Confirmado/ }))
       .toBeVisible({ timeout: 20_000 })
+    // comprovante recebido já não é "sem pagamento": sai da faixa na hora
+    await expect(naFaixa).toHaveCount(0, { timeout: 20_000 })
 
     await cartaoNoQuadro(page).getByRole('button', { name: /Confirmado/ }).click()
 

@@ -43,6 +43,13 @@ export function PainelSemana({
 }: Props) {
   const { data, loading, error, reload } = useQuery(
     () => fetchPainel(weekId, isoCode), [weekId, isoCode])
+  // A faixa "Sem pagamento" mora AQUI, não dentro dela: o quadro e a faixa
+  // olham o mesmo pedido, e recarregar um sem o outro deixou a cliente com o
+  // pedido em Confirmado no quadro e "Sem pagamento" em cima, com o botão
+  // Cancelar ao lado de um pedido pago (07/12/2026). Toda mudança recarrega
+  // os dois juntos.
+  const pendencias = useQuery(() => fetchPendencias(weekId), [weekId])
+  const recarregar = () => { reload(); pendencias.reload() }
   const [modo, setModo] = useState<'painel' | 'planilha'>('painel')
   const [filtroRota, setFiltroRota] = useState('')
   const [busca, setBusca] = useState('')
@@ -108,9 +115,9 @@ export function PainelSemana({
 
       {modo === 'painel' ? (
         <>
-          <RotinaDeSexta weekId={weekId} onMudou={reload} />
+          <RotinaDeSexta pendencias={pendencias.data ?? []} onMudou={recarregar} />
           <PrecisaDeAcao linhas={data.linhas} />
-          <Quadro linhas={linhasFiltradas} onMudou={reload} onAbrir={onAbrirPedido} />
+          <Quadro linhas={linhasFiltradas} onMudou={recarregar} onAbrir={onAbrirPedido} />
         </>
       ) : (
         <Planilha linhas={linhasFiltradas} />
@@ -684,13 +691,13 @@ function AvisosFalhos({ weekId }: { weekId: string }) {
  *  Cancelar é caro e não tem desfazer nesta tela, então pergunta antes. Dar
  *  prazo não pergunta: é o lado seguro, e errar custa ver o pedido de novo
  *  amanhã. */
-function RotinaDeSexta({ weekId, onMudou }: { weekId: string; onMudou: () => void }) {
-  const { data, reload } = useQuery(() => fetchPendencias(weekId), [weekId])
+function RotinaDeSexta({ pendencias, onMudou }: {
+  pendencias: PendenciaPagamento[]; onMudou: () => void
+}) {
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
 
-  const pendencias = data ?? []
   if (pendencias.length === 0 && !erro && !aviso) return null
 
   async function agir(p: PendenciaPagamento, acao: 'cancelar' | 'prazo') {
@@ -725,7 +732,6 @@ function RotinaDeSexta({ weekId, onMudou }: { weekId: string; onMudou: () => voi
             + ' continuam com o cliente e precisam ser coletadas.'
           : '')
       : `${p.code} ganhou prazo — volta a cobrar depois disso.`)
-    reload()
     onMudou()
   }
 
