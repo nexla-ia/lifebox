@@ -411,8 +411,8 @@ ordem que vocês deram aos pratos dela continua igual.
 
 | O que | Onde |
 |---|---|
+| ~~Fotos dos brasileiros de C e D~~ | ✅ chegaram no mesmo dia, 07/12/2026, e já estão no link. |
 | **Macros do Menu Brasileiro** | os 20 pratos brasileiros, nos quatro menus. O cartão esconde a linha de nutrição enquanto isso. |
-| **Fotos dos brasileiros de C e D** | 10 pratos, sem link na planilha. Aparecem com o quadro cinza de "sem foto". |
 | Macros incompletos | Moqueca (Large sem gordura), Panqueca de carne moída sem glúten (sem Small), Panqueca de chocolate (sem Large), Overnight oats e Waffles de pão de queijo (sem nenhum). |
 
 **Três coisas na planilha que parecem engano — vale conferir:**
