@@ -656,8 +656,18 @@ a pessoa pode retirar esta semana e receber na próxima.
 depende do tamanho, então perguntar o plano primeiro era escolher no escuro.
 Os planos só aparecem depois do tamanho, já com o preço daquela pessoa.
 
-**Breakfast só para plano que tem breakfast**, e "Só Detox / adicionais" saiu
-das opções: Detox virou adicional dentro de um plano.
+**Breakfast para TODO plano, inclusive o que não tem** (pedido da cliente,
+07/12/2026, para subir o ticket médio — revoga a regra de 22/09/2026). A etapa
+existe sempre que o menu da semana tem breakfast. Plano com cota exige a cota;
+plano sem cota passa por ela como vitrine, com o preço avulso escrito no topo
+e o botão "No breakfast — see add-ons". O servidor não mudou: breakfast acima
+da cota — e cota zero conta — já era "Breakfast extra", pelo preço de
+`extra_prices` do plano. Sem esse preço cadastrado ele recusa com LB424, por
+isso a frase do preço só aparece quando o valor existe. Em cota zero o "acima
+do plano?" não pergunta a cada clique: o preço já está na tela.
+
+"Só Detox / adicionais" saiu das opções: Detox virou adicional dentro de um
+plano.
 
 **Uma CATEGORIA por etapa, e cada etapa exige a cota do plano** (relato da
 cliente, 09/11/2026). O link mostrava refeição e breakfast na mesma grade, e
@@ -710,6 +720,10 @@ dela, DECISOES-ABERTAS item 20.
 cartões escritos à parte iam divergir na primeira vez que alguém mexesse num.
 No cardápio as macros saem de TODOS os tamanhos, cada linha com o nome da
 porção — quem só olha ainda não escolheu tamanho.
+
+A grade também é uma só (`GradePratos`): o **Menu Brasileiro vem depois de
+uma linha verde** com título (pedido da cliente, 07/12/2026), o mesmo verde da
+cozinha. Separa depois do filtro de tag, então grupo vazio some com a linha.
 
 **Armadilha, já paga:** `fn_semana_atual()` dentro do `WHERE` não roda quando
 `weeks` está vazia. Função volátil só é avaliada por linha varrida; sem linha,

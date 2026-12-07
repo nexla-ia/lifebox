@@ -55,18 +55,18 @@ export function LinkPage() {
 
   const itens = useMemo(() => itensDoPedido(pratos, addons), [pratos, addons])
 
-  /** A etapa de breakfast existe quando há breakfast para escolher (relato da
-   *  cliente, 09/11/2026 — o site dela separa em abas).
+  /** A etapa de breakfast existe quando o menu da semana TEM breakfast —
+   *  para qualquer plano, inclusive o que não inclui nenhum (pedido da
+   *  cliente, 07/12/2026, para subir o ticket médio). Quem vê o breakfast
+   *  acaba querendo um, e o plano sem cota paga por unidade, como extra (§5.2).
    *
-   *  No plano, quem decide é a cota: plano sem breakfast não ganha a etapa, e
-   *  era essa a regra de 22/09/2026. No Personalizado, decide o menu da
-   *  semana: se não houver prato de breakfast, a etapa seria uma página vazia.
+   *  Isso revoga a regra de 22/09/2026 ("breakfast só para plano que tem
+   *  breakfast"). Plano COM cota continua exigindo a cota inteira; plano sem
+   *  cota passa direto, com o botão dizendo que dá para seguir sem nenhum.
    *
+   *  Sem prato de breakfast no menu, a etapa seria uma página vazia — some.
    *  Fora do `useMemo` de propósito — depende do catálogo, que já chegou. */
-  const plano = catalogo.data?.plans.find((p) => p.id === escolha.plan_id) ?? null
-  const temEtapaBreakfast = escolha.kind === 'custom'
-    ? (catalogo.data?.dishes ?? []).some((d) => d.category === 'breakfast')
-    : (plano?.breakfasts_qty ?? 0) > 0
+  const temEtapaBreakfast = (catalogo.data?.dishes ?? []).some((d) => d.category === 'breakfast')
 
   // "Passo N de M" — a cliente pediu o fluxo em etapas, e etapa sem número
   // não diz quanto falta. M muda com a etapa de breakfast.

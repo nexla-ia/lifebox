@@ -163,6 +163,19 @@ export async function criarFixturePedido(marca: string) {
     { plan_id: plano.id, size_id: small.id, item_kind: 'breakfast', unit_price_cents: 423 },
   ])
 
+  // Plano SEM breakfast: desde 07/12/2026 ele também passa pela etapa de
+  // breakfast, e o que escolher lá é cobrado como extra. O nome em inglês não
+  // começa com "Plan" de propósito — os testes acham o outro por `^Plan …`.
+  const [soRefeicoes] = await post('plans', {
+    name_pt: `Refeições ${marca}`, name_en: `Meals ${marca}`,
+    meals_qty: 5, breakfasts_qty: 0, active: true,
+  })
+  await post('plan_prices', { plan_id: soRefeicoes.id, size_id: small.id, base_price_cents: 5600 })
+  await post('extra_prices', [
+    { plan_id: soRefeicoes.id, size_id: small.id, item_kind: 'meal', unit_price_cents: 1120 },
+    { plan_id: soRefeicoes.id, size_id: small.id, item_kind: 'breakfast', unit_price_cents: 430 },
+  ])
+
   const pratos = await post('dishes', [
     { name_pt: `Prato ${marca}`, name_en: `Dish ${marca}`, category: 'classico', active: true },
     { name_pt: `Bkf ${marca}`, name_en: `Bkf ${marca}`, category: 'breakfast', active: true },
@@ -186,7 +199,7 @@ export async function criarFixturePedido(marca: string) {
   })
 
   return {
-    planoId: plano.id, sizeId: small.id, pratoId: pratos[0].id, bkfId: pratos[1].id,
+    planoId: plano.id, planoSemBkfId: soRefeicoes.id, sizeId: small.id, pratoId: pratos[0].id, bkfId: pratos[1].id,
     clienteId: cliente.id, telefone, weekId, isoCode: semana.iso_code,
   }
 }

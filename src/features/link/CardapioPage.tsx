@@ -2,7 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '../../lib/useQuery'
 import { ErrorState, Loading } from '../../ui/states'
 import { fetchCatalogoLink, fetchSemanaLink } from './api'
-import { CartaoPrato } from './CartaoPrato'
+import { CartaoPrato, GradePratos } from './CartaoPrato'
 import { dataCurta, quandoCutoff, T, type Idioma } from './i18n'
 import { Aviso, Moldura } from './ui'
 
@@ -91,12 +91,10 @@ export function CardapioPage() {
         {secoes.map((sec) => (
           <section key={sec.titulo} className="flex flex-col gap-3">
             <h2 className="text-[15px] font-bold text-ink">{sec.titulo}</h2>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {sec.pratos.map((d) => (
-                <CartaoPrato key={d.id} d={d} lang={lang} t={t}
-                  tamanhos={cat.sizes} rotularTamanho />
-              ))}
-            </div>
+            <GradePratos pratos={sec.pratos} t={t} render={(d) => (
+              <CartaoPrato key={d.id} d={d} lang={lang} t={t}
+                tamanhos={cat.sizes} rotularTamanho />
+            )} />
           </section>
         ))}
 

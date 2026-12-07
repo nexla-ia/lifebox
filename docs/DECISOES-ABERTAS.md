@@ -458,6 +458,34 @@ aparece nesse intervalo.
 
 ---
 
+## 21. Breakfast oferecido a todo plano, mesmo sem breakfast — um ponto de preço
+
+> **Status:** feito em 07/12/2026, a pedido de vocês, para subir o ticket
+> médio. Revoga a regra da reunião de 22/09/2026 ("breakfast só para plano
+> que tem breakfast").
+
+Quem escolhe um plano só de refeições agora também passa pela página
+**Breakfasts e snacks**, antes dos adicionais. Lá aparece o aviso "Seu plano
+não inclui breakfast, mas você pode adicionar qualquer um destes por $X cada.
+É opcional", e o botão diz **"Sem breakfast — ver adicionais"** para quem não
+quiser. Quem adiciona paga por unidade, e na conta aparece como **Breakfast
+extra**.
+
+O preço por unidade é o da tabela de **extras do próprio plano**, a mesma que
+já cobrava o breakfast acima da cota. Hoje ela tem valores diferentes por
+plano: o Small sai a **$4.30** no plano de 5 refeições e a **$4.23** no de 10.
+
+> **O que precisamos saber:** está certo o breakfast avulso custar conforme o
+> plano, como o extra? Se preferirem um preço único para qualquer plano, basta
+> deixar o mesmo valor em todos os planos na tela de Catálogo — não precisa
+> mudar o sistema.
+
+Junto foi a **linha do Menu Brasileiro**: no pedido e no cardápio, os pratos
+brasileiros vêm depois de uma linha verde com o título "Menu Brasileiro". É o
+mesmo verde que marca o brasileiro na folha da cozinha.
+
+---
+
 ## Sobre o catálogo
 
 Pratos, planos, preços, adicionais, formas de pagamento e origens **não vêm

@@ -159,7 +159,9 @@ export function PassoRevisao({
           )}
         </Bloco>
       )}
-      {escolha.kind === 'custom' && listaBreakfasts && (
+      {/* sem cota (Personalizado, ou plano sem breakfast que levou avulso):
+          o bloco só aparece quando há o que listar — não falta nada ali */}
+      {(escolha.kind === 'custom' || cota(true) === 0) && listaBreakfasts && (
         <Bloco titulo={t.breakfastsTitulo} onEditar={() => onEditar('breakfasts')}
           rotuloEditar={t.editar}>
           {listaBreakfasts}

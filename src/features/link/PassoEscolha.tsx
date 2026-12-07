@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { money } from '../../lib/supabase'
 import type { AdicionalLink, CatalogoLink, PlanoLink, PratoLink } from './api'
 import { descr, nome, rotulo, type Idioma, type Textos } from './i18n'
-import { CartaoPrato } from './CartaoPrato'
+import { CartaoPrato, GradePratos } from './CartaoPrato'
 import { Aviso, BotaoPrincipal, Contador, Foto, Voltar } from './ui'
 
 /* Passos 2, 3 e 4 do link (telas 6a, 6c, 6b, 6d, 6h).
@@ -195,9 +195,8 @@ export function PassoPratos({
   }, [catalogo.dishes, categoria])
 
 
-  /** Só a categoria DESTA etapa. Breakfast continua aparecendo apenas para
-   *  plano que tem breakfast (reunião de 22/09/2026) — quem decide é o
-   *  LinkPage, que nem monta a etapa nesse caso. */
+  /** Só a categoria DESTA etapa. Quem decide se a etapa de breakfast existe é
+   *  o LinkPage. */
   const bkfEtapa = categoria === 'breakfast'
   const daCategoria = catalogo.dishes.filter(
     (d) => (d.category === 'breakfast') === bkfEtapa)
@@ -233,7 +232,10 @@ export function PassoPratos({
     const limite = bkf ? (plano?.breakfasts_qty ?? 0) : (plano?.meals_qty ?? 0)
     const total = bkf ? breakfasts : refeicoes
 
-    if (!custom && plano && alvo > atual && total >= limite) {
+    // Cota zero (plano sem breakfast) não pergunta a cada clique: o preço
+    // avulso já está escrito no topo da etapa, e a pergunta a cada unidade
+    // seria um obstáculo justo na venda que a etapa existe para fazer.
+    if (!custom && plano && limite > 0 && alvo > atual && total >= limite) {
       setAvisoExtra({ dish: d.id, size: sizeId })
       return
     }
@@ -266,10 +268,13 @@ export function PassoPratos({
   const rotuloCategoria = bkfEtapa ? t.breakfasts : t.refeicoes
 
   // só para o RÓTULO do botão: "Escolher breakfasts" quando ainda vem essa
-  // etapa, "Ver adicionais" quando esta é a última de prato
-  const temBreakfastNoPlano = custom
-    ? catalogo.dishes.some((d) => d.category === 'breakfast')
-    : (plano?.breakfasts_qty ?? 0) > 0
+  // etapa, "Ver adicionais" quando esta é a última de prato. A mesma regra
+  // do LinkPage: a etapa existe quando o menu da semana tem breakfast.
+  const temEtapaBreakfast = catalogo.dishes.some((d) => d.category === 'breakfast')
+
+  // plano sem breakfast: a etapa é vitrine, cobrada por unidade como extra
+  const bkfAvulso = bkfEtapa && !custom && plano !== null && cota === 0
+  const unitAvulso = bkfAvulso ? unitExtra(true, escolha.size_id) : null
 
   return (
     <div className="flex flex-col gap-4">
@@ -296,6 +301,13 @@ export function PassoPratos({
         <Aviso tom="ok">✅ {bkfEtapa ? t.completo : t.limiteAtingido}</Aviso>
       )}
 
+      {/* o preço avulso vem da tabela de extras do plano — o mesmo número que
+          o servidor cobra como "Breakfast extra". Sem preço cadastrado o
+          servidor recusaria (LB424), e a frase não promete valor nenhum. */}
+      {bkfAvulso && unitAvulso !== null && (
+        <Aviso tom="info">🥐 {t.bkfOpcional.replace('{preco}', money(unitAvulso))}</Aviso>
+      )}
+
       {/* etapa sem item nenhum no menu da semana: sem isto a página fica
           branca e parece que o link quebrou (§8) */}
       {daCategoria.length === 0 && <Aviso tom="info">{t.semItens}</Aviso>}
@@ -317,61 +329,59 @@ export function PassoPratos({
         </div>
       )}
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {visiveis.map((d) => (
-          <CartaoPrato key={d.id} d={d} lang={lang} t={t}
-            tamanhos={tamanhosDoCartao} rotularTamanho={custom}>
-            <div className="mt-auto pt-1">
-              {custom ? (
-                <div className="flex flex-col gap-1.5">
-                  {tamanhosCustom.map((s) => (
-                    <div key={s.id} className="flex items-center justify-between gap-2">
-                      <span className="text-[11.5px] text-ink-2">
-                        {s.name}
-                        <span className="text-ink-muted tnum">
-                          {' '}{money(unitCustom(s.id) ?? 0)}/un
-                        </span>
+      <GradePratos pratos={visiveis} t={t} render={(d) => (
+        <CartaoPrato key={d.id} d={d} lang={lang} t={t}
+          tamanhos={tamanhosDoCartao} rotularTamanho={custom}>
+          <div className="mt-auto pt-1">
+            {custom ? (
+              <div className="flex flex-col gap-1.5">
+                {tamanhosCustom.map((s) => (
+                  <div key={s.id} className="flex items-center justify-between gap-2">
+                    <span className="text-[11.5px] text-ink-2">
+                      {s.name}
+                      <span className="text-ink-muted tnum">
+                        {' '}{money(unitCustom(s.id) ?? 0)}/un
                       </span>
-                      <Contador t={t} qty={pratos[chave(d.id, s.id)] ?? 0}
-                        rotulo={`${nome(d, lang)} ${s.name}`}
-                        onMudar={(n) => setPratos({ ...pratos, [chave(d.id, s.id)]: n })} />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex justify-end">
-                  <Contador t={t} qty={pratos[chave(d.id, escolha.size_id ?? '')] ?? 0}
-                    rotulo={nome(d, lang)}
-                    onMudar={(n) => somar(d, escolha.size_id ?? '', n)} />
-                </div>
-              )}
-            </div>
-
-            {avisoExtra?.dish === d.id && plano && (
-              <Aviso tom="warn">
-                ⏰ {t.extraAviso}{' '}
-                <strong className="tnum">
-                  {money(unitExtra(d.category === 'breakfast', escolha.size_id) ?? 0)}
-                </strong>{' '}
-                ({t.extraUnitario}).
-                <div className="flex gap-2 mt-2">
-                  <button onClick={() => {
-                    const k = chave(d.id, escolha.size_id ?? '')
-                    setPratos({ ...pratos, [k]: (pratos[k] ?? 0) + 1 })
-                    setAvisoExtra(null)
-                  }} className="bg-brand text-cream rounded-lg px-3 py-1.5 text-[11.5px] font-semibold">
-                    {t.adicionarExtra}
-                  </button>
-                  <button onClick={() => setAvisoExtra(null)}
-                    className="text-[11.5px] text-ink-3 px-2">
-                    {t.manter} {d.category === 'breakfast' ? breakfasts : refeicoes}
-                  </button>
-                </div>
-              </Aviso>
+                    </span>
+                    <Contador t={t} qty={pratos[chave(d.id, s.id)] ?? 0}
+                      rotulo={`${nome(d, lang)} ${s.name}`}
+                      onMudar={(n) => setPratos({ ...pratos, [chave(d.id, s.id)]: n })} />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex justify-end">
+                <Contador t={t} qty={pratos[chave(d.id, escolha.size_id ?? '')] ?? 0}
+                  rotulo={nome(d, lang)}
+                  onMudar={(n) => somar(d, escolha.size_id ?? '', n)} />
+              </div>
             )}
-          </CartaoPrato>
-        ))}
-      </div>
+          </div>
+
+          {avisoExtra?.dish === d.id && plano && (
+            <Aviso tom="warn">
+              ⏰ {t.extraAviso}{' '}
+              <strong className="tnum">
+                {money(unitExtra(d.category === 'breakfast', escolha.size_id) ?? 0)}
+              </strong>{' '}
+              ({t.extraUnitario}).
+              <div className="flex gap-2 mt-2">
+                <button onClick={() => {
+                  const k = chave(d.id, escolha.size_id ?? '')
+                  setPratos({ ...pratos, [k]: (pratos[k] ?? 0) + 1 })
+                  setAvisoExtra(null)
+                }} className="bg-brand text-cream rounded-lg px-3 py-1.5 text-[11.5px] font-semibold">
+                  {t.adicionarExtra}
+                </button>
+                <button onClick={() => setAvisoExtra(null)}
+                  className="text-[11.5px] text-ink-3 px-2">
+                  {t.manter} {d.category === 'breakfast' ? breakfasts : refeicoes}
+                </button>
+              </div>
+            </Aviso>
+          )}
+        </CartaoPrato>
+      )} />
 
       <div className="sticky bottom-0 bg-cream/95 backdrop-blur pt-3 pb-4 flex flex-col gap-2">
         {/* o progresso é DESTA etapa: mostrar as duas contagens numa página
@@ -400,7 +410,8 @@ export function PassoPratos({
 
         {!custom && <p className="text-[11px] text-ink-muted">{t.semPreco}</p>}
         <BotaoPrincipal onClick={onAvancar} disabled={!podeAvancar}>
-          {bkfEtapa || !temBreakfastNoPlano ? t.verAdicionais : t.escolherBreakfasts}
+          {bkfAvulso && escolhidos === 0 ? t.semBreakfast
+            : bkfEtapa || !temEtapaBreakfast ? t.verAdicionais : t.escolherBreakfasts}
         </BotaoPrincipal>
       </div>
     </div>

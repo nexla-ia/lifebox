@@ -69,3 +69,41 @@ export function CartaoPrato({
     </article>
   )
 }
+
+/** A grade de pratos, com o Menu Brasileiro separado por uma linha (pedido da
+ *  cliente, 07/12/2026). Misturados, os dez brasileiros pareciam continuação
+ *  do menu clássico, e quem procura um dos dois não sabia onde começava.
+ *
+ *  Verde porque é a cor do brasileiro na cozinha (Produção e Montagem): a
+ *  mesma convenção na tela do cliente e na folha da bancada.
+ *
+ *  Separa DEPOIS do filtro de tag: o grupo que o filtro esvaziou some junto
+ *  com a linha, em vez de deixar um título sem prato embaixo. */
+export function GradePratos({
+  pratos, t, render,
+}: {
+  pratos: PratoLink[]
+  t: Textos
+  render: (d: PratoLink) => ReactNode
+}) {
+  const brasileiros = pratos.filter((d) => d.category === 'brasileiro')
+  const resto = pratos.filter((d) => d.category !== 'brasileiro')
+  const grade = 'grid sm:grid-cols-2 lg:grid-cols-3 gap-3'
+  return (
+    <>
+      {resto.length > 0 && <div className={grade}>{resto.map(render)}</div>}
+      {brasileiros.length > 0 && (
+        <>
+          <div className="flex items-center gap-3 pt-2">
+            <span aria-hidden className="h-0.5 flex-1 rounded-full bg-leaf-line" />
+            <h3 className="text-[13px] font-bold uppercase tracking-wide text-leaf">
+              {t.menuBrasileiro}
+            </h3>
+            <span aria-hidden className="h-0.5 flex-1 rounded-full bg-leaf-line" />
+          </div>
+          <div className={grade}>{brasileiros.map(render)}</div>
+        </>
+      )}
+    </>
+  )
+}

@@ -21,7 +21,7 @@ async function rpcAnon<T>(fn: string): Promise<T> {
   return r.json() as Promise<T>
 }
 
-type Catalogo = { dishes: { name_en: string; name_pt: string }[] }
+type Catalogo = { dishes: { name_en: string; name_pt: string; category: string }[] }
 
 test.describe('cardápio aberto', () => {
   test.skip(!URL || !ANON, 'defina VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY')
@@ -63,5 +63,33 @@ test.describe('cardápio aberto', () => {
     await expect(page).toHaveURL(/\/pedido\?lang=pt/)
     await expect(page.getByRole('heading', { name: 'Vamos começar pelos seus dados' }))
       .toBeVisible({ timeout: 20_000 })
+  })
+
+  /* Pedido da cliente, 07/12/2026: uma linha marcando onde começa o Menu
+   * Brasileiro. Confere contra o menu REAL da semana: se ela não tiver prato
+   * brasileiro, a linha não pode aparecer — título sem prato embaixo. */
+  test('o Menu Brasileiro vem depois de uma linha, e só ele', async ({ page }) => {
+    const cat = await rpcAnon<Catalogo>('fn_link_catalogo')
+    const br = cat.dishes.filter((d) => d.category === 'brasileiro').map((d) => d.name_en)
+
+    await page.goto('/cardapio')
+    await expect(page.getByRole('heading', { name: 'This week’s menu' }))
+      .toBeVisible({ timeout: 20_000 })
+    await expect(page.locator('article')).toHaveCount(cat.dishes.length)
+
+    const divisoria = page.getByRole('heading', { name: 'Brazilian menu', exact: true })
+    if (br.length === 0) {
+      await expect(divisoria).toHaveCount(0)
+      return
+    }
+    await expect(divisoria).toBeVisible()
+
+    // ordem do documento: nome de cada cartão e a divisória, na sequência
+    const ordem = await page.locator('article h2, h3').allTextContents()
+    const i = ordem.indexOf('Brazilian menu')
+    expect(ordem.slice(0, i).filter((n) => br.includes(n)),
+      'prato brasileiro ACIMA da linha').toEqual([])
+    expect(ordem.slice(i + 1, i + 1 + br.length).sort(),
+      'logo abaixo da linha vêm os brasileiros, todos').toEqual([...br].sort())
   })
 })

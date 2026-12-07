@@ -85,6 +85,11 @@ export const T = {
     eConj: 'and',
     completo: 'All set — you can continue.',
     semItens: 'The team has not put any item of this kind on this week’s menu.',
+    menuBrasileiro: 'Brazilian menu',
+    // plano sem breakfast também passa pela etapa (pedido da cliente,
+    // 07/12/2026): ver os breakfasts é o que faz a pessoa querer um
+    bkfOpcional: 'Your plan doesn’t include breakfast, but you can add any of these for {preco} each. It’s optional.',
+    semBreakfast: 'No breakfast — see add-ons',
     // cardápio aberto (/cardapio): ver sem se identificar (pedido da cliente,
     // 07/12/2026) — e quem quiser pedir cai no link com um clique
     cardapioTitulo: 'This week’s menu',
@@ -232,6 +237,9 @@ export const T = {
     eConj: 'e',
     completo: 'Tudo escolhido — pode continuar.',
     semItens: 'A equipe não colocou nenhum item deste tipo no menu desta semana.',
+    menuBrasileiro: 'Menu Brasileiro',
+    bkfOpcional: 'Seu plano não inclui breakfast, mas você pode adicionar qualquer um destes por {preco} cada. É opcional.',
+    semBreakfast: 'Sem breakfast — ver adicionais',
     cardapioTitulo: 'Cardápio da semana',
     cardapioChamada: 'Olhe à vontade, sem precisar se cadastrar. Quando quiser, o pedido leva poucos minutos.',
     queroPedir: 'Quero fazer meu pedido',

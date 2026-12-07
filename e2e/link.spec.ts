@@ -35,6 +35,7 @@ const digitado = `508${marca}1`
  * dois testes não fecham pedido, então não criam cliente nem pedem limpeza. */
 const etapas1 = `508${marca}3`
 const etapas2 = `508${marca}4`
+const etapas3 = `508${marca}5`
 
 let fx: Awaited<ReturnType<typeof criarFixturePedido>> = null
 let webhookAntes = ''
@@ -320,6 +321,46 @@ test.describe('link público', () => {
     for (let i = 0; i < 5; i++) await somar(page, `Bkf ${marca}`).click()
     await expect(paraAdicionais).toBeEnabled()
   })
+
+  /* Pedido da cliente, 07/12/2026, para subir o ticket médio: quem escolheu
+   * plano SEM breakfast também passa pela página dos breakfasts — vê, e se
+   * quiser leva, pagando por unidade como extra. Opcional: zero não trava. */
+  test('plano sem breakfast também vê os breakfasts, e o que levar é extra',
+    async ({ page }) => {
+      await abrir(page)
+      await identificar(page, etapas3)
+      await irParaOPlano(page)
+      await page.getByRole('button', { name: 'Small', exact: true }).click()
+      await page.getByRole('button', { name: new RegExp(`^Meals ${marca}`) }).click()
+      await page.getByRole('button', { name: 'Choose your meals' }).click()
+
+      for (let i = 0; i < 5; i++) await somar(page, `Dish ${marca}`).click()
+      await expect(page.getByText('Step 3 of 6')).toBeVisible()
+      await page.getByRole('button', { name: 'Choose your breakfasts' }).click()
+
+      await expect(page.getByRole('heading', { name: 'Breakfasts & snacks' }))
+        .toBeVisible({ timeout: 20_000 })
+      await expect(page.getByText('Step 4 of 6')).toBeVisible()
+      // o preço avulso é o da tabela de extras DESTE plano ($4.30), não o do outro
+      await expect(page.getByText(/add any of these for \$4\.30 each/)).toBeVisible()
+      // sem cota não há "0 of 0", e seguir sem nenhum é permitido
+      await expect(page.getByLabel('breakfasts')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'No breakfast — see add-ons' }))
+        .toBeEnabled()
+
+      // somar não pergunta "acima do plano" a cada clique: o preço já está escrito
+      await somar(page, `Bkf ${marca}`).click()
+      await expect(page.getByText(/Over the plan/)).toHaveCount(0)
+      await page.getByRole('button', { name: 'See add-ons', exact: true }).click()
+      await page.getByRole('button', { name: 'Review order' }).click()
+
+      // quem cobra é o servidor: o breakfast vira "Extra breakfast" na conta
+      const conta = page.locator('section').filter({ hasText: 'Subtotal' })
+      await expect(conta).toContainText('Extra breakfast ×1', { timeout: 20_000 })
+      await expect(conta).toContainText('$4.30')
+      await expect(page.locator('section').filter({ hasText: 'BREAKFASTS' }))
+        .toContainText(`Bkf ${marca} ×1`)
+    })
 
   test('retirar na cozinha dispensa endereço e não cobra delivery', async ({ page }) => {
     await abrir(page)
