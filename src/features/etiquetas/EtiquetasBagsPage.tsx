@@ -6,11 +6,11 @@ import logo from '../../assets/etiquetas/logo-bag.png'
 import { fetchMontagem } from '../montagem/api'
 import { fetchOrdemTamanhos, fetchSemana } from './api'
 import { corDoTamanho, Folhas, FONTE, TINTA } from './Folhas'
-import { AVERY_BAG, linhasDaBag, type EtiquetaBag } from './regras'
+import { AVERY_BAG, etiquetasPorBag, linhasDaBag, type EtiquetaBag } from './regras'
 
 /* Etiqueta da sacola térmica, Avery 2⅝×1", 30 por folha (pedido da cliente,
- * 08/12/2026). Uma por PEDIDO da semana, sem cancelado — ver
- * DECISOES-ABERTAS item 22 sobre pedido com mais de uma bag.
+ * 08/12/2026). Uma por BAG de cada pedido da semana, sem cancelado — ver
+ * `etiquetasPorBag`.
  *
  * Ordem da folha de Montagem: rota por rota, na sequência de entrega, e o
  * pick-up no fim. É a ordem em que as sacolas são fechadas no domingo.
@@ -33,12 +33,20 @@ function Bag({ e }: { e: EtiquetaBag }) {
       }} />
       <div style={{
         position: 'absolute', left: '0.807in', right: '0.1in', top: '0.12in', height: '0.28in',
-        display: 'flex', alignItems: 'flex-end',
+        display: 'flex', alignItems: 'flex-end', gap: '0.06in',
       }}>
         <span data-campo="cliente" style={{
+          flex: 1, minWidth: 0,
           fontSize: '9pt', fontWeight: 700, lineHeight: 1.1,
           whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
         }}>{e.cliente}</span>
+        {/* nome comprido corta com "…", a numeração nunca: é ela que diz
+            que existe outra sacola */}
+        {e.bag && (
+          <span data-campo="numero-bag" style={{
+            flexShrink: 0, fontSize: '7.5pt', fontWeight: 700, lineHeight: 1.1,
+          }}>{e.bag.n}/{e.bag.de}</span>
+        )}
       </div>
       <div style={{
         position: 'absolute', left: '0.807in', right: '0.1in', top: '0.433in',
@@ -86,10 +94,11 @@ export function EtiquetasBagsPage() {
     return lista
       .map((p, i) => ({ p, i }))
       .sort((a, b) => chave(a.p).localeCompare(chave(b.p)) || a.i - b.i)
-      .map(({ p }): EtiquetaBag => ({
-        cliente: p.cliente,
-        linhas: linhasDaBag(p.pratos, p.adicionaisEtiqueta, tamanhos.data ?? []),
-      }))
+      .flatMap(({ p }) => etiquetasPorBag(
+        p.cliente,
+        linhasDaBag(p.pratos, p.adicionaisEtiqueta, tamanhos.data ?? []),
+        p.bag_qty,
+      ))
   }, [paradas.data, tamanhos.data])
 
   if (semana.loading || paradas.loading || tamanhos.loading) {

@@ -4,7 +4,7 @@
  * pratos para imprimir". Dois papéis Avery, nos modelos que ela mandou:
  *
  *   marmita  4×2"      10 por folha  (2 colunas × 5)   uma por MARMITA
- *   bag      2⅝×1"     30 por folha  (3 colunas × 10)  uma por PEDIDO
+ *   bag      2⅝×1"     30 por folha  (3 colunas × 10)  uma por BAG
  *
  * A etiqueta vai para a mão do cliente, então sai em inglês, como o site. Só o
  * nome do prato fica em português: é o `name_snapshot` do pedido (§5.5), o
@@ -165,7 +165,29 @@ export function etiquetasMarmitas(linhas: LinhaEtiqueta[]): EtiquetaMarmita[] {
 
 export type LinhaBag = { texto: string; size: string | null }
 
-export type EtiquetaBag = { cliente: string; linhas: LinhaBag[] }
+export type EtiquetaBag = {
+  cliente: string
+  linhas: LinhaBag[]
+  /** "1/2", "2/2" — só quando o pedido vai em mais de uma bag */
+  bag: { n: number; de: number } | null
+}
+
+/** Uma etiqueta POR BAG (confirmado pela cliente, 08/12/2026), cada uma com o
+ *  conteúdo do pedido inteiro e a numeração "1/2", "2/2". Sem o número, duas
+ *  etiquetas iguais na mesma porta se leem como pedido duplicado, e quem
+ *  entrega não sabe que falta uma sacola.
+ *
+ *  `bag_qty` é o da folha de Montagem (padrão 1). Pedido com 0 — pick-up, ou
+ *  quem não usa bag térmica — ainda sai em ALGUMA sacola e precisa de nome,
+ *  então leva uma etiqueta, sem numeração. */
+export function etiquetasPorBag(
+  cliente: string, linhas: LinhaBag[], bagQty: number,
+): EtiquetaBag[] {
+  const de = Math.max(Math.trunc(bagQty) || 0, 1)
+  return Array.from({ length: de }, (_, i) => ({
+    cliente, linhas, bag: de > 1 ? { n: i + 1, de } : null,
+  }))
+}
 
 type PratoDaBag = { qty: number; size: string | null; categoria: string | null }
 
@@ -203,7 +225,17 @@ export function linhasDaBag(
     linhas.push({ texto: `${n} BREAKFAST`, size })
   }
   for (const a of adicionais) {
-    linhas.push({ texto: `${a.qty} ${a.nome.toUpperCase()}`, size: null })
+    linhas.push({ texto: textoAdicional(a.qty, a.nome), size: null })
   }
   return linhas
+}
+
+/** "3 DETOX JUICES" — quantidade na frente do nome. Mas quando o nome já
+ *  começa com número ("5 Juices", o pacote), grudar a quantidade dá
+ *  "1 5 JUICES", que se lê como 15 (visto na tela da cliente, 08/12/2026).
+ *  Um pacote sai só com o nome; mais de um leva "2 ×". */
+export function textoAdicional(qty: number, nome: string): string {
+  const n = nome.toUpperCase()
+  if (!/^\d/.test(n)) return `${qty} ${n}`
+  return qty === 1 ? n : `${qty} × ${n}`
 }

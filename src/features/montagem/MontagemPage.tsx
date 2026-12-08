@@ -110,7 +110,7 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
         </div>
 
         <div className="flex-1" />
-        <Link to={`/etiquetas/bags?semana=${weekId}`} target="_blank"
+        <Link to={`/etiquetas/bags?semana=${weekId}`}
           className="border border-brand text-brand hover:bg-cream rounded-lg px-4 py-2 text-[12.5px] font-semibold">
           🏷️ Etiquetas das bags
         </Link>

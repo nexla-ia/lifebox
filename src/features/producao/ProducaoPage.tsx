@@ -124,9 +124,9 @@ export function ProducaoPage() {
         )}
 
         <div className="flex-1" />
-        {/* outra aba: a folha da cozinha continua aberta atrás, e a página
-            das etiquetas é feita para imprimir em tamanho real */}
-        <Link to={`/etiquetas/marmitas?semana=${weekId}`} target="_blank"
+        {/* mesma aba, não `_blank`: cada impressão deixava uma aba aberta,
+            e o Voltar da página de etiquetas desfaz a navegação */}
+        <Link to={`/etiquetas/marmitas?semana=${weekId}`}
           className={ehCozinha
             ? 'border-2 border-black text-black rounded-lg px-4 py-2 text-[13px] font-bold'
             : 'border border-brand text-brand hover:bg-cream rounded-lg px-4 py-2 text-[12.5px] font-semibold'}>

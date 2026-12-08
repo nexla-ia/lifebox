@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import './env'
 import {
   criarFixturePedido, criarPedidoDireto, lerItensProducao, limparFixturePedido,
+  setBagsDoCliente,
 } from './supabaseTest'
 
 /** Etiquetas Avery (pedido da cliente, 08/12/2026).
@@ -29,14 +30,12 @@ async function login(page: Page, e: string, s: string) {
   await page.waitForURL(/overview|semana|producao/, { timeout: 20_000 })
 }
 
-/** O botão abre OUTRA aba: a folha da tela continua atrás. */
+/** Abre na MESMA aba (relato da cliente, 08/12/2026): em aba nova, cada
+ *  impressão deixava uma aba a mais, e o Voltar navegava dentro dela. */
 async function abrirEtiquetas(page: Page, nome: string) {
-  const [aba] = await Promise.all([
-    page.waitForEvent('popup'),
-    page.getByRole('link', { name: nome }).click(),
-  ])
-  await aba.waitForLoadState()
-  return aba
+  await page.getByRole('link', { name: nome }).click()
+  await page.waitForURL(/\/etiquetas\//, { timeout: 20_000 })
+  return page
 }
 
 test.describe('etiquetas', () => {
@@ -134,5 +133,36 @@ test.describe('etiquetas', () => {
     await expect(bag).toHaveCount(1, { timeout: 20_000 })
     await expect(bag).toContainText('11 MEALS')
     await expect(bag).toContainText('5 BREAKFAST')
+    // uma bag só: sem numeração
+    await expect(bag.locator('[data-campo=numero-bag]')).toHaveCount(0)
+  })
+
+  test('Voltar devolve a Montagem como estava, sem abrir aba nenhuma', async ({ page, context }) => {
+    await login(page, email!, senha!)
+    // a visão mora na URL: voltar tem de devolvê-la, não a tela do zero
+    await page.goto('/montagem?visao=driver')
+    await abrirEtiquetas(page, 'Etiquetas das bags')
+    await expect(page.getByTestId('etiqueta-bag').first()).toBeVisible({ timeout: 20_000 })
+    expect(context.pages()).toHaveLength(1)
+
+    await page.getByRole('link', { name: '← Voltar' }).click()
+    await page.waitForURL(/\/montagem\?.*visao=driver/, { timeout: 20_000 })
+    expect(context.pages()).toHaveLength(1)
+  })
+
+  // Uma etiqueta POR BAG (cliente, 08/12/2026). O número vem da folha de
+  // Montagem, então o teste muda ali e confere a página de etiquetas.
+  test('pedido em duas bags sai em duas etiquetas, 1/2 e 2/2', async ({ page }) => {
+    await login(page, email!, senha!)
+    await page.goto('/montagem')
+    await setBagsDoCliente(fx!.clienteId, 2)
+    const aba = await abrirEtiquetas(page, 'Etiquetas das bags')
+
+    const bags = aba.getByTestId('etiqueta-bag').filter({ hasText: `Cliente ${marca}` })
+    await expect(bags).toHaveCount(2, { timeout: 20_000 })
+    await expect(bags.nth(0).locator('[data-campo=numero-bag]')).toHaveText('1/2')
+    await expect(bags.nth(1).locator('[data-campo=numero-bag]')).toHaveText('2/2')
+    // cada uma com o pedido inteiro: quem recebe a segunda sabe o que veio
+    await expect(bags.nth(1)).toContainText('11 MEALS')
   })
 })

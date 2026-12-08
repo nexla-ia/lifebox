@@ -524,19 +524,23 @@ mesmo verde que marca o brasileiro na folha da cozinha.
 Na **Produção** há o botão **Etiquetas das marmitas** (Avery 4×2", 10 por
 folha). Sai uma etiqueta por marmita da semana, na ordem da folha da cozinha,
 com as macros do tamanho daquela marmita. Na **Montagem** há o botão
-**Etiquetas das bags** (Avery 2⅝×1", 30 por folha), uma por pedido, na ordem
-das rotas. As duas páginas têm o campo **Começar na etiqueta**, para
+**Etiquetas das bags** (Avery 2⅝×1", 30 por folha), uma por bag, na ordem
+das rotas. Os dois abrem na mesma aba, e o "Voltar" devolve a tela como
+estava. As duas páginas têm o campo **Começar na etiqueta**, para
 aproveitar uma folha já usada em parte. Na impressão, escolha papel Carta
 (Letter), escala 100% e margens "Nenhuma".
 
 1. **Menu Brasileiro.** Os modelos cobrem só Classic e Breakfast. O brasileiro
    sai no desenho do Classic, com a instrução de aquecer, e com **"Brazilian"**
    no canto. Preferem que saia "Classic"?
-2. **Pedido com mais de uma bag.** Sai **uma etiqueta por pedido**, com o total
-   do pedido. Se a sacola for dividida em duas bags, a segunda fica sem
-   etiqueta. Preferem uma etiqueta por bag?
+2. **Pedido com mais de uma bag.** ✅ Respondido em 08/12/2026: **uma
+   etiqueta por bag**. Cada uma traz o pedido inteiro e a numeração "1/2",
+   "2/2", para quem entrega saber que falta uma sacola. O número de bags é o
+   da folha de Montagem; pedido com 0 bags (pick-up) ainda leva uma etiqueta
+   com o nome.
 3. **Adicionais na etiqueta da bag.** Sai o nome do adicional em inglês, como
-   está no Catálogo ("3 DETOX JUICES"). Kit com sabores (por exemplo, 20 sucos
+   está no Catálogo ("3 DETOX JUICES"; o pacote "5 Juices" sai "5 JUICES", sem
+   o "1" grudado na frente). Kit com sabores (por exemplo, 20 sucos
    divididos por sabor) mostra só o kit, não cada sabor.
 4. **Prato sem informação nutricional.** A etiqueta sai sem a faixa, como
    vocês pediram, e a página de impressão lista quais pratos estão assim. Hoje

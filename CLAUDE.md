@@ -838,9 +838,14 @@ Teste que mexe neles guarda o valor de antes e devolve no `afterAll`, e mede
 
 Pedido da cliente, 08/12/2026. **Produção › Etiquetas das marmitas** (4×2", 10
 por folha, uma por marmita) e **Montagem › Etiquetas das bags** (2⅝×1", 30 por
-folha, uma por pedido). Abrem em outra aba, em `/etiquetas/*`, **fora do
+folha, **uma por bag**, numerada "1/2"). Ficam em `/etiquetas/*`, **fora do
 `AppLayout`**: a barra lateral e o respiro da tela deslocariam o recorte no
 papel. O guarda é o da tela de onde o botão sai.
+
+**Abrem na MESMA aba.** A primeira versão usava `target="_blank"`, e o Voltar
+navegava dentro da aba nova: cada impressão deixava uma aba a mais (relato
+da cliente, 08/12/2026). Voltar é `navigate(-1)`, que devolve a Montagem com a
+rota e a visão da URL; sem histórico (link colado), cai na tela de origem.
 
 **Tudo em polegada e `position: absolute`**, com `@page { size: letter;
 margin: 0 }`. Grid com `gap` arredonda em pixel e o erro acumula linha a linha
@@ -864,8 +869,7 @@ cópia da regra.
 
 A etiqueta da bag usa o nome do adicional em **inglês** (`addons.name_en`) e
 pula a linha com variante, que é a composição do kit. Os pontos que os modelos
-não cobriam estão em DECISOES-ABERTAS item 22: o brasileiro, uma etiqueta por
-bag ou por pedido, e os adicionais.
+não cobriam estão em DECISOES-ABERTAS item 22.
 
 ## Telefone
 

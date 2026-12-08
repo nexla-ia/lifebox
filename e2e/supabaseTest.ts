@@ -287,6 +287,20 @@ export async function criarPedidoDireto(
   })
 }
 
+/** Quantas bags os pedidos do cliente levam — é o número que a folha de
+ *  Montagem edita, e de onde sai uma etiqueta por bag. Confere a resposta:
+ *  UPDATE barrado pela RLS volta vazio, sem erro, e o teste seguiria
+ *  medindo um número que não mudou. */
+export async function setBagsDoCliente(clienteId: string, bags: number) {
+  const r = await rest(`orders?customer_id=eq.${clienteId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ bag_qty: bags }),
+    headers: { Prefer: 'return=representation' },
+  })
+  const linhas = r ? ((await r.json()) as unknown[]) : []
+  if (!linhas.length) throw new Error(`setBagsDoCliente: nenhum pedido alterado (${clienteId})`)
+}
+
 /** Estoque total de bags. É `settings`, global e sem dono: o teste guarda o
  *  valor de antes e devolve no afterAll. Deixar 1 ali faria a tela avisar
  *  "mais bags na rua do que no estoque" para a equipe, sem nada ter acontecido. */

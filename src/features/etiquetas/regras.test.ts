@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  AVERY_BAG, AVERY_MARMITA, camposNutricao, etiquetasMarmitas, linhasDaBag,
+  AVERY_BAG, AVERY_MARMITA, camposNutricao, etiquetasMarmitas, etiquetasPorBag, linhasDaBag, textoAdicional,
   paginar, porFolha, posicao, type LinhaEtiqueta,
 } from './regras'
 
@@ -139,5 +139,34 @@ describe('linhas da bag', () => {
   it('uma refeição é MEAL, no singular', () => {
     expect(linhasDaBag([{ qty: 1, size: 'S', categoria: 'classico' }], [], ordem)[0].texto)
       .toBe('1 MEAL')
+  })
+})
+
+describe('uma etiqueta por bag', () => {
+  const linhas = [{ texto: '5 MEALS', size: 'L' }]
+
+  it('pedido em duas bags sai em duas etiquetas, numeradas, com o pedido inteiro', () => {
+    expect(etiquetasPorBag('Maria', linhas, 2)).toEqual([
+      { cliente: 'Maria', linhas, bag: { n: 1, de: 2 } },
+      { cliente: 'Maria', linhas, bag: { n: 2, de: 2 } },
+    ])
+  })
+
+  it('uma bag não leva numeração — "1/1" seria ruído', () => {
+    expect(etiquetasPorBag('Maria', linhas, 1)).toEqual([{ cliente: 'Maria', linhas, bag: null }])
+  })
+
+  it('zero bags (pick-up, sem bag térmica) ainda leva uma etiqueta com o nome', () => {
+    expect(etiquetasPorBag('Maria', linhas, 0)).toHaveLength(1)
+  })
+})
+
+describe('adicional na etiqueta da bag', () => {
+  it('nome comum leva a quantidade na frente', () => {
+    expect(textoAdicional(3, 'Detox Juices')).toBe('3 DETOX JUICES')
+  })
+  it('pacote cujo nome já tem número não vira "1 5 JUICES"', () => {
+    expect(textoAdicional(1, '5 Juices')).toBe('5 JUICES')
+    expect(textoAdicional(2, '5 Juices')).toBe('2 × 5 JUICES')
   })
 })

@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import type { MouseEvent, ReactNode } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { apenasDigitos } from '../../lib/numero'
 import { paginar, porFolha, posicao, type Geometria } from './regras'
 
@@ -40,7 +40,20 @@ export function Folhas<T>({
   // na URL, como a aba e a rota em toda tela: recarregar não perde, e a
   // pessoa que errou a posição corrige e imprime de novo
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
   const n = porFolha(geometria)
+
+  // Abre na MESMA aba (relato da cliente, 08/12/2026): em aba nova, o
+  // "Voltar" navegava dentro dela e cada impressão deixava uma aba a mais.
+  // Voltar é desfazer a navegação — a Montagem volta com a rota e a visão
+  // que estavam na URL. Quem chegou por link colado não tem para onde
+  // voltar no histórico, e cai na tela de origem.
+  const voltarAtras = (e: MouseEvent) => {
+    if ((window.history.state?.idx ?? 0) > 0) {
+      e.preventDefault()
+      navigate(-1)
+    }
+  }
   const inicio = Math.min(Math.max(Number(params.get('inicio')) || 1, 1), n)
   const folhas = paginar(itens, geometria, inicio)
 
@@ -56,7 +69,7 @@ export function Folhas<T>({
 
       <header className="print:hidden w-full max-w-[8.5in] bg-surface border border-line rounded-xl p-4 flex flex-col gap-3">
         <div className="flex items-center gap-3 flex-wrap">
-          <Link to={voltar} className="acao-toque text-[12.5px] text-brand-mid hover:underline">← Voltar</Link>
+          <Link to={voltar} onClick={voltarAtras} className="acao-toque text-[12.5px] text-brand-mid hover:underline">← Voltar</Link>
           <h1 className="text-base font-bold text-brand">{titulo}</h1>
           <span className="bg-cream border border-line rounded-lg px-3 py-1 text-[12.5px] text-ink-2">
             <strong className="text-brand">{semana.replace(/^\d+-/, '')}</strong>
