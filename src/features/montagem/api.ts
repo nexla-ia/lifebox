@@ -32,6 +32,10 @@ export type ParadaMontagem = {
   /** mistura clássico e brasileiro — é o que liga o verde */
   misto: boolean
   adicionais: string
+  /** para a etiqueta da bag, que vai para o cliente: nome em INGLÊS, e só a
+   *  linha do adicional — a composição do kit (linha com variante) é conta de
+   *  quem monta, não do que a sacola diz por fora */
+  adicionaisEtiqueta: { qty: number; nome: string }[]
   bag_qty: number
   montado: boolean
   gelo: boolean
@@ -53,7 +57,7 @@ export async function fetchMontagem(weekId: string) {
                       delivery_notes, office_notes,
                       routes(id, name)),
       order_items(item_type, name_snapshot, qty, position, category_snapshot,
-                  sizes(code))
+                  variant_id, sizes(code), addons(name_en))
     `)
     .eq('week_id', weekId)
     // pedido cancelado na sexta não vira parada: a folha é o trabalho do
@@ -82,7 +86,9 @@ export async function fetchMontagem(weekId: string) {
     order_items: {
       item_type: string; name_snapshot: string; qty: number
       position: number | null; category_snapshot: string | null
+      variant_id: string | null
       sizes: { code: string } | null
+      addons: { name_en: string } | null
     }[]
   }
 
@@ -122,6 +128,9 @@ export async function fetchMontagem(weekId: string) {
         misto: pratos.some((i) => i.category_snapshot === 'brasileiro')
             && pratos.some((i) => i.category_snapshot === 'classico'),
         adicionais: addons.map((i) => `${i.name_snapshot} ×${i.qty}`).join(' · '),
+        adicionaisEtiqueta: addons
+          .filter((i) => i.variant_id === null)
+          .map((i) => ({ qty: i.qty, nome: i.addons?.name_en ?? i.name_snapshot })),
         bag_qty: o.bag_qty,
         montado: o.assembled_at !== null,
         gelo: o.ice_packed,

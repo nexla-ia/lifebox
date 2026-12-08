@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../lib/auth'
 import { baixarCSV, montarCSV } from '../../lib/csv'
 import { useQuery } from '../../lib/useQuery'
@@ -123,6 +124,14 @@ export function ProducaoPage() {
         )}
 
         <div className="flex-1" />
+        {/* outra aba: a folha da cozinha continua aberta atrás, e a página
+            das etiquetas é feita para imprimir em tamanho real */}
+        <Link to={`/etiquetas/marmitas?semana=${weekId}`} target="_blank"
+          className={ehCozinha
+            ? 'border-2 border-black text-black rounded-lg px-4 py-2 text-[13px] font-bold'
+            : 'border border-brand text-brand hover:bg-cream rounded-lg px-4 py-2 text-[12.5px] font-semibold'}>
+          🏷️ Etiquetas das marmitas
+        </Link>
         <button onClick={() => window.print()}
           className={ehCozinha
             ? 'bg-black text-white rounded-lg px-4 py-2 text-[13px] font-bold'

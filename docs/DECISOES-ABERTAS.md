@@ -515,6 +515,35 @@ mesmo verde que marca o brasileiro na folha da cozinha.
 
 ---
 
+## 22. Etiquetas das marmitas e das bags — quatro pontos
+
+> **Status:** feito em 08/12/2026, nos modelos que vocês mandaram. Os quatro
+> pontos abaixo não estavam nos modelos; seguimos o padrão indicado em cada um
+> até vocês responderem.
+
+Na **Produção** há o botão **Etiquetas das marmitas** (Avery 4×2", 10 por
+folha). Sai uma etiqueta por marmita da semana, na ordem da folha da cozinha,
+com as macros do tamanho daquela marmita. Na **Montagem** há o botão
+**Etiquetas das bags** (Avery 2⅝×1", 30 por folha), uma por pedido, na ordem
+das rotas. As duas páginas têm o campo **Começar na etiqueta**, para
+aproveitar uma folha já usada em parte. Na impressão, escolha papel Carta
+(Letter), escala 100% e margens "Nenhuma".
+
+1. **Menu Brasileiro.** Os modelos cobrem só Classic e Breakfast. O brasileiro
+   sai no desenho do Classic, com a instrução de aquecer, e com **"Brazilian"**
+   no canto. Preferem que saia "Classic"?
+2. **Pedido com mais de uma bag.** Sai **uma etiqueta por pedido**, com o total
+   do pedido. Se a sacola for dividida em duas bags, a segunda fica sem
+   etiqueta. Preferem uma etiqueta por bag?
+3. **Adicionais na etiqueta da bag.** Sai o nome do adicional em inglês, como
+   está no Catálogo ("3 DETOX JUICES"). Kit com sabores (por exemplo, 20 sucos
+   divididos por sabor) mostra só o kit, não cada sabor.
+4. **Prato sem informação nutricional.** A etiqueta sai sem a faixa, como
+   vocês pediram, e a página de impressão lista quais pratos estão assim. Hoje
+   são os 20 brasileiros: as macros deles não vieram na planilha (item 18).
+
+---
+
 ## Sobre o catálogo
 
 Pratos, planos, preços, adicionais, formas de pagamento e origens **não vêm

@@ -17,6 +17,8 @@ import { LinkPage } from '../features/link/LinkPage'
 import { CardapioPage } from '../features/link/CardapioPage'
 import { ConvitePage } from '../features/convite/ConvitePage'
 import { OverviewPage } from '../features/overview/OverviewPage'
+import { EtiquetasMarmitasPage } from '../features/etiquetas/EtiquetasMarmitasPage'
+import { EtiquetasBagsPage } from '../features/etiquetas/EtiquetasBagsPage'
 
 /** O guarda é a segunda camada; quem manda de verdade é a RLS no Supabase
  *  (§3). Aqui só evitamos mostrar tela vazia para quem não deveria chegar. */
@@ -59,6 +61,21 @@ export function AppRoutes() {
       {/* §3 · primeiro acesso: quem abre ainda não tem conta, então também
           fica fora do guarda. O token é a única credencial (migration 1600). */}
       <Route path="/convite/:token" element={<ConvitePage />} />
+
+      {/* Etiquetas: folha Avery em tamanho real, FORA do AppLayout — a barra
+          lateral e o respiro da tela deslocariam o recorte no papel. O guarda
+          é o da tela de onde o botão sai: quem abre a Produção imprime as
+          marmitas (a Cozinha também), quem abre a Montagem imprime as bags. */}
+      <Route path="/etiquetas/marmitas" element={
+        <RequireSession><ErrorBoundary>
+          <Guard path="/producao"><EtiquetasMarmitasPage /></Guard>
+        </ErrorBoundary></RequireSession>
+      } />
+      <Route path="/etiquetas/bags" element={
+        <RequireSession><ErrorBoundary>
+          <Guard path="/montagem"><EtiquetasBagsPage /></Guard>
+        </ErrorBoundary></RequireSession>
+      } />
 
       <Route
         element={

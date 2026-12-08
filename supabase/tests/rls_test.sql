@@ -86,6 +86,19 @@ begin
                            name_snapshot, category_snapshot)
     values ((select id from orders where code='RLS-0001'), 'dish', v_d, v_s, 11,
             'Prato RLS', 'classico');
+
+  -- etiquetas: macro do Small cadastrada, e um pedido CANCELADO que não pode
+  -- virar etiqueta (a comida dele não é feita)
+  insert into dish_nutrition (dish_id, size_id, calories, protein_g, carbs_g, fat_g)
+    values (v_d, v_s, 503, 45, 38.1, null);
+  insert into customers (first_name, phone_e164) values ('Cancelado','+15550009998')
+    returning id into v_c;
+  insert into orders (code, customer_id, week_id, kind, plan_id, size_id, total_cents, canceled_at)
+    values ('RLS-0002', v_c, v_w, 'plan', v_p, v_s, 18900, now());
+  insert into order_items (order_id, item_type, dish_id, size_id, qty,
+                           name_snapshot, category_snapshot)
+    values ((select id from orders where code='RLS-0002'), 'dish', v_d, v_s, 4,
+            'Prato RLS', 'classico');
 end $fx$;
 
 -- ====================================================== COZINHA (§3)
@@ -110,6 +123,32 @@ begin
                       where dish_name_pt = 'Prato RLS'),    11, 've a producao');
   perform assert_eq((select count(*)::int from v_kitchen_notes
                       where kitchen_notes = 'Sem cebola'),   1, 've as kitchen notes');
+
+  -- etiquetas: quem imprime é a Cozinha, e `dish_nutrition` ela não lê direto
+  perform assert_eq((select count(*)::int from dish_nutrition), 0,
+                    'nao le dish_nutrition direto');
+  perform assert_eq((select qty from fn_etiquetas_marmitas(
+                       (select week_id from v_production where dish_name_pt = 'Prato RLS'))
+                      where dish_name = 'Prato RLS'), 11,
+                    'etiquetas: 11 marmitas, sem as 4 do pedido cancelado');
+  perform assert_eq((select array[calories, protein_g, carbs_g] = array[503, 45, 38.1]::numeric[] from fn_etiquetas_marmitas(
+                       (select week_id from v_production where dish_name_pt = 'Prato RLS'))
+                      where dish_name = 'Prato RLS'), true,
+                    'etiquetas: macro do tamanho');
+  perform assert_eq((select fat_g is null from fn_etiquetas_marmitas(
+                       (select week_id from v_production where dish_name_pt = 'Prato RLS'))
+                      where dish_name = 'Prato RLS'), true,
+                    'etiquetas: campo vazio fica nulo, nao vira 0');
+end $t$;
+
+-- sem perfil ativo, a função recusa em vez de devolver a contagem da semana
+set local request.jwt.claim.sub = '44444444-4444-4444-4444-444444444444';
+do $t$
+begin
+  perform * from fn_etiquetas_marmitas(gen_random_uuid());
+  raise exception 'FALHOU etiquetas sem perfil: devia recusar';
+exception when sqlstate 'LB403' then
+  raise notice '  ok  etiquetas sem perfil recusadas (LB403)';
 end $t$;
 
 -- ===================================================== OPERACAO (§3)

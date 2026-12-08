@@ -834,6 +834,39 @@ Saldo e estoque são globais: `bag_stock_total` é `settings` e não tem dono.
 Teste que mexe neles guarda o valor de antes e devolve no `afterAll`, e mede
 **diferença**, nunca valor absoluto.
 
+## Etiquetas (Avery)
+
+Pedido da cliente, 08/12/2026. **Produção › Etiquetas das marmitas** (4×2", 10
+por folha, uma por marmita) e **Montagem › Etiquetas das bags** (2⅝×1", 30 por
+folha, uma por pedido). Abrem em outra aba, em `/etiquetas/*`, **fora do
+`AppLayout`**: a barra lateral e o respiro da tela deslocariam o recorte no
+papel. O guarda é o da tela de onde o botão sai.
+
+**Tudo em polegada e `position: absolute`**, com `@page { size: letter;
+margin: 0 }`. Grid com `gap` arredonda em pixel e o erro acumula linha a linha
+até a décima etiqueta sair cortada. A geometria fecha em 8½×11 e
+`regras.test.ts` prende a conta. O que ainda estraga a impressão é o diálogo:
+"Ajustar à página" encolhe uns 3%, e a página diz isso com as palavras do
+diálogo.
+
+O desenho reproduz os 8 modelos da cliente (Classic/Breakfast × S/L × 3/4
+campos). Os PNGs dela têm 300 dpi exatos, então pixel ÷ 300 dá a polegada que
+está no código. As regras da faixa de nutrição ficam em `etiquetas/regras.ts`:
+campo **nulo sai**, os outros se redistribuem e a faixa some se não sobrar
+nenhum. **Zero só aparece quando foi cadastrado**: "0 g Fat" num prato sem
+dado afirmaria uma medição que ninguém fez.
+
+A Cozinha não lê `dish_nutrition` (§3), e é ela quem imprime. Por isso as
+marmitas vêm de `fn_etiquetas_marmitas` (security definer, qualquer perfil
+ativo), que devolve a contagem de `v_production` já com a macro **do tamanho**.
+Abrir a tabela para ela obrigaria a refazer a contagem no front, numa segunda
+cópia da regra.
+
+A etiqueta da bag usa o nome do adicional em **inglês** (`addons.name_en`) e
+pula a linha com variante, que é a composição do kit. Os pontos que os modelos
+não cobriam estão em DECISOES-ABERTAS item 22: o brasileiro, uma etiqueta por
+bag ou por pedido, e os adicionais.
+
 ## Telefone
 
 `src/lib/telefone.ts` normaliza para **E.164** — é o identificador que cruza
