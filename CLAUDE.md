@@ -928,6 +928,12 @@ Fotos vão para o bucket `dish-photos` (migration 0800): leitura pública, porqu
 o link público é sem sessão; escrita só para a equipe. O upload acontece
 **depois** de o prato ter id, para o caminho no Storage nunca colidir.
 
+Os **adicionais** usam o mesmo bucket, em `addons/<id>/`. A coluna
+`addons.photo` existia desde a primeira migration e o link já a mostrava, mas
+a tela não tinha onde trocá-la (relato da cliente, 08/12/2026, sobre os
+detox). O e2e apaga do Storage só a pasta do adicional que ele criou: o bucket
+é o mesmo das fotos da cliente.
+
 ## Informação nutricional
 
 **É por prato E tamanho** (`dish_nutrition`, migration 20261202100000), não por

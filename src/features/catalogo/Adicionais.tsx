@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { money } from '../../lib/supabase'
 import { apenasDecimal, apenasDigitos } from '../../lib/numero'
 import { moneyInput, parseMoney } from '../../lib/precos'
 import type { Addon, AddonCategory, AddonVariant } from '../../lib/types'
 import { fetchAddons, saveAddon, setAddonActive } from './api'
+import { enviarFoto } from './menusApi'
 import { useQuery } from '../../lib/useQuery'
 import { EmptyState, ErrorState, Loading } from '../../ui/states'
 
@@ -95,8 +96,10 @@ function ItemAdicional({
 }) {
   return (
     <li className={`flex items-start gap-3 px-4 py-3 ${addon.active ? '' : 'opacity-55'}`}>
-      <div className="w-11 h-11 rounded-lg bg-muted-bg border border-line grid place-items-center text-lg shrink-0">
-        {addon.category === 'juice' ? '🧃' : addon.category === 'detox' ? '🥤' : '📦'}
+      <div className="w-11 h-11 rounded-lg bg-muted-bg border border-line grid place-items-center text-lg shrink-0 overflow-hidden">
+        {addon.photo
+          ? <img src={addon.photo} alt="" className="w-full h-full object-cover" />
+          : addon.category === 'juice' ? '🧃' : addon.category === 'detox' ? '🥤' : '📦'}
       </div>
 
       <div className="flex-1 min-w-0">
@@ -150,6 +153,11 @@ function FormAdicional({
   )
   const [erro, setErro] = useState<string | null>(null)
   const [salvando, setSalvando] = useState(false)
+  // A foto já aparecia no link (`fn_link_catalogo` manda `addons.photo`),
+  // mas a tela não tinha onde trocá-la (relato da cliente, 08/12/2026).
+  const [foto, setFoto] = useState<string | null>(inicial.photo ?? null)
+  const [arquivo, setArquivo] = useState<File | null>(null)
+  const inputFoto = useRef<HTMLInputElement>(null)
 
   async function submeter(e: React.FormEvent) {
     e.preventDefault()
@@ -164,17 +172,65 @@ function FormAdicional({
       return
     }
     setSalvando(true)
-    const { error } = await saveAddon({ ...f, price_cents: cents })
+    // arquivo novo: grava primeiro sem mexer na foto, porque o caminho no
+    // Storage leva o id, e adicional novo ainda não tem
+    const { id, error } = await saveAddon({
+      ...f, price_cents: cents, photo: arquivo ? (inicial.photo ?? null) : foto,
+    })
+    if (error || !id) { setErro(error?.message ?? 'Não foi possível salvar.'); setSalvando(false); return }
+
+    if (arquivo) {
+      const r = await enviarFoto(arquivo, `addons/${id}`)
+      if (r.error) {
+        setErro(`Adicional salvo, mas a foto falhou: ${r.error.message}`)
+        setSalvando(false)
+        return
+      }
+      // confere: sem isto o arquivo ficaria no Storage e o adicional sem
+      // foto, com a tela dizendo "salvo" — a mesma armadilha do prato
+      const g = await saveAddon({ id, photo: r.url })
+      if (g.error) {
+        setErro(`Adicional salvo, mas a foto não ficou vinculada: ${g.error.message}`)
+        setSalvando(false)
+        return
+      }
+    }
     setSalvando(false)
-    if (error) setErro(error.message)
-    else onSalvo()
+    onSalvo()
   }
 
   const campo = 'w-full border border-line-strong rounded-lg px-3 py-2 text-[13px] bg-surface-alt outline-none focus:border-brand'
 
   return (
     <form onSubmit={submeter} className="px-4 py-4 bg-cream/60 border-b border-line flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="flex gap-4 items-start flex-wrap">
+        <div>
+          <button type="button" onClick={() => inputFoto.current?.click()}
+            className="w-24 h-24 rounded-xl border border-dashed border-line-strong bg-surface-alt grid place-items-center overflow-hidden hover:border-brand">
+            {foto
+              ? <img src={foto} alt="Foto do adicional" className="w-full h-full object-cover" />
+              : <span className="text-[10.5px] text-ink-muted text-center leading-tight">📷<br />Enviar foto</span>}
+          </button>
+          <input ref={inputFoto} type="file" accept="image/jpeg,image/png,image/webp"
+            className="hidden" aria-label="Foto do adicional"
+            onChange={(e) => {
+              const arq = e.target.files?.[0]
+              if (!arq) return
+              setArquivo(arq)
+              setFoto(URL.createObjectURL(arq))
+            }} />
+          <p className="text-[10px] text-ink-muted mt-1 w-24 leading-tight">
+            {foto ? 'Clique na foto para trocar' : 'JPG, PNG ou WebP, até 5 MB'}
+          </p>
+          {foto && (
+            <button type="button" className="text-[11px] text-ink-3 hover:text-ink acao-toque"
+              onClick={() => { setFoto(null); setArquivo(null) }}>
+              Remover foto
+            </button>
+          )}
+        </div>
+
+      <div className="flex-1 min-w-64 grid grid-cols-2 gap-3">
         <label className="block">
           <span className="text-[11px] font-semibold text-ink-2">Nome (PT) *</span>
           <input className={campo} value={f.name_pt ?? ''}
@@ -196,8 +252,9 @@ function FormAdicional({
             onChange={(e) => setF({ ...f, desc_en: e.target.value })} />
         </label>
       </div>
+      </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3">
         <label className="block">
           <span className="text-[11px] font-semibold text-ink-2">Preço *</span>
           <input className={`${campo} tnum`} value={preco} placeholder="29.90" inputMode="decimal"
@@ -209,17 +266,6 @@ function FormAdicional({
             onChange={(e) => setF({ ...f, category: e.target.value as AddonCategory })}>
             {CATEGORIAS.map((c) => <option key={c.valor} value={c.valor}>{c.rotulo}</option>)}
           </select>
-        </label>
-        <label className="block">
-          <span className="text-[11px] font-semibold text-ink-2">Refeições do menu inclusas</span>
-          <input className={`${campo} tnum`} inputMode="numeric"
-            value={String(f.includes_meals_qty ?? 0)}
-            onChange={(e) => setF({
-              ...f, includes_meals_qty: Number(apenasDigitos(e.target.value) || 0),
-            })} />
-          <span className="text-[10.5px] text-ink-muted">
-            Acima de 0, o cliente escolhe esses pratos e eles entram na folha da cozinha.
-          </span>
         </label>
       </div>
 

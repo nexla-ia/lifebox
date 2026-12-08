@@ -116,10 +116,17 @@ export async function definirPlanoAtivo(id: string, active: boolean) {
  *  banco para o histórico (fn_remover_plano). */
 export const removerPlano = (id: string) => supabase.rpc('fn_remover_plano', { p_plan: id })
 
-export const saveAddon = (a: Partial<Addon>) =>
-  a.id
+/** Devolve o id — a foto só sobe depois de o adicional existir, como no
+ *  prato. E `single()` acusa a gravação que não pegou linha nenhuma: UPDATE
+ *  barrado pela RLS volta vazio, sem erro, e a tela diria "salvo". */
+export async function saveAddon(a: Partial<Addon>) {
+  const q = a.id
     ? supabase.from('addons').update(a).eq('id', a.id)
     : supabase.from('addons').insert(a)
+  const { data, error } = await q.select('id').single()
+  if (error) return { id: null, error: { message: error.message } }
+  return { id: (data as { id: string }).id, error: null }
+}
 
 export const setAddonActive = (id: string, active: boolean) =>
   supabase.from('addons').update({ active }).eq('id', id)

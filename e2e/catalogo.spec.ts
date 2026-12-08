@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import './env'
-import { limparMarca } from './supabaseTest'
+import { lerAdicional, limparFotosAdicional, limparMarca } from './supabaseTest'
 
 /** Catálogo ponta a ponta contra o Supabase real.
  *
@@ -16,7 +16,12 @@ const sufixo = `zzt-${Date.now().toString(36)}`
 test.describe('catálogo', () => {
   test.skip(!email || !senha, 'defina E2E_EMAIL e E2E_SENHA para rodar')
 
-  test.afterAll(() => limparMarca(sufixo))
+  // as fotos ANTES do adicional: sem a linha, não há como achar a pasta
+  let addonComFoto: string | null = null
+  test.afterAll(async () => {
+    if (addonComFoto) await limparFotosAdicional(addonComFoto)
+    await limparMarca(sufixo)
+  })
 
   test.beforeEach(async ({ page }) => {
     await page.goto('/')
@@ -138,5 +143,46 @@ test.describe('catálogo', () => {
       await expect(item).toContainText('sem tax · sem delivery')
       await expect(item).toContainText('só com plano')
     }
+  })
+
+  // A foto aparecia no link, mas a tela não tinha onde trocá-la (relato da
+  // cliente, 08/12/2026: "não consigo mudar as fotos dos detox").
+  test('adicional ganha foto e troca a foto na edição', async ({ page }) => {
+    // PNG 1×1 válido: o bucket só aceita imagem
+    const png = (cor: number) => ({
+      name: `teste-${cor}.png`, mimeType: 'image/png',
+      buffer: Buffer.from(cor
+        ? 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='
+        : 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64'),
+    })
+    const nome = `Detox foto ${sufixo}`
+
+    await page.goto('/catalogo')
+    await page.getByRole('button', { name: '＋ Adicionar' }).click()
+    await page.getByLabel('Nome (PT) *').fill(nome)
+    await page.getByLabel('Nome (EN) *').fill(`Detox photo ${sufixo}`)
+    await page.getByLabel('Preço *').fill('12.00')
+    await page.getByLabel('Foto do adicional').setInputFiles(png(0))
+    await page.getByRole('button', { name: 'Salvar adicional' }).click()
+
+    const item = page.getByRole('listitem').filter({ hasText: nome })
+    await expect(item.locator('img')).toBeVisible({ timeout: 15_000 })
+    const primeira = await lerAdicional(nome)
+    addonComFoto = primeira?.id ?? null
+    expect(primeira?.photo).toContain(`/addons/${primeira?.id}/`)
+
+    // trocar: o caso da cliente
+    await item.getByRole('button', { name: 'Editar' }).click()
+    await page.getByLabel('Foto do adicional').setInputFiles(png(1))
+    await page.getByRole('button', { name: 'Salvar adicional' }).click()
+    await expect.poll(async () => (await lerAdicional(nome))?.photo, { timeout: 15_000 })
+      .not.toBe(primeira?.photo)
+
+    // o link é sem sessão: a URL gravada tem de abrir sem login
+    const nova = (await lerAdicional(nome))!.photo!
+    const r = await fetch(nova)
+    expect(r.status).toBe(200)
+    expect(r.headers.get('content-type')).toContain('image/png')
   })
 })

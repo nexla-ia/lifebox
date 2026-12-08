@@ -301,6 +301,32 @@ export async function setBagsDoCliente(clienteId: string, bags: number) {
   if (!linhas.length) throw new Error(`setBagsDoCliente: nenhum pedido alterado (${clienteId})`)
 }
 
+/** O adicional como o banco o guarda — para conferir a foto gravada. */
+export async function lerAdicional(namePt: string) {
+  const r = await rest(`addons?select=id,photo&name_pt=eq.${encodeURIComponent(namePt)}`)
+  const [a] = r ? ((await r.json()) as { id: string; photo: string | null }[]) : []
+  return a ?? null
+}
+
+/** Apaga do Storage as fotos que o teste subiu para um adicional. O bucket é
+ *  o mesmo das fotos da cliente: lista SÓ a pasta daquele id, nunca o resto. */
+export async function limparFotosAdicional(addonId: string) {
+  const c = await conectar()
+  if (!c || !addonId) return
+  const h = { apikey: c.key, Authorization: `Bearer ${c.token}`, 'Content-Type': 'application/json' }
+  const pasta = `addons/${addonId}`
+  const l = await fetch(`${c.url}/storage/v1/object/list/dish-photos`, {
+    method: 'POST', headers: h, body: JSON.stringify({ prefix: pasta, limit: 100 }),
+  })
+  const itens = l.ok ? ((await l.json()) as { name: string }[]) : []
+  if (!itens.length) return
+  const d = await fetch(`${c.url}/storage/v1/object/dish-photos`, {
+    method: 'DELETE', headers: h,
+    body: JSON.stringify({ prefixes: itens.map((i) => `${pasta}/${i.name}`) }),
+  })
+  if (!d.ok) throw new Error(`limparFotosAdicional: ${d.status} ${await d.text()}`)
+}
+
 /** Estoque total de bags. É `settings`, global e sem dono: o teste guarda o
  *  valor de antes e devolve no afterAll. Deixar 1 ali faria a tela avisar
  *  "mais bags na rua do que no estoque" para a equipe, sem nada ter acontecido. */
