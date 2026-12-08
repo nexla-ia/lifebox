@@ -32,8 +32,11 @@ const cartoes = (page: Page) =>
   page.locator('section').filter({ hasText: 'Quadro por pagamento' })
     .getByRole('button', { name: `Abrir pedido de Cliente ${marca}` })
 
-async function abrirFicha(page: Page) {
-  await entrar(page, '/clientes')
+/** `logado`: reabrir a ficha com a sessão já aberta. Entrar de novo faz o
+ *  app redirecionar no meio do clique, e o botão some antes de ser clicado. */
+async function abrirFicha(page: Page, logado = false) {
+  if (logado) await page.goto('/clientes')
+  else await entrar(page, '/clientes')
   await page.getByLabel('Buscar cliente').fill(`Cliente ${marca}`)
   await page.getByRole('row').filter({ hasText: `Cliente ${marca}` })
     .getByRole('button', { name: 'Abrir ficha' }).click()
@@ -116,7 +119,7 @@ test.describe('cancelar pedido e status da semana', () => {
     await atual.getByRole('button', { name: /Marcar Skip/ }).click()
     await expect(atual.getByRole('button', { name: /Marcar Skip/ }))
       .toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
-    await abrirFicha(page)
+    await abrirFicha(page, true)
     await expect(atual.getByRole('button', { name: /Marcar Skip/ }))
       .toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 })
     await expect(page.getByText('🕒 Skip').first()).toBeVisible()
