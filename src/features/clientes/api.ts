@@ -163,3 +163,33 @@ export async function fetchClientesSumindo(semanas = 2) {
   if (error) return { data: null, error: { message: error.message } }
   return { data: (data ?? []) as ClienteSumindo[], error: null }
 }
+
+/* ------------------------------------- Skip e Cancelamento (08/12/2026) */
+
+export type SemanaDoCliente = {
+  /** nulo quando a semana ainda não foi criada — a ficha não a cria só por
+   *  abrir, porque o menu da semana é gravado no nascimento dela */
+  week_id: string | null
+  iso_code: string
+  starts_on: string
+  ends_on: string
+  order_status: string | null
+  pedidos_ativos: number
+  pedidos_cancelados: number
+}
+
+/** A semana corrente e a seguinte, com o status do cliente em cada uma —
+ *  Skip costuma ser avisado para a seguinte. */
+export async function fetchSemanasDoCliente(customerId: string) {
+  const { data, error } = await supabase.rpc('fn_semanas_do_cliente', { p_customer: customerId })
+  if (error) return { data: null, error: { message: error.message } }
+  return { data: (data ?? []) as SemanaDoCliente[], error: null }
+}
+
+/** `null` desfaz. Quem confere as regras (pedido ativo, semana fechada) é o
+ *  servidor, e a mensagem dele é escrita para a tela. */
+export const definirStatusSemana = (
+  customerId: string, inicioSemana: string, status: 'skip' | 'cancelamento' | null,
+) => supabase.rpc('fn_definir_status_semana', {
+  p_customer: customerId, p_semana: inicioSemana, p_status: status,
+})

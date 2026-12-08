@@ -152,8 +152,11 @@ test.describe('pedidos', () => {
     await page.getByRole('button', { name: /Salvar pedido/ }).click()
     await expect(page.getByText(/Pedido \w+-\d{4} criado/)).toBeVisible({ timeout: 20_000 })
 
+    // o cliente já tem pedidos dos testes de cima, e desde 08/12/2026 o
+    // quadro mostra TODOS (antes, só o primeiro): o cartão é o do valor que
+    // este teste lançou, o mais novo
     await page.getByRole('button', { name: new RegExp(`Abrir pedido de Cliente ${marca}`) })
-      .click()
+      .filter({ hasText: '$159.10' }).last().click()
 
     await expect(page.getByRole('heading', { name: new RegExp(`Cliente ${marca}`) }))
       .toBeVisible({ timeout: 20_000 })
@@ -203,5 +206,11 @@ test.describe('pedidos', () => {
       (c / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
     await expect(page.getByLabel('A receber'))
       .toHaveText(money(base.a_receber_cents + 14760))
+
+    // e o QUADRO mostra mais de um cartão dela: lido pelo atalho
+    // `customer_weeks.order_id`, só o primeiro pedido da pessoa aparecia
+    const cartoes = page.getByRole('button', { name: new RegExp(`Abrir pedido de Cliente ${marca}`) })
+    await expect(cartoes.first()).toBeVisible({ timeout: 20_000 })
+    expect(await cartoes.count()).toBeGreaterThanOrEqual(2)
   })
 })

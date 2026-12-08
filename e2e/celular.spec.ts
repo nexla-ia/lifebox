@@ -151,5 +151,12 @@ test.describe('no celular', () => {
     const r = await page.evaluate(MEDIR) as { estouro: number; culpados: string[] }
     expect(r.estouro, `o cardápio estoura: ${r.culpados.join(' | ')}`)
       .toBeLessThanOrEqual(1)
+
+    // duas colunas já no celular, como o site da LifeBox (pedido da cliente,
+    // 08/12/2026): os dois primeiros pratos na mesma linha, lado a lado
+    const [a, b] = await page.locator('article').evaluateAll((els) =>
+      els.slice(0, 2).map((e) => e.getBoundingClientRect().toJSON() as DOMRect))
+    expect(Math.abs(a.top - b.top), 'os dois primeiros pratos na mesma linha').toBeLessThan(2)
+    expect(b.left, 'o segundo ao lado do primeiro').toBeGreaterThan(a.right)
   })
 })

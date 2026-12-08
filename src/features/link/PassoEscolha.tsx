@@ -336,7 +336,7 @@ export function PassoPratos({
             {custom ? (
               <div className="flex flex-col gap-1.5">
                 {tamanhosCustom.map((s) => (
-                  <div key={s.id} className="flex items-center justify-between gap-2">
+                  <div key={s.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <span className="text-[11.5px] text-ink-2">
                       {s.name}
                       <span className="text-ink-muted tnum">
@@ -365,7 +365,7 @@ export function PassoPratos({
                 {money(unitExtra(d.category === 'breakfast', escolha.size_id) ?? 0)}
               </strong>{' '}
               ({t.extraUnitario}).
-              <div className="flex gap-2 mt-2">
+              <div className="flex flex-wrap gap-2 mt-2">
                 <button onClick={() => {
                   const k = chave(d.id, escolha.size_id ?? '')
                   setPratos({ ...pratos, [k]: (pratos[k] ?? 0) + 1 })

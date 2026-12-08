@@ -1,8 +1,12 @@
+import { useState } from 'react'
 import { money } from '../../lib/supabase'
 import { formatarTelefone, linkWhatsApp } from '../../lib/telefone'
 import { useQuery } from '../../lib/useQuery'
 import { ErrorState, Loading } from '../../ui/states'
-import { fetchHistorico, type Cliente, type DadosClientes } from './api'
+import {
+  definirStatusSemana, fetchHistorico, fetchSemanasDoCliente,
+  type Cliente, type DadosClientes, type SemanaDoCliente,
+} from './api'
 import { SeloStatus, SeloLead } from './selos'
 
 /* Ficha do cliente. Ref: protótipo 4b.
@@ -142,6 +146,8 @@ export function FichaCliente({
         </div>
 
         <div className="flex flex-col gap-4">
+          <StatusDaSemana clienteId={cliente.id} onMudou={reload} />
+
           <Bloco titulo="Plano e tamanho">
             {plano ? (
               <>
@@ -165,6 +171,99 @@ export function FichaCliente({
         </div>
       </div>
     </div>
+  )
+}
+
+/** Skip e Cancelamento à mão (relato da cliente, 08/12/2026: ela não achava
+ *  onde marcar). O §6.3 tinha os dois status, o painel já os contava, e
+ *  nenhuma tela gravava.
+ *
+ *  Corrente E seguinte, porque o aviso típico é "semana que vem eu pulo" — e
+ *  depois do cutoff a corrente já fechou. Quem tem pedido ativo não tem os
+ *  botões: Skip com pedido em produção faria o painel contar a pessoa fora do
+ *  total e o dinheiro dentro. O servidor recusa do mesmo jeito; a tela só
+ *  explica antes do clique. */
+function StatusDaSemana({ clienteId, onMudou }: { clienteId: string; onMudou: () => void }) {
+  const { data, loading, error, reload } =
+    useQuery(() => fetchSemanasDoCliente(clienteId), [clienteId])
+  const [ocupado, setOcupado] = useState<string | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+
+  async function marcar(w: SemanaDoCliente, status: 'skip' | 'cancelamento' | null) {
+    setOcupado(w.starts_on)
+    setErro(null)
+    const { error: err } = await definirStatusSemana(clienteId, w.starts_on, status)
+    setOcupado(null)
+    // a mensagem do servidor é escrita para a tela ("cancele o pedido
+    // primeiro…"); engolir o erro viraria clique sem efeito
+    if (err) { setErro(err.message); return }
+    reload()
+    onMudou()
+  }
+
+  return (
+    <Bloco titulo="Status da semana" nota="Skip e Cancelamento">
+      {loading ? <Loading shape="rows" label="Carregando as semanas…" />
+        : error ? <ErrorState message={error} onRetry={reload} />
+        : (
+          <ul className="flex flex-col gap-3">
+            {(data ?? []).map((w, i) => {
+              const marcado = w.order_status === 'skip' || w.order_status === 'cancelamento'
+              return (
+                <li key={w.starts_on} className={i > 0 ? 'border-t border-line-soft pt-3' : ''}>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[13px] font-bold text-ink">
+                      {w.iso_code.replace(/^\d+-/, '')}
+                    </span>
+                    <span className="text-[11.5px] text-ink-muted">
+                      {i === 0 ? 'esta semana' : 'próxima'} · entrega{' '}
+                      {new Date(`${w.ends_on}T12:00`).toLocaleDateString('pt-BR')}
+                    </span>
+                    <span className="flex-1" />
+                    {w.order_status
+                      ? <SeloSemana status={w.order_status} />
+                      : <span className="text-[11px] text-ink-muted">sem status</span>}
+                  </div>
+
+                  {w.pedidos_ativos > 0 ? (
+                    <p className="text-[11.5px] text-ink-3 mt-1.5 leading-relaxed">
+                      Tem pedido nesta semana. Para Skip ou Cancelamento, cancele o
+                      pedido antes: Semana › abrir o pedido › Cancelar pedido.
+                    </p>
+                  ) : (
+                    <div className="flex gap-1.5 mt-2 flex-wrap">
+                      {(['skip', 'cancelamento'] as const).map((st) => (
+                        <button key={st} disabled={ocupado !== null}
+                          aria-pressed={w.order_status === st}
+                          aria-label={`Marcar ${st === 'skip' ? 'Skip' : 'Cancelamento'} na ${w.iso_code.replace(/^\d+-/, '')}`}
+                          onClick={() => marcar(w, st)}
+                          className={`rounded-md px-3 py-1.5 text-[12px] font-semibold border disabled:opacity-60 ${
+                            w.order_status === st
+                              ? (st === 'skip' ? 'bg-warn-bg border-warn-line text-warn' : 'bg-danger-bg border-danger-line text-danger')
+                              : 'bg-surface border-line-strong text-ink-2 hover:border-brand'}`}>
+                          {st === 'skip' ? '🕒 Skip' : '❌ Cancelamento'}
+                        </button>
+                      ))}
+                      {marcado && w.pedidos_cancelados === 0 && (
+                        <button disabled={ocupado !== null} onClick={() => marcar(w, null)}
+                          className="text-[12px] text-brand-mid hover:underline acao-toque px-1">
+                          Desfazer
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      {erro && <p role="alert" className="text-[12px] text-danger mt-2">{erro}</p>}
+      <p className="text-[11px] text-ink-muted mt-2.5 leading-relaxed">
+        Skip: pausou e volta depois, e o pedido da volta conta como Renovação.
+        Cancelamento: encerrou, e se voltar conta como Novo Pedido. Os dois
+        ficam fora do Total Pedidos.
+      </p>
+    </Bloco>
   )
 }
 

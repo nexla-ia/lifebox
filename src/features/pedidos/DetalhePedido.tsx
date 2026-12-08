@@ -4,7 +4,7 @@ import { formatarTelefone, linkWhatsApp } from '../../lib/telefone'
 import { useQuery } from '../../lib/useQuery'
 import { ErrorState, Loading } from '../../ui/states'
 import {
-  fetchDetalhePedido, mudarPagamento,
+  cancelarSemPagamento, fetchDetalhePedido, mudarPagamento,
   type ComprovanteFicha,
 } from './semanaApi'
 
@@ -44,6 +44,7 @@ export function DetalhePedido({ orderId, onVoltar }: {
 }) {
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
   const { data: p, loading, error, reload } =
     useQuery(() => fetchDetalhePedido(orderId), [orderId])
 
@@ -65,6 +66,41 @@ export function DetalhePedido({ orderId, onVoltar }: {
     // RLS barra UPDATE devolvendo zero linhas, sem erro. Ação de tela que
     // engole o erro da RPC vira clique sem efeito e sem explicação.
     if (err) { setErro(err.message); return }
+    reload()
+  }
+
+  /** Cancelar pela ficha (relato da cliente, 08/12/2026: ela não achava onde
+   *  "excluir" pedido). Não se apaga pedido: o cancelado sai da produção, da
+   *  montagem e do faturamento, e continua no histórico dizendo que existiu.
+   *  É a mesma função da rotina de sexta, só com outro motivo. */
+  async function cancelar() {
+    if (!window.confirm(
+      `Cancelar o pedido ${p!.code} de ${p!.cliente}?
+
+`
+      + 'Ele sai da produção, da montagem e do faturamento da semana. '
+      + 'Não tem como desfazer: se a pessoa mudar de ideia, lance um pedido novo.')) return
+    setOcupado(true)
+    setErro(null)
+    const { data: r, error: err } =
+      await cancelarSemPagamento(p!.id, 'cancelado pela equipe na ficha do pedido')
+    setOcupado(false)
+    if (err) { setErro(err.message); return }
+    const info = r as {
+      cliente_cancelado?: boolean; follow_up_em?: string | null
+      ja_montado?: boolean; bags_com_o_cliente?: number
+    } | null
+    setAviso(`${p!.code} cancelado.`
+      + (info?.cliente_cancelado
+        ? ` ${p!.cliente} fica como Cancelamento nesta semana e entra em Follow-up na ${
+            info.follow_up_em?.replace(/^\d+-/, '') ?? 'semana seguinte'}.`
+          + ' Se foi só uma pausa, troque para Skip na ficha do cliente.'
+        : ` ${p!.cliente} ainda tem outro pedido ativo nesta semana.`)
+      // a bag já saiu: cancelar não a traz de volta (ver rotina de sexta)
+      + (info?.ja_montado
+        ? ` ⚠️ A sacola já tinha sido montada — ${info.bags_com_o_cliente} bag(s)`
+          + ' continuam com o cliente e precisam ser coletadas.'
+        : ''))
     reload()
   }
 
@@ -92,6 +128,11 @@ export function DetalhePedido({ orderId, onVoltar }: {
             🎁 Parceria
           </span>
         )}
+        {p.canceled_at && (
+          <span className="bg-danger-bg text-danger border border-danger-line rounded-full px-2.5 py-0.5 text-[10px] font-bold">
+            CANCELADO
+          </span>
+        )}
         {p.telefone && (
           <a href={linkWhatsApp(p.telefone)} target="_blank" rel="noreferrer"
              className="ml-auto text-[12.5px] text-brand-mid hover:underline acao-toque">
@@ -99,6 +140,20 @@ export function DetalhePedido({ orderId, onVoltar }: {
           </a>
         )}
       </header>
+
+      {aviso && (
+        <div role="status" className="bg-ok-bg border border-ok-line text-ok rounded-lg px-3 py-2 text-[12.5px]">
+          ✅ {aviso}
+        </div>
+      )}
+
+      {p.canceled_at && (
+        <div className="bg-danger-bg border border-danger-line rounded-xl px-4 py-3 text-[12.5px] text-danger">
+          <strong>Pedido cancelado</strong> em {new Date(p.canceled_at).toLocaleString('pt-BR')}
+          {p.cancel_reason && <> · {p.cancel_reason}</>}.
+          <span className="text-ink-3"> Não entra na produção, na montagem nem no faturamento.</span>
+        </div>
+      )}
 
       <section className="bg-surface border border-line rounded-xl p-4">
         <h3 className="text-[13px] font-bold text-ink">
@@ -192,7 +247,7 @@ export function DetalhePedido({ orderId, onVoltar }: {
           <p role="alert" className="text-[12px] text-danger mt-2">{erro}</p>
         )}
 
-        <div className="flex gap-2 mt-3 flex-wrap">
+        {!p.canceled_at && <div className="flex gap-2 mt-3 flex-wrap">
           {proximo && (
             <button disabled={ocupado} onClick={() => avancar(proximo)}
               className="bg-brand hover:bg-brand-hover disabled:opacity-60 text-cream rounded-md px-3 py-1.5 text-[12px] font-semibold">
@@ -207,8 +262,32 @@ export function DetalhePedido({ orderId, onVoltar }: {
               Reverter
             </button>
           )}
-        </div>
+        </div>}
       </section>
+
+      {!p.canceled_at && (
+        <section className="bg-surface border border-line rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-ink">Cancelar pedido</h3>
+          {p.payment_status === 'confirmado' ? (
+            <p className="text-[12px] text-ink-3 mt-1 leading-relaxed">
+              Pedido pago não se cancela por aqui: devolver o dinheiro é estorno,
+              combinado com o cliente. Se o pagamento foi marcado por engano, use
+              Reverter acima e depois cancele.
+            </p>
+          ) : (
+            <>
+              <p className="text-[12px] text-ink-3 mt-1 leading-relaxed">
+                Pedido não se apaga: cancelado, ele sai da produção, da montagem e do
+                faturamento, e fica no histórico do cliente.
+              </p>
+              <button disabled={ocupado} onClick={cancelar}
+                className="mt-2.5 border border-danger-line text-danger hover:bg-danger-bg disabled:opacity-60 rounded-md px-3 py-1.5 text-[12px] font-semibold">
+                {ocupado ? '…' : 'Cancelar pedido'}
+              </button>
+            </>
+          )}
+        </section>
+      )}
 
       {p.comprovantes.length > 0 && (
         <section className="bg-surface border border-line rounded-xl p-4">

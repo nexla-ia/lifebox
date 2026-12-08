@@ -334,4 +334,124 @@ begin
   raise notice 'ROTINA DE SEXTA OK';
 end $sexta$;
 
+-- ------------------------------ Skip e Cancelamento pela ficha (08/12/2026)
+do $status$
+declare
+  v_u uuid := gen_random_uuid(); v_c uuid; v_c2 uuid; v_w uuid; v_prox uuid;
+  d_atual date; d_prox date; d_velha date;
+  v_plan uuid; v_s uuid; v_d uuid; r jsonb; v_o uuid; n int;
+begin
+  insert into auth.users (id, email) values (v_u, 'status@teste.local');
+  update profiles set role = 'operacao', status = 'ativo' where id = v_u;
+  perform set_config('request.jwt.claim.sub', v_u::text, true);
+
+  insert into customers (first_name, phone_e164, status) values
+    ('Vai Pular','+15556670001','ativo'), ('Tem Pedido','+15556670002','ativo');
+  select id into v_c  from customers where phone_e164 = '+15556670001';
+  select id into v_c2 from customers where phone_e164 = '+15556670002';
+  select id into v_s    from sizes  where code = 'S';
+  select id into v_plan from plans  where name_en = 'TEST ORD';
+  select id into v_d    from dishes where name_en = 'Dish ord';
+
+  raise notice 'a ficha enxerga a semana corrente e a seguinte, sem criar a seguinte';
+  v_w := fn_ensure_week(fn_hoje_operacional());
+  select starts_on into d_atual from weeks where id = v_w;
+  d_prox := d_atual + 7;
+  -- os blocos de cima ja criaram a seguinte (Follow-up da rotina de sexta),
+  -- entao a contagem aqui so confere que nada duplica. A garantia de verdade
+  -- e a funcao ser STABLE: o Postgres recusa INSERT dentro dela.
+  select count(*) into n from weeks where starts_on = d_prox;
+  create temp table _antes on commit drop as select n as semanas_seguintes;
+  perform assert_eq((select count(*)::int from fn_semanas_do_cliente(v_c)), 2,
+                    'duas semanas na ficha');
+  perform assert_eq((select starts_on from fn_semanas_do_cliente(v_c) order by starts_on limit 1),
+                    d_atual, 'a primeira e a corrente');
+  perform assert_eq((select count(*)::int from weeks where starts_on = d_prox),
+                    (select semanas_seguintes from _antes), 'abrir a ficha nao cria a semana seguinte');
+  perform fn_definir_status_semana(v_c, d_prox, null);
+  perform assert_eq((select count(*)::int from weeks where starts_on = d_prox),
+                    (select semanas_seguintes from _antes), 'desfazer o que nao existe tambem nao cria');
+
+  raise notice 'skip na proxima, sem pedido';
+  perform fn_definir_status_semana(v_c, d_prox, 'skip');
+  select id into v_prox from weeks where starts_on = d_prox;
+  perform assert_eq(v_prox is not null, true, 'marcar cria a semana seguinte');
+  perform assert_eq((select order_status from customer_weeks
+                      where customer_id = v_c and week_id = v_prox),
+                    'skip'::order_status, 'gravou Skip');
+  perform fn_definir_status_semana(v_c, d_prox, 'cancelamento');
+  perform assert_eq((select order_status from customer_weeks
+                      where customer_id = v_c and week_id = v_prox),
+                    'cancelamento'::order_status, 'troca para Cancelamento');
+  perform fn_definir_status_semana(v_c, d_prox, null);
+  perform assert_eq((select count(*)::int from customer_weeks
+                      where customer_id = v_c and week_id = v_prox), 0, 'desfazer limpa a semana');
+
+  raise notice 'quem tem pedido ativo nao vira Skip';
+  r := fn_create_order(jsonb_build_object('customer_id',v_c2,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,
+    'items', jsonb_build_array(jsonb_build_object('type','dish','dish_id',v_d,'qty',10))));
+  v_o := (r->>'order_id')::uuid;
+  begin
+    perform fn_definir_status_semana(v_c2, d_atual, 'skip');
+    raise exception 'FALHOU: Skip em cima de pedido ativo';
+  exception when sqlstate 'LB409' then raise notice '  ok  recusa Skip com pedido ativo';
+  end;
+
+  raise notice 'pedido cancelado: vira Skip, mas nao some';
+  perform fn_cancelar_sem_pagamento(v_o, 'cancelado pela equipe');
+  perform fn_definir_status_semana(v_c2, d_atual, 'skip');
+  perform assert_eq((select order_status from customer_weeks
+                      where customer_id = v_c2 and week_id = v_w),
+                    'skip'::order_status, 'cancelado vira Skip');
+  begin
+    perform fn_definir_status_semana(v_c2, d_atual, null);
+    raise exception 'FALHOU: apagou a semana de quem teve pedido';
+  exception when sqlstate 'LB409' then raise notice '  ok  semana com pedido cancelado nao se apaga';
+  end;
+
+  raise notice 'desfazer na semana seguinte ao cancelamento volta a Follow-up';
+  -- o cancelamento acima ja abriu Follow-up na seguinte; a corrente foi
+  -- trocada para Skip, entao volta a Cancelamento para o caso ficar puro
+  update customer_weeks set order_status = 'cancelamento'
+   where customer_id = v_c2 and week_id = v_w;
+  perform assert_eq((select order_status from customer_weeks
+                      where customer_id = v_c2 and week_id = v_prox),
+                    'follow_up'::order_status, 'o cancelamento abriu Follow-up na seguinte');
+  perform fn_definir_status_semana(v_c2, d_prox, 'skip');
+  perform fn_definir_status_semana(v_c2, d_prox, null);
+  perform assert_eq((select order_status from customer_weeks
+                      where customer_id = v_c2 and week_id = v_prox),
+                    'follow_up'::order_status, 'desfazer devolve o Follow-up');
+
+  raise notice 'status inventado e semana fechada';
+  begin
+    perform fn_definir_status_semana(v_c, d_prox, 'novo_pedido');
+    raise exception 'FALHOU: aceitou Novo Pedido a mao';
+  exception when sqlstate 'LB400' then raise notice '  ok  so Skip e Cancelamento a mao';
+  end;
+  d_velha := d_atual - 14;
+  begin
+    perform fn_definir_status_semana(v_c, d_velha, 'skip');
+    raise exception 'FALHOU: mexeu em semana fechada';
+  exception when sqlstate 'LB409' then raise notice '  ok  semana fechada nao muda';
+  end;
+
+  raise notice 'a Cozinha e quem nao tem perfil nao mexem';
+  update profiles set role = 'cozinha' where id = v_u;
+  begin
+    perform fn_definir_status_semana(v_c, d_prox, 'skip');
+    raise exception 'FALHOU: Cozinha marcou Skip';
+  exception when sqlstate 'LB403' then raise notice '  ok  Cozinha recusada';
+  end;
+  perform set_config('request.jwt.claim.sub', '', true);
+  begin
+    perform fn_semanas_do_cliente(v_c);
+    raise exception 'FALHOU: anonimo leu as semanas';
+  exception when sqlstate 'LB403' then raise notice '  ok  sem perfil recusado';
+  end;
+
+  raise notice 'STATUS DA SEMANA OK';
+end $status$;
+
 rollback;

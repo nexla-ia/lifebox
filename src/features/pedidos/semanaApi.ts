@@ -57,70 +57,98 @@ export type PainelSemana = {
 
 const PERIODO_META = (iso: string) => iso   // '2026-W39'
 
+/** As linhas do quadro: UMA POR PEDIDO ATIVO, mais uma por pessoa da semana
+ *  sem pedido ativo (Skip, Follow-up, Cancelamento…).
+ *
+ *  Até 08/12/2026 isto lia `customer_weeks` com o pedido embutido pela FK
+ *  `order_id` — que aponta para UM pedido só, o primeiro. Duas consequências
+ *  caladas: o segundo pedido da mesma pessoa não aparecia no quadro, e o
+ *  pedido CANCELADO continuava na coluna de pagamento, porque o atalho segue
+ *  apontando para ele. Agora os pedidos vêm de `orders`, sem os cancelados. */
 export async function fetchPainel(weekId: string, isoCode: string) {
-  const [resumo, linhas, meta] = await Promise.all([
+  const [resumo, semanas, pedidos, meta] = await Promise.all([
     supabase.from('v_week_summary').select('*').eq('week_id', weekId).single(),
     supabase
       .from('customer_weeks')
       .select(`
         customer_id, order_status,
-        customers!inner(first_name, last_name, phone_e164, routes(name)),
-        orders(id, code, total_cents, payment_status, post_cutoff, phone_e164,
-               plans(name_pt),
-               sizes!orders_size_id_fkey(code),
-               payment_methods(name_pt))
+        customers!inner(first_name, last_name, phone_e164, routes(name))
       `)
       .eq('week_id', weekId),
+    supabase
+      .from('orders')
+      .select(`
+        id, customer_id, code, total_cents, payment_status, post_cutoff, phone_e164,
+        plans(name_pt),
+        sizes!orders_size_id_fkey(code),
+        payment_methods(name_pt)
+      `)
+      .eq('week_id', weekId)
+      .is('canceled_at', null)
+      .order('created_at'),
     supabase.from('goals').select('amount_cents')
       .eq('period_type', 'week').eq('period_key', PERIODO_META(isoCode)).maybeSingle(),
   ])
 
   if (resumo.error) return { data: null, error: { message: resumo.error.message } }
-  if (linhas.error) return { data: null, error: { message: linhas.error.message } }
+  if (semanas.error) return { data: null, error: { message: semanas.error.message } }
+  if (pedidos.error) return { data: null, error: { message: pedidos.error.message } }
 
-  type Bruto = {
+  type Semana = {
     customer_id: string
     order_status: string
     customers: {
       first_name: string; last_name: string | null; phone_e164: string
       routes: { name: string } | null
     }
-    orders: {
-      id: string; code: string; total_cents: number; payment_status: string
-      post_cutoff: boolean; phone_e164: string | null
-      plans: { name_pt: string } | null
-      sizes: { code: string } | null
-      payment_methods: { name_pt: string } | null
-    } | null
   }
+  type Pedido = {
+    id: string; customer_id: string; code: string; total_cents: number
+    payment_status: string; post_cutoff: boolean; phone_e164: string | null
+    plans: { name_pt: string } | null
+    sizes: { code: string } | null
+    payment_methods: { name_pt: string } | null
+  }
+
+  const porCliente = new Map<string, Pedido[]>()
+  for (const o of pedidos.data as unknown as Pedido[]) {
+    porCliente.set(o.customer_id, [...(porCliente.get(o.customer_id) ?? []), o])
+  }
+
+  const linhas = (semanas.data as unknown as Semana[]).flatMap((l): LinhaPedido[] => {
+    const base = {
+      customer_id: l.customer_id,
+      order_status: l.order_status,
+      cliente: `${l.customers.first_name} ${l.customers.last_name ?? ''}`.trim(),
+      rota: l.customers.routes?.name ?? null,
+    }
+    const dela = porCliente.get(l.customer_id) ?? []
+    if (dela.length === 0) return [{ ...base, telefone: l.customers.phone_e164, order: null }]
+    return dela.map((o) => ({
+      ...base,
+      // o número PARA ONDE a confirmação daquele pedido foi. É nessa conversa
+      // que o comprovante chega, e é ela que a equipe abre para conferir —
+      // o cadastro pode ter mudado de número desde então.
+      telefone: o.phone_e164 ?? l.customers.phone_e164,
+      order: {
+        id: o.id,
+        code: o.code,
+        total_cents: o.total_cents,
+        payment_status: o.payment_status,
+        post_cutoff: o.post_cutoff,
+        plano: o.plans?.name_pt ?? null,
+        size: o.sizes?.code ?? null,
+        forma: o.payment_methods?.name_pt ?? null,
+      },
+    }))
+  })
 
   return {
     error: null,
     data: {
       resumo: resumo.data as ResumoSemana,
       metaCents: (meta.data as { amount_cents: number } | null)?.amount_cents ?? null,
-      linhas: (linhas.data as unknown as Bruto[]).map((l) => ({
-        customer_id: l.customer_id,
-        order_status: l.order_status,
-        cliente: `${l.customers.first_name} ${l.customers.last_name ?? ''}`.trim(),
-        // o número PARA ONDE a confirmação daquele pedido foi. É nessa conversa
-        // que o comprovante chega, e é ela que a equipe abre para conferir —
-        // o cadastro pode ter mudado de número desde então.
-        telefone: l.orders?.phone_e164 ?? l.customers.phone_e164,
-        rota: l.customers.routes?.name ?? null,
-        order: l.orders
-          ? {
-              id: l.orders.id,
-              code: l.orders.code,
-              total_cents: l.orders.total_cents,
-              payment_status: l.orders.payment_status,
-              post_cutoff: l.orders.post_cutoff,
-              plano: l.orders.plans?.name_pt ?? null,
-              size: l.orders.sizes?.code ?? null,
-              forma: l.orders.payment_methods?.name_pt ?? null,
-            }
-          : null,
-      })) satisfies LinhaPedido[],
+      linhas,
     } satisfies PainelSemana,
   }
 }
@@ -173,6 +201,8 @@ export type DetalhePedido = {
   confirmed_at: string | null
   created_at: string
   phone_e164: string | null
+  canceled_at: string | null
+  cancel_reason: string | null
   cliente: string
   telefone: string
   order_status: string | null
@@ -199,7 +229,7 @@ export async function fetchDetalhePedido(
       id, code, kind, fulfillment, post_cutoff, is_partnership,
       taxable_cents, tax_cents, delivery_cents, non_taxable_cents, total_cents,
       paid_amount_cents, payment_status, confirmed_by_kind, confirmed_at,
-      created_at, phone_e164,
+      created_at, phone_e164, canceled_at, cancel_reason, customer_id, week_id,
       customers ( first_name, last_name, phone_e164 ),
       weeks ( iso_code ),
       plans ( name_pt ),
@@ -218,10 +248,13 @@ export async function fetchDetalhePedido(
   const c = o.customers ?? {}
 
   // o status da SEMANA é da pessoa, não do pedido — por isso vem à parte
+  // pela pessoa e pela semana, não por `order_id`: esse atalho aponta só
+  // para o PRIMEIRO pedido, e o segundo da mesma semana ficava sem status
   const { data: cw } = await supabase
     .from('customer_weeks')
-    .select('order_status, customer_id, week_id')
-    .eq('order_id', orderId)
+    .select('order_status')
+    .eq('customer_id', o.customer_id)
+    .eq('week_id', o.week_id)
     .maybeSingle()
 
   const ficha = {
@@ -264,8 +297,8 @@ export async function fetchPendencias(weekId: string) {
   return { data: (data ?? []) as PendenciaPagamento[], error: null }
 }
 
-export const cancelarSemPagamento = (orderId: string) =>
-  supabase.rpc('fn_cancelar_sem_pagamento', { p_order: orderId })
+export const cancelarSemPagamento = (orderId: string, motivo?: string) =>
+  supabase.rpc('fn_cancelar_sem_pagamento', { p_order: orderId, p_motivo: motivo ?? null })
 
 export const darPrazoPagamento = (orderId: string) =>
   supabase.rpc('fn_dar_prazo_pagamento', { p_order: orderId })

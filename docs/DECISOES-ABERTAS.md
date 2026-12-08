@@ -581,6 +581,57 @@ O que a planilha tem e não vai para o cadastro:
 
 ---
 
+## 24. Cancelar pedido, Skip e Cancelamento ✅ feito, com um ponto em aberto
+
+Pedido da cliente, 08/12/2026: ela não achava onde excluir pedido nem onde dar
+Skip ou Cancelamento no status do cliente.
+
+- **Pedido não se exclui, se cancela.** Na Semana, abrindo o pedido, há
+  **Cancelar pedido**. Cancelado, ele sai da produção, da montagem, das
+  etiquetas e do faturamento, e continua no histórico. Se era o único pedido da
+  pessoa na semana, ela vira Cancelamento e entra em Follow-up na seguinte,
+  como na rotina de sexta.
+- **Skip e Cancelamento ficam na ficha do cliente**, no bloco "Status da
+  semana", para a semana corrente e a próxima. Quem tem pedido ativo na semana
+  não tem os botões: cancele o pedido antes, senão a pessoa contaria fora do
+  Total Pedidos com o dinheiro dentro do faturado.
+
+> **O que precisamos saber:** pedido **pago** não se cancela pela tela, porque
+> isso é estorno, com dinheiro de volta. Hoje o caminho é usar "Reverter" no
+> pagamento e depois cancelar, e com isso o valor sai do faturado. Quando houver
+> estorno de verdade, é assim que vocês querem registrar? Ou preferem um status
+> "estornado" que apareça separado no Overview?
+
+## 25. Promoções (Black Friday e outras) — antes de construir
+
+Pedido da cliente, 08/12/2026: de vez em quando fazem promoção, como na Black
+Friday, e alguns clientes levam kits com desconto. A ideia é uma seção de
+promoções.
+
+Hoje dá para fazer **sem mudar nada**: cadastrar um adicional "Kit Black
+Friday" com o preço promocional e desativar quando a promoção acabar. O pedido
+guarda o preço da época, então desativar depois não muda o que foi vendido.
+
+Uma seção de verdade mexe no cálculo do preço, que é o coração do sistema. Por
+isso precisamos das regras antes:
+
+> **O que precisamos saber:**
+> 1. **O que tem desconto?** O pedido inteiro, um plano, um adicional/kit
+>    específico, ou cada caso é diferente?
+> 2. **Como é o desconto?** Percentual (20% off), valor fixo (US$ 10 off) ou um
+>    preço especial ("kit por US$ 49")?
+> 3. **Quem ganha?** Todo mundo que pedir no período, só quem digitar um
+>    **cupom**, ou só clientes escolhidos pela equipe?
+> 4. **Quando vale?** Por datas (de sexta a segunda) ou por semana do
+>    cardápio?
+> 5. **O desconto entra antes ou depois do tax?** Nos EUA o normal é aplicar o
+>    tax sobre o valor já com desconto.
+> 6. **Acumula?** Cupom e promoção juntos no mesmo pedido, ou só um?
+> 7. **No Overview**, querem ver quanto foi dado de desconto e quantos pedidos
+>    usaram cada promoção?
+
+---
+
 ## Sobre o catálogo
 
 Pratos, planos, preços, adicionais, formas de pagamento e origens **não vêm

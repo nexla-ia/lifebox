@@ -453,6 +453,30 @@ faria o aviso voltar no próximo F5, e a equipe decidiria a mesma coisa cinco
 vezes. O prazo vai até o FIM do dia no fuso da operação, não 24h corridas —
 "mais um dia" para quem está na cozinha é até o fim de amanhã.
 
+**Cancelar fora da sexta, pela ficha do pedido** (relato da cliente,
+08/12/2026: não achava onde "excluir" pedido). Pedido não se apaga — é a mesma
+`fn_cancelar_sem_pagamento`, com outro motivo. O cancelado ganha faixa e perde
+os botões de pagamento.
+
+**O quadro da Semana é UMA LINHA POR PEDIDO ATIVO**, vindo de `orders`. Lia
+`customer_weeks` com o pedido embutido pela FK `order_id`, que é atalho para
+o PRIMEIRO pedido: o segundo da mesma pessoa não aparecia, e o cancelado
+continuava na coluna de pagamento porque o atalho segue apontando para ele.
+Quem precisa de pedido não atravessa `customer_weeks.order_id` — nem a ficha
+do pedido, que achava o status por ali e deixava o segundo sem status.
+
+**Skip e Cancelamento à mão, na ficha do cliente** (`fn_definir_status_semana`,
+migration 20261208140000). Só para quem NÃO tem pedido ativo na semana — Skip
+com pedido em produção contaria a pessoa fora do total e o dinheiro dentro.
+Só semana que não terminou. Desfazer volta a Follow-up quando a semana anterior
+foi Cancelamento, senão apagaria o lembrete de chamar a pessoa.
+`fn_set_week_status`, sem trava nenhuma, continua sem consumidor.
+
+**A ficha não cria a semana seguinte só por abrir.** `fn_semanas_do_cliente`
+trabalha por data e é `stable`, então o Postgres recusaria o INSERT. O menu
+da semana é gravado no nascimento dela: criar cedo tiraria da equipe a chance
+de acertar `menu_cycle_offset` antes. Quem cria é marcar o Skip.
+
 ## Produção
 
 A Cozinha alcança só `v_production` e `v_kitchen_notes` (§3). A **matriz**
@@ -730,6 +754,13 @@ porção — quem só olha ainda não escolheu tamanho.
 A grade também é uma só (`GradePratos`): o **Menu Brasileiro vem depois de
 uma linha verde** com título (pedido da cliente, 07/12/2026), o mesmo verde da
 cozinha. Separa depois do filtro de tag, então grupo vazio some com a linha.
+
+**Duas colunas já no celular** (pedido da cliente, 08/12/2026, mostrando o
+site dela): um prato por tela obrigava a rolar vinte telas. As macros viraram
+tabela — rótulo em cima, número embaixo, uma linha por tamanho — porque
+"Small Cal 380 Prot 31g…" corrido não cabe em 140px. Coluna vazia em todos os
+tamanhos sai; vazia num só vira "—". `celular.spec` confere que os dois
+primeiros pratos ficam lado a lado.
 
 **Armadilha, já paga:** `fn_semana_atual()` dentro do `WHERE` não roda quando
 `weeks` está vazia. Função volátil só é avaliada por linha varrida; sem linha,

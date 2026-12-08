@@ -26,12 +26,14 @@ export function CartaoPrato({
   children?: ReactNode
 }) {
   return (
-    <article className="bg-surface border border-line rounded-xl p-3 flex flex-col gap-2">
+    <article className="bg-surface border border-line rounded-xl p-2 sm:p-3 flex flex-col gap-2 min-w-0">
       <Foto src={d.photo} alt={nome(d, lang)} />
       <div>
-        <h2 className="text-[13.5px] font-bold text-ink leading-tight">{nome(d, lang)}</h2>
+        <h2 className="text-[13px] sm:text-[13.5px] font-bold text-ink leading-tight">{nome(d, lang)}</h2>
         {descr(d, lang) && (
-          <p className="text-[11.5px] text-ink-3 leading-snug mt-0.5">{descr(d, lang)}</p>
+          <p className="text-[11px] sm:text-[11.5px] text-ink-3 leading-snug mt-0.5 line-clamp-3 sm:line-clamp-none">
+            {descr(d, lang)}
+          </p>
         )}
       </div>
 
@@ -41,23 +43,7 @@ export function CartaoPrato({
         </div>
       )}
 
-      {tamanhos.map((s) => {
-        // `?? []` porque o front e o banco não sobem no mesmo segundo: com a
-        // migration ainda não aplicada o servidor não manda `nutrition`, e
-        // `undefined.find` derrubaria o cartão NA TELA DO CLIENTE. Sem
-        // nutrição a linha some, que é o que ele já via antes.
-        const n = (d.nutrition ?? []).find((x) => x.size_id === s.id)
-        if (!n || n.calories === null) return null
-        return (
-          <div key={s.id} className="flex gap-2.5 text-[10.5px] text-ink-3 tnum">
-            {rotularTamanho && <span className="text-ink-muted font-semibold">{s.name}</span>}
-            <span>Cal <strong>{n.calories}</strong></span>
-            {n.protein_g !== null && <span>Prot <strong>{n.protein_g}g</strong></span>}
-            {n.carbs_g !== null && <span>Carbs <strong>{n.carbs_g}g</strong></span>}
-            {n.fat_g !== null && <span>Fat <strong>{n.fat_g}g</strong></span>}
-          </div>
-        )
-      })}
+      <Macros d={d} tamanhos={tamanhos} rotularTamanho={rotularTamanho} />
 
       {d.allergens.length > 0 && (
         <div className="text-[10.5px] text-ink-muted">
@@ -67,6 +53,62 @@ export function CartaoPrato({
 
       {children}
     </article>
+  )
+}
+
+/** As macros em tabela: rótulos numa linha, números embaixo, uma linha por
+ *  tamanho. É o formato do site da LifeBox, e é o que coube na grade de duas
+ *  colunas do celular (pedido da cliente, 08/12/2026) — "Small Cal 380 Prot
+ *  31g Carbs 25g Fat 8g" corrido não cabe em 140px e quebrava no meio do par
+ *  rótulo/número.
+ *
+ *  Coluna vazia em TODOS os tamanhos sai; vazia num tamanho só vira "—". Zero
+ *  cadastrado aparece: "0g" e "sem dado" não são a mesma coisa. */
+function Macros({
+  d, tamanhos, rotularTamanho,
+}: { d: PratoLink; tamanhos: Tamanho[]; rotularTamanho: boolean }) {
+  // `?? []` porque o front e o banco não sobem no mesmo segundo: com a
+  // migration ainda não aplicada o servidor não manda `nutrition`, e
+  // `undefined.find` derrubaria o cartão NA TELA DO CLIENTE. Sem nutrição a
+  // tabela some, que é o que ele já via antes.
+  const linhas = tamanhos.flatMap((s) => {
+    const n = (d.nutrition ?? []).find((x) => x.size_id === s.id)
+    return n && n.calories !== null ? [{ s, n }] : []
+  })
+  if (linhas.length === 0) return null
+
+  const colunas = ([
+    ['Cal', 'calories', ''], ['Prot', 'protein_g', 'g'],
+    ['Carbs', 'carbs_g', 'g'], ['Fat', 'fat_g', 'g'],
+  ] as const).filter(([, k]) => linhas.some(({ n }) => n[k] !== null))
+
+  return (
+    <table className="w-full text-[10px] sm:text-[10.5px] tnum border-collapse">
+      <thead>
+        <tr className="text-ink-muted">
+          {rotularTamanho && <th className="w-0 pr-1.5" aria-label="Tamanho" />}
+          {colunas.map(([r]) => (
+            <th key={r} scope="col" className="text-left font-normal pr-1">{r}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {linhas.map(({ s, n }) => (
+          <tr key={s.id} className="text-ink-2">
+            {rotularTamanho && (
+              <th scope="row" className="text-left text-ink-muted font-semibold pr-1.5 whitespace-nowrap">
+                {s.name}
+              </th>
+            )}
+            {colunas.map(([r, k, u]) => (
+              <td key={r} className="font-bold pr-1 whitespace-nowrap">
+                {n[k] === null ? '—' : `${n[k]}${u}`}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 
@@ -88,7 +130,11 @@ export function GradePratos({
 }) {
   const brasileiros = pratos.filter((d) => d.category === 'brasileiro')
   const resto = pratos.filter((d) => d.category !== 'brasileiro')
-  const grade = 'grid sm:grid-cols-2 lg:grid-cols-3 gap-3'
+  // duas colunas já no celular, como o site da LifeBox (pedido da cliente,
+  // 08/12/2026): um prato por tela obrigava a rolar vinte telas para ver o
+  // menu. `min-w-0` no cartão é o que impede um nome comprido de esticar a
+  // coluna e estourar a página (ver "Celular" no CLAUDE.md).
+  const grade = 'grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3'
   return (
     <>
       {resto.length > 0 && <div className={grade}>{resto.map(render)}</div>}
