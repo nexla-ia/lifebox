@@ -1014,6 +1014,22 @@ A planilha sai do Drive em xlsx pelo link de exportação
 Drive devolve só uma AMOSTRA de cada aba — veio com 2 brasileiros por menu e
 nenhum breakfast, e parecia a planilha inteira.
 
+## Base de clientes da planilha
+
+`supabase/tools/clientes_da_planilha.py` converte a planilha da LifeBox em
+`.private/clientes/clientes.json`, e `importar_clientes.sql` carrega. É dado
+real (§12): a planilha e o JSON ficam em `.private/`, e o conversor não
+imprime nome, telefone nem endereço, só contagem e número de linha.
+
+Casa pelo telefone E.164. **Cliente que já existe só ganha o que está vazio**:
+o que está no banco veio da equipe ou do próprio cliente no link, e é mais
+novo que a planilha. Rodar duas vezes não muda nada. Telefone ambíguo fica de
+fora, listado pela linha, pelas mesmas regras de `src/lib/telefone.ts`.
+
+A forma de pagamento e a semana do último pedido **não** entram: são do
+pedido, e criar `customer_weeks` sem pedido faria o Overview contar quem não
+comprou. DECISOES-ABERTAS item 23.
+
 ## Pedido Personalizado (§5.3)
 
 O servidor sempre soube fazer — `fn_price_order` com `kind = 'custom'` cobra

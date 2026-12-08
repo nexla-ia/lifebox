@@ -548,6 +548,39 @@ aproveitar uma folha já usada em parte. Na impressão, escolha papel Carta
 
 ---
 
+## 23. Base de clientes da planilha — o que entra e o que fica de fora
+
+> **Status:** pronto para importar em 08/12/2026, a pedido de vocês, para o
+> link já preencher os dados de quem é cliente.
+
+A planilha "Últimos 6 meses" tem 261 linhas. Entram **255 clientes**: o link
+os reconhece pelo WhatsApp e já preenche nome, endereço, cidade e notas de
+entrega. Cliente que já estava no sistema não é sobrescrito; ganha só o que
+estava em branco.
+
+**Ficam de fora 6 linhas**, para vocês conferirem na planilha:
+
+- **Linhas 17 e 180:** parecem números do Brasil sem o +55. O sistema não
+  adivinha o país, porque um número errado faria o link nunca achar o cliente.
+  Com o +55 na frente, entram.
+- **Linhas 232, 236 e 239:** sem telefone. Na 232 há uma observação no lugar
+  do número, e na 236 está escrito "South Shore".
+- **Linha 87:** mesmo telefone da linha 177. Fica a 177, que tem o pedido mais
+  recente.
+
+O que a planilha tem e não vai para o cadastro:
+
+- **ZIP:** a planilha não tem. O link pede no primeiro pedido e guarda.
+- **Forma de pagamento:** no sistema ela é do pedido, não do cliente.
+- **Semana do último pedido:** é histórico, e só existe junto com o pedido.
+
+> **O que precisamos saber:** todos entram como **cliente ativo**. Com isso, o
+> card "ativos sem pedido" do Overview passa a contar essa base inteira (hoje,
+> perto de 200 na semana). Se preferirem, quem não pede há mais de N semanas
+> pode entrar como **pausado**. Qual N?
+
+---
+
 ## Sobre o catálogo
 
 Pratos, planos, preços, adicionais, formas de pagamento e origens **não vêm
