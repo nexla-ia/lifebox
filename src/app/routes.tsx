@@ -24,7 +24,9 @@ import { EtiquetasBagsPage } from '../features/etiquetas/EtiquetasBagsPage'
  *  (§3). Aqui só evitamos mostrar tela vazia para quem não deveria chegar. */
 function Guard({ path, children }: { path: string; children: React.ReactNode }) {
   const { profile, loading } = useAuth()
-  if (loading) return <Loading label="Carregando seu acesso…" />
+  // "Carregando" só enquanto NÃO há perfil. Com a tela já aberta, trocá-la
+  // por um esqueleto desmonta o formulário e apaga o que estava digitado.
+  if (loading && !profile) return <Loading label="Carregando seu acesso…" />
   if (!profile) return <Navigate to="/login" replace />
   if (!canAccess(profile.role, path)) return <DeniedState />
   return <>{children}</>
@@ -33,7 +35,7 @@ function Guard({ path, children }: { path: string; children: React.ReactNode }) 
 function RequireSession({ children }: { children: React.ReactNode }) {
   const { session, profile, loading } = useAuth()
   const loc = useLocation()
-  if (loading) return <Loading label="Carregando…" />
+  if (loading && !profile) return <Loading label="Carregando…" />
   if (!session || !profile) return <Navigate to="/login" replace state={{ from: loc }} />
   return <>{children}</>
 }

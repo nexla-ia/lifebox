@@ -88,7 +88,8 @@ test.describe('status pelo quadro, observação, parceria e apagar', () => {
     await page.reload()
     await expect(page.getByLabel(/Observação do pedido/)).toHaveValue(obs, { timeout: 20_000 })
 
-    await page.goto('/montagem')
+    // a folha mostra uma rota por vez, e o cliente de teste não tem rota
+    await page.goto(`/montagem?rota=${encodeURIComponent('Sem rota')}`)
     await expect(page.getByText(`📝 ${obs}`)).toBeVisible({ timeout: 20_000 })
   })
 

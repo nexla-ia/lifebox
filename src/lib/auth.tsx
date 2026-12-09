@@ -49,9 +49,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe()
   }, [])
 
+  // O perfil depende de QUEM está logado, não do objeto de sessão. O
+  // supabase-js entrega uma sessão nova a cada renovação do token (de hora em
+  // hora, e ao voltar para a aba depois de um tempo); recarregar o perfil a
+  // cada uma punha `loading` em true, o guarda de rota trocava a tela por
+  // "Carregando…" e o formulário em edição sumia com tudo que estava digitado
+  // (relato da cliente, 09/12/2026). e2e/sessao.spec.ts prende isso.
+  const userId = session?.user.id ?? null
+
   useEffect(() => {
-    if (!session) {
-      setProfile(null)
+    setProfile(null)
+    if (!userId) {
       setCarregandoPerfil(false)
       return
     }
@@ -60,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase
       .from('profiles')
       .select('id, full_name, email, role, status')
-      .eq('id', session.user.id)
+      .eq('id', userId)
       .single()
       .then(({ data, error }) => {
         if (cancelled) return
@@ -78,7 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [session])
+  }, [userId])
 
   const signOut = async () => {
     await supabase.auth.signOut()

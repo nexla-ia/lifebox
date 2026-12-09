@@ -293,6 +293,18 @@ cursor e apaga a confirmação que acabou de aparecer — e quem guarda estado e
 duas vezes, em Mensagens e na meta do Overview: **efeito de formulário depende
 do REGISTRO aberto, não do valor gravado.**
 
+**A renovação do token não pode recarregar a tela.** O supabase-js entrega
+uma sessão NOVA a cada renovação — de hora em hora, e ao voltar para a aba
+depois de um tempo parada. O `AuthProvider` recarregava o perfil a cada uma,
+`loading` voltava a true e o guarda de rota trocava a tela inteira por
+"Carregando…": o formulário em edição sumia com o que estava digitado
+(relato da cliente, 09/12/2026, "troco de tela e some tudo"). Hoje o perfil
+depende do `user.id`, e os guardas só mostram "Carregando" sem perfil.
+`e2e/sessao.spec.ts` força a renovação marcando o token como quase vencido —
+sem isso o supabase-js não renova e o teste passa sem provar nada. O evento
+`visibilitychange` tem de propagar (`bubbles: true`): ele escuta na
+`window`, não no `document`.
+
 **Armadilha, já paga:** `getByRole('button', { name })` casa o nome por
 **substring**, não por igualdade. Em par de rótulo que só ganha prefixo —
 `Marcar X como montado` / `Desmarcar X como montado` — esperar o botão "voltar
