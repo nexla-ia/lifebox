@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import { useAuth } from '../../lib/auth'
 import { money } from '../../lib/supabase'
 import { formatarTelefone, linkWhatsApp } from '../../lib/telefone'
 import { useQuery } from '../../lib/useQuery'
 import { ErrorState, Loading } from '../../ui/states'
 import {
-  cancelarSemPagamento, fetchDetalhePedido, mudarPagamento,
-  type ComprovanteFicha,
+  apagarPedido, cancelarSemPagamento, definirParceria, fetchDetalhePedido, mudarPagamento,
+  salvarObservacao, type ComprovanteFicha,
 } from './semanaApi'
 
 /* Ficha do pedido. Ref: protótipo 9b (§9.2).
@@ -45,6 +46,7 @@ export function DetalhePedido({ orderId, onVoltar }: {
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
+  const { profile } = useAuth()
   const { data: p, loading, error, reload } =
     useQuery(() => fetchDetalhePedido(orderId), [orderId])
 
@@ -102,6 +104,44 @@ export function DetalhePedido({ orderId, onVoltar }: {
           + ' continuam com o cliente e precisam ser coletadas.'
         : ''))
     reload()
+  }
+
+  /** Parceria liga e desliga aqui também (§6.3): pedido lançado sem marcar,
+   *  ou cliente que virou parceiro depois. O servidor recusa pedido já pago. */
+  async function trocarParceria() {
+    const ligar = !p!.is_partnership
+    if (!window.confirm(ligar
+      ? `Marcar ${p!.code} como Parceria?\n\nO valor a pagar vira $0 e o pedido sai do faturamento; o valor comercial aparece à parte no Overview.`
+      : `Tirar a Parceria de ${p!.code}?\n\nO pedido volta a cobrar o preço normal e fica aguardando pagamento.`)) return
+    setOcupado(true)
+    setErro(null)
+    const { error: err } = await definirParceria(p!.id, ligar)
+    setOcupado(false)
+    if (err) { setErro(err.message); return }
+    setAviso(ligar ? `${p!.code} agora é Parceria.` : `${p!.code} voltou a ser cobrado.`)
+    reload()
+  }
+
+  /** Apagar de vez (pedido da cliente, 09/12/2026): o lançado por engano
+   *  não deve contar em nada nem ficar no histórico. Só o Administrador. */
+  async function apagar() {
+    const pago = p!.payment_status === 'confirmado' && p!.total_cents > 0
+    if (!window.confirm(
+      `APAGAR o pedido ${p!.code} de ${p!.cliente}?\n\n`
+      + 'Ele some de tudo — quadro, produção, montagem, Overview e histórico do cliente — '
+      + 'como se nunca tivesse existido. Não tem como desfazer.'
+      + (pago ? `\n\n⚠️ Este pedido está PAGO: ${money(p!.total_cents)} sai do faturamento.` : '')
+      + '\n\nSe a pessoa só desistiu, prefira Cancelar: fica registrado que existiu.')) return
+    setOcupado(true)
+    setErro(null)
+    const { data: r, error: err } = await apagarPedido(p!.id)
+    setOcupado(false)
+    if (err) { setErro(err.message); return }
+    const bags = (r as { bags_registradas?: number } | null)?.bags_registradas ?? 0
+    if (bags > 0) {
+      window.alert(`${p!.code} apagado. A bag que saiu com ele continua registrada com o cliente — se ela não foi entregue, ajuste em Bags.`)
+    }
+    onVoltar()
   }
 
   return (
@@ -191,6 +231,8 @@ export function DetalhePedido({ orderId, onVoltar }: {
           </p>
         </section>
       )}
+
+      <Observacao key={p.id} orderId={p.id} inicial={p.notes ?? ''} onSalvo={reload} />
 
       <section className="bg-surface border border-line rounded-xl p-4">
         <h3 className="text-[13px] font-bold text-ink mb-2">
@@ -289,6 +331,35 @@ export function DetalhePedido({ orderId, onVoltar }: {
         </section>
       )}
 
+      {!p.canceled_at && (
+        <section className="bg-surface border border-line rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-ink">🎁 Parceria</h3>
+          <p className="text-[12px] text-ink-3 mt-1 leading-relaxed">
+            {p.is_partnership
+              ? 'Pedido de parceria: não paga, e o valor comercial aparece à parte no Overview, fora do faturamento.'
+              : 'Parceiro ou influenciador não paga: o valor comercial vai para o bloco de Parcerias do Overview, fora do faturamento.'}
+          </p>
+          <button disabled={ocupado} onClick={trocarParceria}
+            className="mt-2.5 border border-line text-ink-2 hover:bg-muted-bg disabled:opacity-60 rounded-md px-3 py-1.5 text-[12px] font-semibold">
+            {ocupado ? '…' : p.is_partnership ? 'Tirar parceria' : 'Marcar como parceria'}
+          </button>
+        </section>
+      )}
+
+      {profile?.role === 'admin' && (
+        <section className="bg-surface border border-danger-line rounded-xl p-4">
+          <h3 className="text-[13px] font-bold text-danger">Apagar pedido</h3>
+          <p className="text-[12px] text-ink-3 mt-1 leading-relaxed">
+            Para pedido lançado por engano: some de tudo, como se nunca tivesse existido.
+            Se a pessoa só desistiu, use Cancelar — fica registrado que existiu.
+          </p>
+          <button disabled={ocupado} onClick={apagar}
+            className="mt-2.5 bg-danger text-white hover:opacity-90 disabled:opacity-60 rounded-md px-3 py-1.5 text-[12px] font-semibold">
+            {ocupado ? '…' : 'Apagar pedido'}
+          </button>
+        </section>
+      )}
+
       {p.comprovantes.length > 0 && (
         <section className="bg-surface border border-line rounded-xl p-4">
           <h3 className="text-[13px] font-bold text-ink mb-2">
@@ -300,6 +371,48 @@ export function DetalhePedido({ orderId, onVoltar }: {
         </section>
       )}
     </div>
+  )
+}
+
+/** O estado do campo nasce do PEDIDO aberto (key={p.id}), não do valor
+ *  gravado: depender do valor faria o efeito zerar o próprio "salvo". */
+function Observacao({ orderId, inicial, onSalvo }: {
+  orderId: string; inicial: string; onSalvo: () => void
+}) {
+  const [texto, setTexto] = useState(inicial)
+  const [estado, setEstado] = useState<'ocioso' | 'salvando' | 'salvo'>('ocioso')
+  const [erro, setErro] = useState<string | null>(null)
+  const mudou = texto.trim() !== inicial.trim()
+
+  async function salvar() {
+    setEstado('salvando')
+    setErro(null)
+    const { error } = await salvarObservacao(orderId, texto)
+    if (error) { setErro(error.message); setEstado('ocioso'); return }
+    setEstado('salvo')
+    onSalvo()
+  }
+
+  return (
+    <section className="bg-surface border border-line rounded-xl p-4">
+      <label className="block">
+        <span className="text-[13px] font-bold text-ink">
+          📝 Observação do pedido <span className="font-normal text-ink-3">· aparece na Montagem</span>
+        </span>
+        <textarea value={texto} rows={2}
+          onChange={(e) => { setTexto(e.target.value); setEstado('ocioso') }}
+          placeholder="Ex.: kit de suco — 2 verdes e 3 de laranja"
+          className="w-full mt-1.5 border border-line-strong rounded-lg px-3 py-2 text-[13px] bg-surface-alt outline-none focus:border-brand" />
+      </label>
+      <div className="flex items-center gap-2 mt-2">
+        <button disabled={!mudou || estado === 'salvando'} onClick={salvar}
+          className="bg-brand hover:bg-brand-hover disabled:opacity-50 text-cream rounded-md px-3 py-1.5 text-[12px] font-semibold">
+          {estado === 'salvando' ? 'Salvando…' : 'Salvar observação'}
+        </button>
+        {estado === 'salvo' && !mudou && <span role="status" className="text-[12px] text-ok">✓ salvo</span>}
+        {erro && <span role="alert" className="text-[12px] text-danger">{erro}</span>}
+      </div>
+    </section>
   )
 }
 

@@ -26,6 +26,9 @@ export type Cliente = {
   delivery_notes: string | null
   office_notes: string | null
   kitchen_notes: string | null
+  /** parceiro ou influenciador: todo pedido dele sai como parceria (§6.3).
+   *  Opcional até a migration 20261209100000 chegar ao banco. */
+  is_partner?: boolean
   created_at: string
 }
 

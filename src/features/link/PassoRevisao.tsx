@@ -295,9 +295,15 @@ export function PassoConfirmado({
   t, lang, pedido, telefone,
 }: {
   t: Textos; lang: Idioma
-  pedido: { code: string; total_cents: number; entrega: string; first_name: string }
+  pedido: {
+    code: string; total_cents: number; entrega: string; first_name: string
+    is_partnership?: boolean
+  }
   telefone: string
 }) {
+  // parceiro vê o preço normal até aqui; no fim, nada a pagar e nada de
+  // comprovante (§6.3: pago 0, valor comercial à parte)
+  const parceria = pedido.is_partnership === true
   return (
     <div className="flex flex-col gap-4 items-center text-center py-6">
       <div className="w-14 h-14 rounded-full bg-ok-bg border-2 border-ok grid place-items-center
@@ -307,13 +313,24 @@ export function PassoConfirmado({
       <h1 className="text-[21px] font-bold text-brand">{t.confirmado}</h1>
       <p className="text-[13px] text-ink-2">
         {t.pedidoNum} <strong>#{pedido.code}</strong> ·{' '}
-        <strong className="tnum">{money(pedido.total_cents)}</strong> ·{' '}
+        <strong className={`tnum ${parceria ? 'line-through text-ink-muted' : ''}`}>
+          {money(pedido.total_cents)}
+        </strong> ·{' '}
         {t.entregaDom} {dataCurta(pedido.entrega, lang)}
       </p>
 
       <div className="bg-surface border border-line rounded-xl px-4 py-3 text-left flex flex-col gap-2">
-        <p className="text-[12.5px] text-ink-2">💬 {t.receberaWhats}</p>
-        <p className="text-[12.5px] text-ink-2">📸 {t.envieComprovante}</p>
+        {parceria ? (
+          <>
+            <p className="text-[12.5px] text-ink-2 font-semibold">{t.parceriaSemPagar}</p>
+            <p className="text-[12.5px] text-ink-2">💬 {t.parceriaWhats}</p>
+          </>
+        ) : (
+          <>
+            <p className="text-[12.5px] text-ink-2">💬 {t.receberaWhats}</p>
+            <p className="text-[12.5px] text-ink-2">📸 {t.envieComprovante}</p>
+          </>
+        )}
       </div>
 
       <a href={linkWhatsApp(telefone)} target="_blank" rel="noreferrer"

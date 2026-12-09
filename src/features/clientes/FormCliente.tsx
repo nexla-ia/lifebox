@@ -51,6 +51,7 @@ export function FormCliente({ dados, cliente, nomeInicial, onCancelar, onSalvo }
   const [notasEntrega, setNotasEntrega] = useState(cliente?.delivery_notes ?? '')
   const [notasCozinha, setNotasCozinha] = useState(cliente?.kitchen_notes ?? '')
   const [notasInternas, setNotasInternas] = useState(cliente?.office_notes ?? '')
+  const [parceiro, setParceiro] = useState(cliente?.is_partner ?? false)
 
   const [area, setArea] = useState<Area>({ estado: 'vazio' })
   const [erro, setErro] = useState<string | null>(null)
@@ -115,6 +116,9 @@ export function FormCliente({ dados, cliente, nomeInicial, onCancelar, onSalvo }
       delivery_notes: notasEntrega.trim() || null,
       kitchen_notes: notasCozinha.trim() || null,
       office_notes: notasInternas.trim() || null,
+      // só vai quando há o que dizer: mandar a coluna antes de a migration
+      // chegar ao banco derrubaria o cadastro inteiro com "coluna não existe"
+      ...(parceiro || cliente?.is_partner !== undefined ? { is_partner: parceiro } : {}),
     })
     setSalvando(false)
 
@@ -261,6 +265,20 @@ export function FormCliente({ dados, cliente, nomeInicial, onCancelar, onSalvo }
         <span className={rot}>🗒️ Observações internas</span>
         <input className={campo} value={notasInternas}
                onChange={(e) => setNotasInternas(e.target.value)} />
+      </label>
+
+      {/* §6.3: parceiro vê o preço normal no link, e o pedido sai como
+          parceria — pago 0, valor comercial à parte, fora do faturamento */}
+      <label className="flex items-start gap-2 text-[12.5px] text-ink-2">
+        <input type="checkbox" checked={parceiro} onChange={(e) => setParceiro(e.target.checked)}
+               className="mt-0.5" />
+        <span>
+          <strong>🎁 Parceiro ou influenciador</strong>
+          <span className="block text-[11.5px] text-ink-3">
+            Todo pedido dele, inclusive pelo link, sai como Parceria: não paga, e o valor
+            aparece à parte no Overview, sem entrar no faturamento.
+          </span>
+        </span>
       </label>
 
       {erro && (

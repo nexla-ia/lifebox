@@ -51,6 +51,7 @@ export function LinkPage() {
   const [erro, setErro] = useState<string | null>(null)
   const [pronto, setPronto] = useState<{
     code: string; total_cents: number; entrega: string; first_name: string
+    is_partnership?: boolean
   } | null>(null)
 
   const itens = useMemo(() => itensDoPedido(pratos, addons), [pratos, addons])

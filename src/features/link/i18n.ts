@@ -153,6 +153,8 @@ export const T = {
     confirmado: 'Order placed!',
     pedidoNum: 'Order',
     entregaDom: 'delivery Sunday',
+    parceriaSemPagar: '🎁 Partnership order — nothing to pay. Thank you!',
+    parceriaWhats: 'You will get the order confirmation on WhatsApp.',
     receberaWhats: 'You will get the confirmation on WhatsApp with the payment instructions.',
     envieComprovante:
       'After paying, send the receipt in that chat — the order is confirmed when it arrives.',
@@ -296,6 +298,8 @@ export const T = {
     confirmado: 'Pedido confirmado!',
     pedidoNum: 'Pedido',
     entregaDom: 'entrega domingo',
+    parceriaSemPagar: '🎁 Pedido de parceria — não há nada a pagar. Obrigado!',
+    parceriaWhats: 'Você vai receber a confirmação do pedido no WhatsApp.',
     receberaWhats: 'Você vai receber a confirmação no WhatsApp com as instruções de pagamento.',
     envieComprovante:
       'Depois de pagar, envie o comprovante na conversa — o pedido é confirmado quando ele chega.',

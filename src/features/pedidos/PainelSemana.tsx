@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { baixarCSV } from '../../lib/csv'
 import { money } from '../../lib/supabase'
 import { formatarTelefone, linkWhatsApp } from '../../lib/telefone'
@@ -11,6 +12,7 @@ import {
   type AvisoPedido, type LinhaPedido, type PainelSemana as Dados,
   type PendenciaPagamento,
 } from './semanaApi'
+import { definirStatusSemana } from '../clientes/api'
 
 /* Painel da Semana. Ref: protótipo 10a (painel) e 9a (modo planilha).
  *
@@ -33,13 +35,16 @@ const FORA_DO_TOTAL = ['skip', 'cancelamento', 'parceria', 'follow_up']
 type Props = {
   weekId: string
   isoCode: string
+  /** segunda-feira da semana (yyyy-mm-dd): é a chave do status à mão */
+  inicioSemana: string
   podeEditarMeta: boolean
-  onNovoPedido: () => void
+  /** com cliente: a ficha já abre com a pessoa (cartão de Aguardando seleção) */
+  onNovoPedido: (clienteId?: string) => void
   onAbrirPedido: (orderId: string) => void
 }
 
 export function PainelSemana({
-  weekId, isoCode, podeEditarMeta, onNovoPedido, onAbrirPedido,
+  weekId, isoCode, inicioSemana, podeEditarMeta, onNovoPedido, onAbrirPedido,
 }: Props) {
   const { data, loading, error, reload } = useQuery(
     () => fetchPainel(weekId, isoCode), [weekId, isoCode])
@@ -103,7 +108,7 @@ export function PainelSemana({
             Exportar CSV
           </button>
         )}
-        <button onClick={onNovoPedido}
+        <button onClick={() => onNovoPedido()}
           className="bg-brand hover:bg-brand-hover text-cream rounded-lg px-4 py-2 text-[13px] font-semibold">
           ＋ Novo pedido
         </button>
@@ -117,7 +122,8 @@ export function PainelSemana({
         <>
           <RotinaDeSexta pendencias={pendencias.data ?? []} onMudou={recarregar} />
           <PrecisaDeAcao linhas={data.linhas} />
-          <Quadro linhas={linhasFiltradas} onMudou={recarregar} onAbrir={onAbrirPedido} />
+          <Quadro linhas={linhasFiltradas} onMudou={recarregar} onAbrir={onAbrirPedido}
+                  inicioSemana={inicioSemana} onNovoPedido={onNovoPedido} />
         </>
       ) : (
         <Planilha linhas={linhasFiltradas} />
@@ -342,9 +348,13 @@ function PrecisaDeAcao({ linhas }: { linhas: LinhaPedido[] }) {
   )
 }
 
-function Quadro({ linhas, onMudou, onAbrir }: {
+function Quadro({ linhas, onMudou, onAbrir, inicioSemana, onNovoPedido }: {
   linhas: LinhaPedido[]; onMudou: () => void; onAbrir: (orderId: string) => void
+  inicioSemana: string; onNovoPedido: (clienteId?: string) => void
 }) {
+  // quem está fora do total (Skip, Cancelamento, Follow-up) também muda de
+  // status por aqui: clicar no nome abre as mesmas ações do cartão
+  const [foraAberto, setForaAberto] = useState<string | null>(null)
   const coluna = (id: string) =>
     id === 'sem_pedido'
       ? linhas.filter((l) => !l.order && !FORA_DO_TOTAL.includes(l.order_status))
@@ -382,7 +392,8 @@ function Quadro({ linhas, onMudou, onAbrir }: {
                     // a chave é o PEDIDO, não a pessoa: o mesmo cliente pode
                     // ter dois pedidos na semana e cairiam com a mesma chave
                     <CartaoPedido key={l.order?.id ?? l.customer_id} linha={l}
-                                  coluna={c.id} onMudou={onMudou} onAbrir={onAbrir} />
+                                  coluna={c.id} onMudou={onMudou} onAbrir={onAbrir}
+                                  inicioSemana={inicioSemana} onNovoPedido={onNovoPedido} />
                   ))}
                 </ul>
               )}
@@ -396,10 +407,30 @@ function Quadro({ linhas, onMudou, onAbrir }: {
           <span className="text-[12.5px] font-semibold text-ink-2">
             {fora.length} fora da semana
           </span>
-          <span className="text-[11.5px] text-ink-muted flex-1">
-            {fora.map((l) => `${rotuloStatus(l.order_status)} ${l.cliente}`).join(' · ')}
+          <span className="flex-1 flex flex-wrap gap-1">
+            {fora.map((l) => (
+              <button key={l.order?.id ?? l.customer_id} type="button"
+                aria-expanded={foraAberto === l.customer_id}
+                // Parceria tem pedido: abre a ficha dele, como qualquer cartão
+                onClick={() => (l.order ? onAbrir(l.order.id)
+                  : setForaAberto((v) => (v === l.customer_id ? null : l.customer_id)))}
+                className={`rounded-full border px-2 py-0.5 text-[11.5px] ${
+                  foraAberto === l.customer_id ? 'border-brand text-brand bg-leaf-bg'
+                    : 'border-line text-ink-3 hover:border-brand'}`}>
+                {rotuloStatus(l.order_status)} {l.cliente}
+              </button>
+            ))}
           </span>
           <span className="text-[11px] text-ink-muted">não entram no Total Pedidos</span>
+          {(() => {
+            const l = fora.find((x) => x.customer_id === foraAberto && !x.order)
+            return l && (
+              <div className="basis-full">
+                <AcoesCliente linha={l} inicioSemana={inicioSemana}
+                  onMudou={() => { setForaAberto(null); onMudou() }} onNovoPedido={onNovoPedido} />
+              </div>
+            )
+          })()}
         </div>
       )}
     </section>
@@ -458,12 +489,16 @@ function Telefone({ e164 }: { e164: string }) {
 }
 
 function CartaoPedido({
-  linha, coluna, onMudou, onAbrir,
+  linha, coluna, onMudou, onAbrir, inicioSemana, onNovoPedido,
 }: {
   linha: LinhaPedido; coluna: string; onMudou: () => void
   onAbrir: (orderId: string) => void
+  inicioSemana: string; onNovoPedido: (clienteId?: string) => void
 }) {
   const [ocupado, setOcupado] = useState(false)
+  // sem pedido, o cartão abre as ações de status em vez da ficha do pedido
+  // (pedido da cliente, 09/12/2026: "clicar em qualquer lugar do cartão")
+  const [acoes, setAcoes] = useState(false)
   const proximo = linha.order ? PROXIMO[coluna] : undefined
 
   // O cartão inteiro abre a ficha (protótipo 9b). É BOTÃO, não div com
@@ -474,10 +509,10 @@ function CartaoPedido({
     <li className="bg-surface border border-line rounded-lg px-2.5 py-2">
       <button
         type="button"
-        disabled={!linha.order}
-        onClick={() => linha.order && onAbrir(linha.order.id)}
-        aria-label={linha.order ? `Abrir pedido de ${linha.cliente}` : undefined}
-        className="w-full text-left disabled:cursor-default"
+        onClick={() => (linha.order ? onAbrir(linha.order.id) : setAcoes((v) => !v))}
+        aria-label={linha.order ? `Abrir pedido de ${linha.cliente}` : `Mudar status de ${linha.cliente}`}
+        aria-expanded={linha.order ? undefined : acoes}
+        className="w-full text-left"
       >
       <div className="flex justify-between items-baseline gap-2">
         <span className="text-[12.5px] font-bold text-ink truncate">{linha.cliente}</span>
@@ -506,6 +541,10 @@ function CartaoPedido({
           inválido e o clique vira loteria de qual dos dois disparou. É o
           número DO PEDIDO — a conversa em que o comprovante chegou. */}
       {linha.order && linha.telefone && <Telefone e164={linha.telefone} />}
+      {!linha.order && acoes && (
+        <AcoesCliente linha={linha} inicioSemana={inicioSemana}
+          onMudou={() => { setAcoes(false); onMudou() }} onNovoPedido={onNovoPedido} />
+      )}
       {proximo && (
         <button
           disabled={ocupado}
@@ -521,6 +560,67 @@ function CartaoPedido({
         </button>
       )}
     </li>
+  )
+}
+
+/** O que a equipe decide sobre quem ainda não pediu: pedir, pular a semana
+ *  (Skip) ou sair (Cancelamento). É a mesma regra da ficha do cliente
+ *  (fn_definir_status_semana) — o servidor recusa quem tem pedido ativo. */
+function AcoesCliente({ linha, inicioSemana, onMudou, onNovoPedido }: {
+  linha: LinhaPedido; inicioSemana: string
+  onMudou: () => void; onNovoPedido: (clienteId?: string) => void
+}) {
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const atual = linha.order_status
+
+  async function marcar(status: 'skip' | 'cancelamento' | null) {
+    setOcupado(true)
+    setErro(null)
+    const { error } = await definirStatusSemana(linha.customer_id, inicioSemana, status)
+    setOcupado(false)
+    if (error) { setErro(error.message); return }
+    onMudou()
+  }
+
+  const botao = 'rounded-md border px-2.5 py-1 text-[11.5px] font-semibold disabled:opacity-60'
+  return (
+    <div className="mt-2 pt-2 border-t border-line flex flex-col gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" disabled={ocupado} onClick={() => onNovoPedido(linha.customer_id)}
+          className={`${botao} bg-brand border-brand text-cream hover:bg-brand-hover`}>
+          ＋ Lançar pedido
+        </button>
+        {(['skip', 'cancelamento'] as const).map((st) => (
+          <button key={st} type="button" disabled={ocupado || atual === st}
+            aria-pressed={atual === st}
+            aria-label={`Marcar ${st === 'skip' ? 'Skip' : 'Cancelamento'} para ${linha.cliente}`}
+            onClick={() => marcar(st)}
+            className={`${botao} ${atual === st ? 'bg-muted-bg border-line text-ink-3'
+              : 'bg-surface border-line-strong text-ink-2 hover:border-brand'}`}>
+            {rotuloStatus(st)}
+          </button>
+        ))}
+        {(atual === 'skip' || atual === 'cancelamento') && (
+          <button type="button" disabled={ocupado} onClick={() => marcar(null)}
+            className={`${botao} bg-surface border-line text-ink-3 hover:border-brand`}>
+            Desfazer
+          </button>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-3 text-[11.5px]">
+        <Link to={`/clientes?cliente=${linha.customer_id}`} className="text-brand-mid hover:underline acao-toque">
+          Abrir ficha do cliente
+        </Link>
+        {linha.telefone && (
+          <a href={linkWhatsApp(linha.telefone)} target="_blank" rel="noreferrer"
+             className="text-brand-mid hover:underline acao-toque">
+            Chamar no WhatsApp ↗
+          </a>
+        )}
+      </div>
+      {erro && <p role="alert" className="text-[11.5px] text-danger">{erro}</p>}
+    </div>
   )
 }
 

@@ -454,4 +454,163 @@ begin
   raise notice 'STATUS DA SEMANA OK';
 end $status$;
 
+-- ------- observação, parceria, aguardando seleção e apagar (09/12/2026)
+do $ajustes$
+declare
+  v_op uuid := gen_random_uuid(); v_adm uuid := gen_random_uuid();
+  v_w uuid; v_ant uuid; v_velha uuid; v_prox uuid; d_atual date;
+  v_plan uuid; v_s uuid; v_d uuid; v_itens jsonb;
+  c_par uuid; c_rec uuid; c_velho uuid; c_skip uuid; c_ja uuid; c_ap uuid; c_dois uuid; c_canc uuid;
+  r jsonb; v_o uuid; v_o2 uuid; o orders%rowtype; n int;
+begin
+  insert into auth.users (id, email) values (v_op, 'ajustes-op@teste.local'), (v_adm, 'ajustes-adm@teste.local');
+  update profiles set role = 'operacao', status = 'ativo' where id = v_op;
+  update profiles set role = 'admin',    status = 'ativo' where id = v_adm;
+  perform set_config('request.jwt.claim.sub', v_op::text, true);
+
+  select id into v_s    from sizes  where code = 'S';
+  select id into v_plan from plans  where name_en = 'TEST ORD';
+  select id into v_d    from dishes where name_en = 'Dish ord';
+  v_itens := jsonb_build_array(jsonb_build_object('type','dish','dish_id',v_d,'qty',10));
+  v_w := fn_ensure_week(fn_hoje_operacional());
+  select starts_on into d_atual from weeks where id = v_w;
+  v_ant   := fn_ensure_week(d_atual - 7);
+  v_velha := fn_ensure_week(d_atual - 42);
+
+  insert into customers (first_name, phone_e164, status, is_partner) values
+    ('Parceira', '+15556680001', 'ativo', true);
+  insert into customers (first_name, phone_e164, status) values
+    ('Recente', '+15556680002', 'ativo'), ('Sumido', '+15556680003', 'ativo'),
+    ('Pulou',   '+15556680004', 'ativo'), ('Ja Decidiu', '+15556680005', 'ativo'),
+    ('Apagar',  '+15556680006', 'ativo'), ('Dois',   '+15556680007', 'ativo'),
+    ('Cancelado','+15556680008', 'ativo');
+  select id into c_par   from customers where phone_e164 = '+15556680001';
+  select id into c_rec   from customers where phone_e164 = '+15556680002';
+  select id into c_velho from customers where phone_e164 = '+15556680003';
+  select id into c_skip  from customers where phone_e164 = '+15556680004';
+  select id into c_ja    from customers where phone_e164 = '+15556680005';
+  select id into c_ap    from customers where phone_e164 = '+15556680006';
+  select id into c_dois  from customers where phone_e164 = '+15556680007';
+  select id into c_canc  from customers where phone_e164 = '+15556680008';
+
+  raise notice 'observacao do pedido';
+  r := fn_create_order(jsonb_build_object('customer_id',c_ap,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',v_itens,'notes','  sucos: verde e laranja  '));
+  perform assert_eq((select notes from orders where id = (r->>'order_id')::uuid),
+                    'sucos: verde e laranja', 'observacao gravada sem espaco nas pontas');
+
+  raise notice 'cliente parceiro: o pedido nasce parceria, pago e fora do faturamento';
+  r := fn_create_order(jsonb_build_object('customer_id',c_par,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',v_itens));
+  select * into o from orders where id = (r->>'order_id')::uuid;
+  perform assert_eq(o.is_partnership, true, 'herda a parceria do cadastro');
+  perform assert_eq(o.total_cents, 0, 'parceria cobra 0');
+  perform assert_eq(o.commercial_value_cents > 0, true, 'valor comercial guardado');
+  perform assert_eq(o.payment_status, 'confirmado'::payment_status, 'parceria nasce paga');
+  perform assert_eq((select order_status from customer_weeks where customer_id = c_par and week_id = v_w),
+                    'parceria'::order_status, 'semana em Parceria');
+  perform assert_eq((select count(*)::int from fn_pendencias_pagamento(v_w) where order_id = o.id), 0,
+                    'parceria fora da cobranca de sexta');
+
+  raise notice 'a tela diz explicitamente: vale o que ela mandou';
+  r := fn_create_order(jsonb_build_object('customer_id',c_par,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',v_itens,'is_partnership',false));
+  perform assert_eq((select is_partnership from orders where id = (r->>'order_id')::uuid), false,
+                    'is_partnership=false explicito vence o cadastro');
+
+  raise notice 'parceria liga e desliga num pedido ja lancado';
+  r := fn_create_order(jsonb_build_object('customer_id',c_dois,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',v_itens));
+  v_o := (r->>'order_id')::uuid;
+  perform fn_definir_parceria(v_o, true);
+  select * into o from orders where id = v_o;
+  perform assert_eq(o.total_cents, 0, 'ligou: total 0');
+  perform assert_eq(o.payment_status, 'confirmado'::payment_status, 'ligou: pago');
+  perform assert_eq((select order_status from customer_weeks where customer_id = c_dois and week_id = v_w),
+                    'parceria'::order_status, 'ligou: semana em Parceria');
+  perform fn_definir_parceria(v_o, false);
+  select * into o from orders where id = v_o;
+  perform assert_eq(o.total_cents, o.commercial_value_cents, 'desligou: volta o preco normal');
+  perform assert_eq(o.payment_status, 'aguardando_pagamento'::payment_status, 'desligou: a cobrar');
+  perform assert_eq((select order_status from customer_weeks where customer_id = c_dois and week_id = v_w),
+                    'novo_pedido'::order_status, 'desligou: reclassifica');
+  update orders set payment_status = 'confirmado', paid_amount_cents = total_cents where id = v_o;
+  begin
+    perform fn_definir_parceria(v_o, true);
+    raise exception 'FALHOU: pedido pago virou parceria';
+  exception when sqlstate 'LB409' then raise notice '  ok  pedido pago nao vira parceria';
+  end;
+  update orders set payment_status = 'aguardando_pagamento', paid_amount_cents = 0 where id = v_o;
+
+  raise notice 'aguardando selecao: quem comprou ha pouco e ainda nao pediu';
+  perform fn_create_order(jsonb_build_object('customer_id',c_rec,'week_id',v_ant,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',v_itens));
+  perform fn_create_order(jsonb_build_object('customer_id',c_velho,'week_id',v_velha,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',v_itens));
+  insert into customer_weeks (customer_id, week_id, order_status) values
+    (c_skip, v_ant, 'skip'), (c_ja, v_w, 'skip');
+  perform fn_create_order(jsonb_build_object('customer_id',c_ja,'week_id',v_ant,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',v_itens));
+  n := fn_preencher_aguardando(v_w);
+  perform assert_eq(n >= 2, true, 'preencheu alguem');
+  perform assert_eq((select order_status from customer_weeks where customer_id = c_rec and week_id = v_w),
+                    'aguardando_selecao'::order_status, 'comprou semana passada: aguardando');
+  perform assert_eq((select order_status from customer_weeks where customer_id = c_skip and week_id = v_w),
+                    'aguardando_selecao'::order_status, 'deu Skip semana passada: aguardando');
+  perform assert_eq((select count(*)::int from customer_weeks where customer_id = c_velho and week_id = v_w), 0,
+                    'comprou ha 6 semanas: fica de fora');
+  perform assert_eq((select order_status from customer_weeks where customer_id = c_ja and week_id = v_w),
+                    'skip'::order_status, 'quem ja decidiu nao e sobrescrito');
+  perform assert_eq(fn_preencher_aguardando(v_w), 0, 'rodar de novo nao duplica');
+  perform assert_eq(fn_preencher_aguardando(v_velha), 0, 'semana que terminou nao ganha linha');
+  r := fn_create_order(jsonb_build_object('customer_id',c_rec,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',v_itens));
+  perform assert_eq((select order_status from customer_weeks where customer_id = c_rec and week_id = v_w),
+                    'renovacao'::order_status, 'pediu: sai de aguardando e vira Renovacao');
+
+  raise notice 'apagar: so o Administrador';
+  select id into v_o from orders where customer_id = c_ap and week_id = v_w;
+  begin
+    perform fn_apagar_pedido(v_o);
+    raise exception 'FALHOU: Operacao apagou pedido';
+  exception when sqlstate 'LB403' then raise notice '  ok  Operacao nao apaga';
+  end;
+
+  perform set_config('request.jwt.claim.sub', v_adm::text, true);
+  raise notice 'apagar: o pedido some de tudo e a semana volta ao que era';
+  perform fn_apagar_pedido(v_o);
+  perform assert_eq((select count(*)::int from orders where id = v_o), 0, 'pedido apagado');
+  perform assert_eq((select count(*)::int from order_items where order_id = v_o), 0, 'itens apagados');
+  perform assert_eq((select count(*)::int from customer_weeks where customer_id = c_ap and week_id = v_w), 0,
+                    'sem outro pedido: a pessoa sai da semana');
+  perform assert_eq((select jsonb_array_length(before->'items') from audit_log
+                      where entity_id = v_o and action = 'apagado'), 1, 'copia com itens no audit_log');
+
+  raise notice 'apagar um de dois: a pessoa continua, apontando para o outro';
+  r := fn_create_order(jsonb_build_object('customer_id',c_dois,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',v_itens));
+  v_o2 := (r->>'order_id')::uuid;
+  select id into v_o from orders where customer_id = c_dois and week_id = v_w and id <> v_o2;
+  perform fn_apagar_pedido(v_o);
+  perform assert_eq((select order_id from customer_weeks where customer_id = c_dois and week_id = v_w),
+                    v_o2, 'atalho aponta para o pedido que sobrou');
+  perform assert_eq((select order_status from customer_weeks where customer_id = c_dois and week_id = v_w),
+                    'novo_pedido'::order_status, 'status mantido');
+
+  raise notice 'apagar pedido cancelado leva junto o Follow-up que ele abriu';
+  r := fn_create_order(jsonb_build_object('customer_id',c_canc,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',v_itens));
+  v_o := (r->>'order_id')::uuid;
+  perform fn_cancelar_sem_pagamento(v_o, 'teste');
+  select id into v_prox from weeks where starts_on = d_atual + 7;
+  perform assert_eq((select order_status from customer_weeks where customer_id = c_canc and week_id = v_prox),
+                    'follow_up'::order_status, 'cancelar abriu Follow-up');
+  perform fn_apagar_pedido(v_o);
+  perform assert_eq((select count(*)::int from customer_weeks
+                      where customer_id = c_canc and week_id in (v_w, v_prox)), 0,
+                    'apagado: nem Cancelamento nem Follow-up');
+
+  raise notice 'OBSERVACAO, PARCERIA, AGUARDANDO E APAGAR OK';
+end $ajustes$;
+
 rollback;

@@ -20,7 +20,8 @@ export function SemanaPage() {
   // pedido" para alguém.
   const [params, setParams] = useSearchParams()
   const pedidoAberto = params.get('pedido')
-  const [lancando, setLancando] = useState(false)
+  // false = quadro; objeto = ficha de lançar, talvez já com a pessoa escolhida
+  const [lancando, setLancando] = useState<false | { clienteId?: string }>(false)
   const [aviso, setAviso] = useState<string | null>(null)
   const [recarga, setRecarga] = useState(0)
   const { data, loading, error, reload } = useQuery(() => fetchDadosPedido(), [])
@@ -34,6 +35,7 @@ export function SemanaPage() {
       <div className="p-5">
         <FichaPedido
           dados={data}
+          clienteInicial={lancando.clienteId}
           onCancelar={() => setLancando(false)}
           onCriado={(code) => {
             setLancando(false)
@@ -91,8 +93,9 @@ export function SemanaPage() {
         key={recarga}
         weekId={data.semana.id}
         isoCode={data.semana.iso_code}
+        inicioSemana={data.semana.starts_on}
         podeEditarMeta={profile?.role === 'admin'}
-        onNovoPedido={() => { setAviso(null); setLancando(true) }}
+        onNovoPedido={(clienteId) => { setAviso(null); setLancando({ clienteId }) }}
         onAbrirPedido={(id) => setParams((q) => { q.set('pedido', id); return q })}
       />
     </div>

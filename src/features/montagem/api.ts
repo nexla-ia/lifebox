@@ -42,6 +42,9 @@ export type ParadaMontagem = {
   post_cutoff: boolean
   delivery_notes: string | null
   office_notes: string | null
+  /** observação DESTE pedido (ex.: quais sucos do kit) — as duas de cima são
+   *  do cadastro e valem toda semana */
+  observacao: string | null
   entregar_com: string | null
   delivery_seq: number | null
 }
@@ -51,7 +54,7 @@ export async function fetchMontagem(weekId: string) {
     .from('orders')
     .select(`
       id, code, bag_qty, assembled_at, ice_packed, post_cutoff, fulfillment,
-      deliver_with_order_id, delivery_seq,
+      deliver_with_order_id, delivery_seq, notes,
       plans(name_pt), sizes!orders_size_id_fkey(code),
       customers!inner(first_name, last_name, phone_e164, street_address, city,
                       delivery_notes, office_notes,
@@ -75,6 +78,7 @@ export async function fetchMontagem(weekId: string) {
     ice_packed: boolean
     post_cutoff: boolean; fulfillment: 'delivery' | 'pickup'
     deliver_with_order_id: string | null; delivery_seq: number | null
+    notes: string | null
     plans: { name_pt: string } | null
     sizes: { code: string } | null
     customers: {
@@ -137,6 +141,7 @@ export async function fetchMontagem(weekId: string) {
         post_cutoff: o.post_cutoff,
         delivery_notes: o.customers.delivery_notes,
         office_notes: o.customers.office_notes,
+        observacao: o.notes,
         entregar_com: comp
           ? `${comp.customers.first_name} ${comp.customers.last_name ?? ''}`.trim()
           : null,

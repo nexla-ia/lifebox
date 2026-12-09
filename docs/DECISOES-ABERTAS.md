@@ -630,6 +630,47 @@ isso precisamos das regras antes:
 > 7. **No Overview**, querem ver quanto foi dado de desconto e quantos pedidos
 >    usaram cada promoção?
 
+## 26. Clientes que pagam por mês — antes de construir
+
+Pedido da cliente, 09/12/2026: alguns clientes pagam **uma vez por mês**, com
+um valor diferente do semanal. Hoje o sistema cobra pedido a pedido, e cada
+semana entra no faturamento da própria semana.
+
+> **O que precisamos saber:**
+> 1. O valor mensal é fixo por cliente, ou é um plano mensal no catálogo
+>    (ex.: "10 refeições/semana, mês fechado por US$ X")?
+> 2. A pessoa ainda escolhe os pratos toda semana pelo link?
+> 3. Em que semana o dinheiro entra no faturamento: na do pagamento, ou
+>    dividido pelas semanas do mês?
+> 4. Se ela der Skip numa semana do mês, desconta ou não?
+
+## 27. Status pelo quadro, observação, parceria e apagar pedido ✅ feito, com dois pontos
+
+Pedidos da cliente, 09/12/2026, todos feitos:
+
+- **Aguardando seleção** agora se enche sozinha: quem comprou nas **últimas 4
+  semanas** (ou deu Skip na anterior) e ainda não pediu. Clicando no cartão,
+  a equipe marca **Skip** ou **Cancelamento**, lança o pedido já com a pessoa
+  escolhida, abre a ficha ou chama no WhatsApp. Quem está em Skip,
+  Cancelamento ou Follow-up também muda por ali (clique no nome, embaixo do
+  quadro).
+- **Observação do pedido** na ficha do pedido (e ao lançar), que aparece em
+  destaque na folha de Montagem — para coisas como quais sucos vão no kit.
+- **Parceria**: o cliente pode ser marcado como parceiro no cadastro. Pelo
+  link ele vê os preços normais e, no fim, "nada a pagar". O valor vai para o
+  bloco de Parcerias do Overview, fora do faturamento. Um pedido já lançado
+  também vira (ou deixa de ser) parceria pela ficha.
+- **Apagar pedido**, só para o Administrador: some de tudo, como se nunca
+  tivesse existido. Para quem só desistiu, continua valendo **Cancelar**, que
+  deixa registrado que o pedido existiu.
+
+> **Dois pontos para vocês:**
+> 1. As **4 semanas** de "Aguardando seleção" estão numa configuração. Se
+>    acharem que é pouco ou muito, é só pedir.
+> 2. A **mensagem de WhatsApp** do pedido de parceria ainda sai com o mesmo
+>    texto dos outros, com valor e instruções de pagamento. Querem um texto
+>    próprio para parceiros?
+
 ---
 
 ## Sobre o catálogo

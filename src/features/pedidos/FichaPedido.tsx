@@ -24,13 +24,15 @@ const CATEGORIAS: { id: DishCategory; rotulo: string }[] = [
 
 type Props = {
   dados: DadosPedido
+  /** vindo do cartão "Aguardando seleção": a ficha já abre com a pessoa */
+  clienteInicial?: string
   onCancelar: () => void
   onCriado: (code: string) => void
 }
 
-export function FichaPedido({ dados, onCancelar, onCriado }: Props) {
+export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado }: Props) {
   const [kind, setKind] = useState<Rascunho['kind']>('plan')
-  const [clienteId, setClienteId] = useState('')
+  const [clienteId, setClienteId] = useState(clienteInicial ?? '')
   const [buscaCliente, setBuscaCliente] = useState('')
   const [planId, setPlanId] = useState('')
   const [sizeId, setSizeId] = useState(dados.tamanhos[0]?.id ?? '')
@@ -38,7 +40,10 @@ export function FichaPedido({ dados, onCancelar, onCriado }: Props) {
   const [qtds, setQtds] = useState<Record<string, number>>({})
   const [addonQtds, setAddonQtds] = useState<Record<string, number>>({})
   const [formaId, setFormaId] = useState('')
-  const [parceria, setParceria] = useState(false)
+  // parceiro já vem marcado (§6.3); a equipe ainda pode desmarcar num pedido
+  const [parceria, setParceria] = useState(
+    () => dados.clientes.find((c) => c.id === clienteInicial)?.is_partner ?? false)
+  const [observacao, setObservacao] = useState('')
   const [preco, setPreco] = useState<Precificacao | null>(null)
   const [erroPreco, setErroPreco] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -115,6 +120,7 @@ export function FichaPedido({ dados, onCancelar, onCriado }: Props) {
       week_id: dados.semana.id,
       payment_method_id: formaId || undefined,
       is_partnership: parceria,
+      notes: observacao.trim() || undefined,
     })
     setSalvando(false)
     if (error) { setErro(error.message); return }
@@ -198,7 +204,7 @@ export function FichaPedido({ dados, onCancelar, onCriado }: Props) {
                   <ul className="mt-2 border border-line rounded-lg overflow-hidden divide-y divide-line-soft">
                     {clientesFiltrados.map((c) => (
                       <li key={c.id}>
-                        <button onClick={() => setClienteId(c.id)}
+                        <button onClick={() => { setClienteId(c.id); setParceria(c.is_partner ?? false) }}
                           className="w-full text-left px-3 py-2 hover:bg-cream text-[12.5px]">
                           <span className="font-semibold text-ink">
                             {c.first_name} {c.last_name ?? ''}
@@ -407,6 +413,7 @@ export function FichaPedido({ dados, onCancelar, onCriado }: Props) {
               <input type="checkbox" checked={parceria} onChange={(e) => setParceria(e.target.checked)}
                 className="accent-[var(--color-accent)] w-4 h-4" />
               🎁 Parceria — pedido gratuito
+              {cliente?.is_partner && <span className="text-[11px] text-ink-muted">· cliente parceiro</span>}
             </label>
             {parceria && (
               <p className="text-[11px] text-accent mt-1 leading-relaxed">
@@ -415,6 +422,15 @@ export function FichaPedido({ dados, onCancelar, onCriado }: Props) {
               </p>
             )}
           </Cartao>
+
+          <label className="block">
+            <span className="text-[11.5px] font-semibold text-ink-2">
+              📝 Observação do pedido <span className="font-normal text-ink-muted">· aparece na Montagem</span>
+            </span>
+            <textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} rows={2}
+              placeholder="Ex.: kit de suco — 2 verdes e 3 de laranja"
+              className="w-full mt-1 border border-line-strong rounded-lg px-3 py-2 text-[13px] bg-surface-alt outline-none focus:border-brand" />
+          </label>
 
           {erro && (
             <div role="alert" className="bg-danger-bg border border-danger-line text-danger rounded-lg px-3 py-2 text-[12.5px]">

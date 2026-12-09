@@ -559,3 +559,29 @@ export async function nomesDeClientes(): Promise<string[]> {
     .map((c) => `${c.first_name} ${c.last_name ?? ''}`.trim())
     .filter((n) => n.length > 2)
 }
+
+/** Skip na semana ANTERIOR à `weekId`: é o que põe a pessoa em "Aguardando
+ *  seleção" na semana corrente (fn_preencher_aguardando). Mais curto que
+ *  lançar um pedido numa semana que já fechou. A linha some com o cliente
+ *  (customer_weeks tem ON DELETE CASCADE). */
+export async function marcarSkipSemanaPassada(clienteId: string, weekId: string) {
+  const r = await rest(`weeks?select=starts_on&id=eq.${weekId}`)
+  const [w] = (await r!.json()) as { starts_on: string }[]
+  const d = new Date(`${w.starts_on}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() - 7)
+  const r2 = await rest(`weeks?select=id&starts_on=eq.${d.toISOString().slice(0, 10)}`)
+  const [ant] = (await r2!.json()) as { id: string }[]
+  if (!ant) throw new Error('a semana anterior não existe no banco — o teste precisa dela')
+  const r3 = await rest('customer_weeks', {
+    method: 'POST',
+    body: JSON.stringify({ customer_id: clienteId, week_id: ant.id, order_status: 'skip' }),
+  })
+  if (!r3?.ok) throw new Error(`não gravou o Skip da semana passada: ${await r3?.text()}`)
+}
+
+/** Os pedidos do cliente na semana, para abrir a ficha pela URL e conferir
+ *  que o apagar apagou de verdade. */
+export async function pedidosDoCliente(clienteId: string): Promise<{ id: string; code: string }[]> {
+  const r = await rest(`orders?select=id,code&customer_id=eq.${clienteId}&order=created_at`)
+  return r ? ((await r.json()) as { id: string; code: string }[]) : []
+}

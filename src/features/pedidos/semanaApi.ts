@@ -66,6 +66,11 @@ const PERIODO_META = (iso: string) => iso   // '2026-W39'
  *  pedido CANCELADO continuava na coluna de pagamento, porque o atalho segue
  *  apontando para ele. Agora os pedidos vêm de `orders`, sem os cancelados. */
 export async function fetchPainel(weekId: string, isoCode: string) {
+  // "Aguardando seleção" = quem comprou há pouco e ainda não pediu. A função
+  // só insere quem falta e nunca sobrescreve, então rodar a cada abertura é
+  // barato. Best-effort, como a conferência de avisos: se falhar, o quadro
+  // ainda mostra o que existe.
+  await supabase.rpc('fn_preencher_aguardando', { p_week: weekId })
   const [resumo, semanas, pedidos, meta] = await Promise.all([
     supabase.from('v_week_summary').select('*').eq('week_id', weekId).single(),
     supabase
@@ -203,6 +208,8 @@ export type DetalhePedido = {
   phone_e164: string | null
   canceled_at: string | null
   cancel_reason: string | null
+  notes: string | null
+  customer_id: string
   cliente: string
   telefone: string
   order_status: string | null
@@ -229,7 +236,7 @@ export async function fetchDetalhePedido(
       id, code, kind, fulfillment, post_cutoff, is_partnership,
       taxable_cents, tax_cents, delivery_cents, non_taxable_cents, total_cents,
       paid_amount_cents, payment_status, confirmed_by_kind, confirmed_at,
-      created_at, phone_e164, canceled_at, cancel_reason, customer_id, week_id,
+      created_at, phone_e164, canceled_at, cancel_reason, customer_id, week_id, notes,
       customers ( first_name, last_name, phone_e164 ),
       weeks ( iso_code ),
       plans ( name_pt ),
@@ -299,6 +306,23 @@ export async function fetchPendencias(weekId: string) {
 
 export const cancelarSemPagamento = (orderId: string, motivo?: string) =>
   supabase.rpc('fn_cancelar_sem_pagamento', { p_order: orderId, p_motivo: motivo ?? null })
+
+/** Observação DESTE pedido. Confere a linha que voltou: RLS barra UPDATE
+ *  devolvendo zero linhas, sem erro, e a tela diria "salvo" sem ter salvo. */
+export async function salvarObservacao(orderId: string, notes: string) {
+  const { data, error } = await supabase.from('orders')
+    .update({ notes: notes.trim() || null }).eq('id', orderId).select('id')
+  if (error) return { error: { message: error.message } }
+  if (!data?.length) return { error: { message: 'Sem permissão para alterar este pedido.' } }
+  return { error: null }
+}
+
+export const definirParceria = (orderId: string, parceria: boolean) =>
+  supabase.rpc('fn_definir_parceria', { p_order: orderId, p_parceria: parceria })
+
+/** Apaga de vez (só Administrador). Ver fn_apagar_pedido. */
+export const apagarPedido = (orderId: string) =>
+  supabase.rpc('fn_apagar_pedido', { p_order: orderId })
 
 export const darPrazoPagamento = (orderId: string) =>
   supabase.rpc('fn_dar_prazo_pagamento', { p_order: orderId })

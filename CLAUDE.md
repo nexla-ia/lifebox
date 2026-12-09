@@ -454,9 +454,30 @@ vezes. O prazo vai até o FIM do dia no fuso da operação, não 24h corridas �
 "mais um dia" para quem está na cozinha é até o fim de amanhã.
 
 **Cancelar fora da sexta, pela ficha do pedido** (relato da cliente,
-08/12/2026: não achava onde "excluir" pedido). Pedido não se apaga — é a mesma
+08/12/2026: não achava onde "excluir" pedido). É a mesma
 `fn_cancelar_sem_pagamento`, com outro motivo. O cancelado ganha faixa e perde
 os botões de pagamento.
+
+**Apagar de vez existe, e é outra coisa** (`fn_apagar_pedido`, pedido da
+cliente, 09/12/2026). Só o Administrador. Cancelar deixa registrado que o
+pedido existiu; apagar é para o lançado por engano, que não deve contar em
+nada. A cópia inteira (pedido + itens + status) vai para o `audit_log`. O
+movimento de bag **fica**, sem o pedido: se a sacola saiu, está com o
+cliente, e apagar o registro faria o saldo mentir. O status da semana volta
+ao que seria sem o pedido — inclusive o Follow-up que o cancelamento DELE
+abriu na semana seguinte.
+
+**Observação do pedido** (`orders.notes`) não é nota do cadastro: as do
+cliente valem toda semana, esta só para o pedido (quais sucos do kit). Vai
+em destaque na folha da cozinha da Montagem, não na do driver.
+
+**Parceria nasce PAGA** (total 0, `confirmado`). Nascia "aguardando
+pagamento" de $0 e ficava na coluna de cobrança. Rotina de sexta, ticket
+médio e faturado já a deixavam de fora pelo status da semana. O cliente
+pode ser parceiro (`customers.is_partner`): `fn_create_order` herda dele
+quando o chamador não diz — o link não diz, a ficha de lançar diz sempre.
+`fn_definir_parceria` liga e desliga num pedido lançado, e recusa pedido com
+dinheiro recebido (seria estorno).
 
 **O quadro da Semana é UMA LINHA POR PEDIDO ATIVO**, vindo de `orders`. Lia
 `customer_weeks` com o pedido embutido pela FK `order_id`, que é atalho para
@@ -471,6 +492,15 @@ com pedido em produção contaria a pessoa fora do total e o dinheiro dentro.
 Só semana que não terminou. Desfazer volta a Follow-up quando a semana anterior
 foi Cancelamento, senão apagaria o lembrete de chamar a pessoa.
 `fn_set_week_status`, sem trava nenhuma, continua sem consumidor.
+
+**"Aguardando seleção" se enche sozinha** (`fn_preencher_aguardando`,
+chamada ao abrir a Semana): quem comprou nas últimas `aguardando_semanas`
+semanas, ou deu Skip na anterior, e não tem linha na semana. Só INSERE,
+nunca sobrescreve, e não mexe em semana terminada. Até 09/12/2026 nada
+punha gente ali e a coluna vivia vazia. O cartão sem pedido abre as ações
+de status (`AcoesCliente`), as mesmas regras da ficha do cliente. Desfazer
+um Skip apaga a linha e a próxima abertura a repõe como Aguardando — é de
+propósito.
 
 **A ficha não cria a semana seguinte só por abrir.** `fn_semanas_do_cliente`
 trabalha por data e é `stable`, então o Postgres recusaria o INSERT. O menu

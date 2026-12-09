@@ -203,4 +203,7 @@ export const criarPedidoLink = (p: {
     entrega: string
     iso_code: string
     first_name: string
+    /** cliente parceiro (§6.3): o pedido sai sem nada a pagar. Opcional até
+     *  a migration 20261209100000 chegar ao banco. */
+    is_partnership?: boolean
   }>('fn_link_criar_pedido', { p })

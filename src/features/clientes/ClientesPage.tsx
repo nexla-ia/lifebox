@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '../../lib/useQuery'
 import { formatarTelefone, linkWhatsApp } from '../../lib/telefone'
 import { money } from '../../lib/supabase'
@@ -31,7 +32,19 @@ type Vista =
 
 export function ClientesPage() {
   const { data, loading, error, reload } = useQuery(fetchClientes, [])
-  const [vista, setVista] = useState<Vista>({ tela: 'lista' })
+  // `?cliente=<id>` abre direto a ficha: é por onde o quadro da Semana manda
+  // a equipe ("Abrir ficha" no cartão de quem ainda não pediu)
+  const [params, setParams] = useSearchParams()
+  const [vista, setVistaEstado] = useState<Vista>(() => {
+    const id = params.get('cliente')
+    return id ? { tela: 'ficha', id } : { tela: 'lista' }
+  })
+  const setVista = (v: Vista) => {
+    setVistaEstado(v)
+    if (v.tela !== 'ficha' && params.has('cliente')) {
+      setParams((q) => { q.delete('cliente'); return q }, { replace: true })
+    }
+  }
   const [busca, setBusca] = useState('')
   const [filtro, setFiltro] = useState<StatusCliente | 'todos'>('todos')
   const [rotaFiltro, setRotaFiltro] = useState('')

@@ -475,7 +475,12 @@ function Linha({
         {visao === 'cozinha' && p.office_notes && (
           <div className="text-ink-muted">🗒️ {p.office_notes}</div>
         )}
-        {!p.delivery_notes && (visao === 'driver' || !p.office_notes) && '—'}
+        {/* a observação do PEDIDO é de quem monta a sacola (quais sucos do
+            kit, por exemplo): vai na folha da cozinha, em destaque */}
+        {visao === 'cozinha' && p.observacao && (
+          <div className="text-ink-2 font-semibold">📝 {p.observacao}</div>
+        )}
+        {!p.delivery_notes && (visao === 'driver' || (!p.office_notes && !p.observacao)) && '—'}
       </td>
     </tr>
   )

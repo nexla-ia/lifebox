@@ -134,6 +134,8 @@ export async function criarPedido(p: Rascunho & {
   payment_method_id?: string
   is_partnership?: boolean
   bag_qty?: number
+  /** observação DESTE pedido (orders.notes), aparece na Montagem */
+  notes?: string
 }) {
   const { data, error } = await supabase.rpc('fn_create_order', { p })
   if (error) return { data: null, error: { message: error.message } }
