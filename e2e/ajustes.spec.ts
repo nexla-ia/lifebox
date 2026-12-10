@@ -113,11 +113,46 @@ test.describe('status pelo quadro, observação, parceria e apagar', () => {
     const [pedido] = await pedidosDoCliente(fx!.clienteId)
     page.on('dialog', (d) => d.accept())
     await entrar(page, `/semana?pedido=${pedido.id}`)
-    await page.getByRole('button', { name: 'Apagar pedido' }).click()
+    await page.getByRole('button', { name: 'Apagar pedido', exact: true }).click()
 
     await expect(page.getByText('Quadro por pagamento')).toBeVisible({ timeout: 20_000 })
     await expect(page.getByRole('button', { name: `Abrir pedido de ${cliente}`, exact: true }))
       .toHaveCount(0)
+    expect(await pedidosDoCliente(fx!.clienteId)).toHaveLength(0)
+  })
+
+  // Relato de 10/12/2026: ela não achava onde apagar. O botão ficava no fim
+  // da ficha, e o pedido CANCELADO nem aparece no quadro para abrir a ficha.
+  test('apagar direto pelo cartão do quadro', async ({ page }) => {
+    await criarPedidoDireto(fx!, 10, 5)
+    page.on('dialog', (d) => d.accept())
+    await entrar(page, '/semana')
+    const apagar = page.getByRole('button', { name: `Apagar pedido de ${cliente}`, exact: true })
+    await expect(apagar).toBeVisible({ timeout: 20_000 })
+    await apagar.click()
+
+    await expect(page.getByRole('button', { name: `Abrir pedido de ${cliente}`, exact: true }))
+      .toHaveCount(0, { timeout: 20_000 })
+    expect(await pedidosDoCliente(fx!.clienteId)).toHaveLength(0)
+  })
+
+  test('pedido cancelado aparece no quadro e se apaga pela ficha', async ({ page }) => {
+    await criarPedidoDireto(fx!, 10, 5)
+    const [pedido] = await pedidosDoCliente(fx!.clienteId)
+    page.on('dialog', (d) => d.accept())
+    await entrar(page, `/semana?pedido=${pedido.id}`)
+    await page.getByRole('button', { name: 'Cancelar pedido', exact: true }).click()
+    await expect(page.getByText('Pedido cancelado')).toBeVisible({ timeout: 20_000 })
+
+    await page.goto('/semana')
+    const chip = page.getByRole('button',
+      { name: `Abrir pedido cancelado ${pedido.code} de ${cliente}`, exact: true })
+    await expect(chip).toBeVisible({ timeout: 20_000 })
+    await chip.click()
+    await page.getByRole('button', { name: 'Apagar pedido', exact: true }).click()
+
+    await expect(page.getByText('Quadro por pagamento')).toBeVisible({ timeout: 20_000 })
+    await expect(chip).toHaveCount(0)
     expect(await pedidosDoCliente(fx!.clienteId)).toHaveLength(0)
   })
 })

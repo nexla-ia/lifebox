@@ -52,6 +52,9 @@ export type LinhaPedido = {
 export type PainelSemana = {
   resumo: ResumoSemana
   linhas: LinhaPedido[]
+  /** cancelados ficam fora do quadro, mas a ficha deles tem de abrir: é por
+   *  ela que se APAGA o pedido de teste que alguém cancelou antes */
+  cancelados: { id: string; code: string; cliente: string }[]
   metaCents: number | null
 }
 
@@ -71,7 +74,7 @@ export async function fetchPainel(weekId: string, isoCode: string) {
   // barato. Best-effort, como a conferência de avisos: se falhar, o quadro
   // ainda mostra o que existe.
   await supabase.rpc('fn_preencher_aguardando', { p_week: weekId })
-  const [resumo, semanas, pedidos, meta] = await Promise.all([
+  const [resumo, semanas, pedidos, meta, cancelados] = await Promise.all([
     supabase.from('v_week_summary').select('*').eq('week_id', weekId).single(),
     supabase
       .from('customer_weeks')
@@ -93,6 +96,11 @@ export async function fetchPainel(weekId: string, isoCode: string) {
       .order('created_at'),
     supabase.from('goals').select('amount_cents')
       .eq('period_type', 'week').eq('period_key', PERIODO_META(isoCode)).maybeSingle(),
+    supabase.from('orders')
+      .select('id, code, customers(first_name, last_name)')
+      .eq('week_id', weekId)
+      .not('canceled_at', 'is', null)
+      .order('created_at'),
   ])
 
   if (resumo.error) return { data: null, error: { message: resumo.error.message } }
@@ -154,6 +162,14 @@ export async function fetchPainel(weekId: string, isoCode: string) {
       resumo: resumo.data as ResumoSemana,
       metaCents: (meta.data as { amount_cents: number } | null)?.amount_cents ?? null,
       linhas,
+      cancelados: ((cancelados.data ?? []) as unknown as {
+        id: string; code: string
+        customers: { first_name: string; last_name: string | null } | null
+      }[]).map((o) => ({
+        id: o.id,
+        code: o.code,
+        cliente: `${o.customers?.first_name ?? ''} ${o.customers?.last_name ?? ''}`.trim(),
+      })),
     } satisfies PainelSemana,
   }
 }

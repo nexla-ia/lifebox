@@ -98,7 +98,7 @@ test.describe('pedidos', () => {
       await expect(cartao).toContainText('$159.10')
 
       // §6.4: Skip, Cancelamento e Parceria ficam fora; este conta
-      await expect(page.getByText(/Total Pedidos/)).toBeVisible()
+      await expect(page.getByText('Total Pedidos', { exact: true })).toBeVisible()
     })
 
   // Protótipo 9b: o cartão do quadro abre a ficha. O que se prova aqui é que a

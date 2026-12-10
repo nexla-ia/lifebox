@@ -180,6 +180,17 @@ export function DetalhePedido({ orderId, onVoltar }: {
             {formatarTelefone(p.telefone)} ↗
           </a>
         )}
+        {/* No topo, não no fim da ficha: lá embaixo, depois de pagamento e
+            comprovantes, a cliente não achava (relato de 10/12/2026). Apagar é
+            para o pedido de teste ou lançado por engano; quem desistiu se
+            cancela, e fica registrado que existiu. */}
+        {profile?.role === 'admin' && (
+          <button disabled={ocupado} onClick={apagar}
+            title="Para pedido de teste ou lançado por engano: some de tudo, como se nunca tivesse existido"
+            className={`${p.telefone ? '' : 'ml-auto '}border border-danger-line text-danger hover:bg-danger-bg disabled:opacity-60 rounded-md px-3 py-1 text-[12px] font-semibold`}>
+            {ocupado ? '…' : 'Apagar pedido'}
+          </button>
+        )}
       </header>
 
       {aviso && (
@@ -360,20 +371,6 @@ export function DetalhePedido({ orderId, onVoltar }: {
           <button disabled={ocupado} onClick={trocarParceria}
             className="mt-2.5 border border-line text-ink-2 hover:bg-muted-bg disabled:opacity-60 rounded-md px-3 py-1.5 text-[12px] font-semibold">
             {ocupado ? '…' : p.is_partnership ? 'Tirar parceria' : 'Marcar como parceria'}
-          </button>
-        </section>
-      )}
-
-      {profile?.role === 'admin' && (
-        <section className="bg-surface border border-danger-line rounded-xl p-4">
-          <h3 className="text-[13px] font-bold text-danger">Apagar pedido</h3>
-          <p className="text-[12px] text-ink-3 mt-1 leading-relaxed">
-            Para pedido lançado por engano: some de tudo, como se nunca tivesse existido.
-            Se a pessoa só desistiu, use Cancelar — fica registrado que existiu.
-          </p>
-          <button disabled={ocupado} onClick={apagar}
-            className="mt-2.5 bg-danger text-white hover:opacity-90 disabled:opacity-60 rounded-md px-3 py-1.5 text-[12px] font-semibold">
-            {ocupado ? '…' : 'Apagar pedido'}
           </button>
         </section>
       )}

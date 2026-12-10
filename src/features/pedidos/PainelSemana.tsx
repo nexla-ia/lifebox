@@ -7,12 +7,13 @@ import { useQuery } from '../../lib/useQuery'
 import { EmptyState, ErrorState, Loading } from '../../ui/states'
 import { moneyInput, parseMoney } from '../../lib/precos'
 import {
-  cancelarSemPagamento, darPrazoPagamento, fetchAvisosFalhos, fetchPendencias,
+  apagarPedido, cancelarSemPagamento, darPrazoPagamento, fetchAvisosFalhos, fetchPendencias,
   fetchPainel, mudarPagamento, paraCSV, reenviarAviso, salvarMeta,
   type AvisoPedido, type LinhaPedido, type PainelSemana as Dados,
   type PendenciaPagamento,
 } from './semanaApi'
 import { definirStatusSemana } from '../clientes/api'
+import { useAuth } from '../../lib/auth'
 
 /* Painel da Semana. Ref: protótipo 10a (painel) e 9a (modo planilha).
  *
@@ -123,7 +124,8 @@ export function PainelSemana({
           <RotinaDeSexta pendencias={pendencias.data ?? []} onMudou={recarregar} />
           <PrecisaDeAcao linhas={data.linhas} />
           <Quadro linhas={linhasFiltradas} onMudou={recarregar} onAbrir={onAbrirPedido}
-                  inicioSemana={inicioSemana} onNovoPedido={onNovoPedido} />
+                  inicioSemana={inicioSemana} onNovoPedido={onNovoPedido}
+                  cancelados={data.cancelados} />
         </>
       ) : (
         <Planilha linhas={linhasFiltradas} />
@@ -348,9 +350,10 @@ function PrecisaDeAcao({ linhas }: { linhas: LinhaPedido[] }) {
   )
 }
 
-function Quadro({ linhas, onMudou, onAbrir, inicioSemana, onNovoPedido }: {
+function Quadro({ linhas, onMudou, onAbrir, inicioSemana, onNovoPedido, cancelados }: {
   linhas: LinhaPedido[]; onMudou: () => void; onAbrir: (orderId: string) => void
   inicioSemana: string; onNovoPedido: (clienteId?: string) => void
+  cancelados: Dados['cancelados']
 }) {
   // quem está fora do total (Skip, Cancelamento, Follow-up) também muda de
   // status por aqui: clicar no nome abre as mesmas ações do cartão
@@ -433,6 +436,24 @@ function Quadro({ linhas, onMudou, onAbrir, inicioSemana, onNovoPedido }: {
           })()}
         </div>
       )}
+
+      {cancelados.length > 0 && (
+        <div className="bg-surface border border-line rounded-lg px-3.5 py-2.5 mt-2.5 flex items-center gap-3 flex-wrap">
+          <span className="text-[12.5px] font-semibold text-ink-2">
+            {cancelados.length} {cancelados.length === 1 ? 'pedido cancelado' : 'pedidos cancelados'}
+          </span>
+          <span className="flex-1 flex flex-wrap gap-1">
+            {cancelados.map((o) => (
+              <button key={o.id} type="button" onClick={() => onAbrir(o.id)}
+                aria-label={`Abrir pedido cancelado ${o.code} de ${o.cliente}`}
+                className="rounded-full border border-line text-ink-3 hover:border-brand px-2 py-0.5 text-[11.5px] line-through decoration-ink-muted">
+                {o.code} · {o.cliente}
+              </button>
+            ))}
+          </span>
+          <span className="text-[11px] text-ink-muted">abra para apagar de vez</span>
+        </div>
+      )}
     </section>
   )
 }
@@ -500,6 +521,27 @@ function CartaoPedido({
   // (pedido da cliente, 09/12/2026: "clicar em qualquer lugar do cartão")
   const [acoes, setAcoes] = useState(false)
   const proximo = linha.order ? PROXIMO[coluna] : undefined
+  const admin = useAuth().profile?.role === 'admin'
+
+  /** Apagar de vez: o pedido de teste ou lançado por engano não conta em nada
+   *  (fn_apagar_pedido, só Administrador). Mesma confirmação da ficha. */
+  async function apagar() {
+    const o = linha.order!
+    const pago = coluna === 'confirmado' && o.total_cents > 0
+    if (!window.confirm(
+      `APAGAR o pedido ${o.code} de ${linha.cliente}?\n\n`
+      + 'Ele some de tudo — quadro, produção, montagem, Overview e histórico do cliente — '
+      + 'como se nunca tivesse existido. Não tem como desfazer.'
+      + (pago ? `\n\n⚠️ Este pedido está PAGO: ${money(o.total_cents)} sai do faturamento.` : ''))) return
+    setOcupado(true)
+    const { data: r, error } = await apagarPedido(o.id)
+    setOcupado(false)
+    if (error) { window.alert(error.message); return }
+    if (((r as { bags_registradas?: number } | null)?.bags_registradas ?? 0) > 0) {
+      window.alert(`${o.code} apagado. A bag que saiu com ele continua registrada com o cliente — se ela não foi entregue, ajuste em Bags.`)
+    }
+    onMudou()
+  }
 
   // O cartão inteiro abre a ficha (protótipo 9b). É BOTÃO, não div com
   // onClick: sem papel de botão o teclado não alcança e o leitor de tela não
@@ -540,7 +582,20 @@ function CartaoPedido({
       {/* O telefone fica FORA do botão da ficha: link dentro de botão é HTML
           inválido e o clique vira loteria de qual dos dois disparou. É o
           número DO PEDIDO — a conversa em que o comprovante chegou. */}
-      {linha.order && linha.telefone && <Telefone e164={linha.telefone} />}
+      {linha.order && (linha.telefone || admin) && (
+        <div className="flex items-center gap-2">
+          {linha.telefone && <Telefone e164={linha.telefone} />}
+          {/* Apagar no próprio cartão (relato da cliente, 10/12/2026): no fim
+              da ficha, depois de pagamento e comprovantes, ela não achava. */}
+          {admin && (
+            <button type="button" disabled={ocupado} onClick={apagar}
+              aria-label={`Apagar pedido de ${linha.cliente}`}
+              className="ml-auto mt-1 text-[11px] text-danger hover:underline acao-toque">
+              Apagar
+            </button>
+          )}
+        </div>
+      )}
       {!linha.order && acoes && (
         <AcoesCliente linha={linha} inicioSemana={inicioSemana}
           onMudou={() => { setAcoes(false); onMudou() }} onNovoPedido={onNovoPedido} />
