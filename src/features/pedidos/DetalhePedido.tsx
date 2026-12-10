@@ -4,6 +4,7 @@ import { money } from '../../lib/supabase'
 import { formatarTelefone, linkWhatsApp } from '../../lib/telefone'
 import { useQuery } from '../../lib/useQuery'
 import { ErrorState, Loading } from '../../ui/states'
+import { blocosDePratos } from './resumo'
 import {
   apagarPedido, cancelarSemPagamento, definirParceria, fetchDetalhePedido, mudarPagamento,
   salvarObservacao, type ComprovanteFicha,
@@ -205,11 +206,28 @@ export function DetalhePedido({ orderId, onVoltar }: {
         {pratos.length === 0 ? (
           <p className="text-[12.5px] text-ink-3 mt-1">Sem pratos escolhidos ainda.</p>
         ) : (
-          <ul className="text-[12.5px] text-ink-2 mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
-            {pratos.map((i, n) => (
-              <li key={n}>{i.name_snapshot} <strong className="tnum">×{i.qty}</strong></li>
+          // um bloco por categoria e tamanho, um prato por linha — o formato da
+          // planilha e o da mensagem do WhatsApp. Cores da cozinha: Large
+          // alaranjado, brasileiro verde.
+          <div className="mt-2 flex flex-col gap-3">
+            {blocosDePratos(pratos).map((b) => (
+              <div key={b.titulo}>
+                <div className={`text-[11.5px] font-bold tracking-wide ${
+                  b.categoria === 'brasileiro' ? 'text-leaf'
+                    : b.tamanho_codigo === 'L' ? 'text-late-text' : 'text-ink'}`}>
+                  {b.titulo}
+                </div>
+                <ul className="text-[12.5px] text-ink-2 mt-0.5">
+                  {b.linhas.map((l, n) => (
+                    <li key={n} className="flex gap-3">
+                      <strong className="tnum w-5 text-right shrink-0">{l.qty}</strong>
+                      <span>{l.nome}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
-          </ul>
+          </div>
         )}
       </section>
 

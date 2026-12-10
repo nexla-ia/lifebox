@@ -820,6 +820,16 @@ de Configurações mais as variáveis soltas: o n8n entrega, não reescreve.
 confirmar perderia a mensagem, e um bloqueador ou rede ruim também — e do lado
 do cliente qualquer um poderia mandar payload inventado para o webhook.
 
+**Os pratos vão em blocos, um por linha** (`{resumo_pedido}`, pedido da
+cliente, 10/12/2026): um bloco por categoria e tamanho — "🍽️ 5 MEALS SMALL",
+"🍽️ 2 MEALS LARGE (BRASILEIRO)", "☕ 5 BREAKFAST SMALL" —, que é o formato da
+planilha dela. `{lista_pratos}` juntava quinze pratos numa vírgula só, e no
+Personalizado o `{tamanho}` era o do PEDIDO: quem pediu Small e Large lia
+"Personalizado · Small". Hoje o tamanho do Personalizado sai dos itens
+("Small + Large"). A ficha do pedido agrupa igual (`pedidos/resumo.ts`),
+porque a equipe confere uma contra a outra. A migration trocou o bloco do
+template só onde ele ainda era o texto de fábrica.
+
 **Webhook nunca derruba pedido.** `pg_net` é assíncrono e `fn_notificar_pedido`
 engole o próprio erro: URL vazia desliga o aviso, URL quebrada grava
 `webhook_confirmacao_falhou` no `audit_log` e o pedido segue. Perder a mensagem

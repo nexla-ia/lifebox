@@ -93,9 +93,9 @@ insert into message_templates (key, language, body) values
 
 ✅ Recebemos seu pedido {numero_pedido} da {semana}.
 
-📦 {plano} · {tamanho}
-🍽️ {lista_pratos}
-➕ {adicionais}
+📦 {plano}
+
+{resumo_pedido}
 
 💵 {total} · {forma_pagamento} · {status_pagamento}
 
@@ -113,9 +113,9 @@ Qualquer ajuste, responda aqui. 💚'),
 
 ✅ We received your order {numero_pedido} for {semana}.
 
-📦 {plano} · {tamanho}
-🍽️ {lista_pratos}
-➕ {adicionais}
+📦 {plano}
+
+{resumo_pedido}
 
 💵 {total} · {forma_pagamento} · {status_pagamento}
 

@@ -14,8 +14,8 @@ import { fetchTemplates, salvarTemplate } from './api'
  * não obriga ninguém a reescrever a mensagem. */
 
 const VARIAVEIS = [
-  'nome', 'numero_pedido', 'semana', 'plano', 'tamanho', 'lista_pratos',
-  'adicionais', 'total', 'forma_pagamento', 'status_pagamento',
+  'nome', 'numero_pedido', 'semana', 'plano', 'tamanho', 'resumo_pedido',
+  'lista_pratos', 'adicionais', 'total', 'forma_pagamento', 'status_pagamento',
   'instrucoes_pagamento', 'link_pagamento', 'data_entrega',
 ] as const
 
@@ -27,6 +27,22 @@ const EXEMPLO: Record<string, string> = {
   semana: 'W39',
   plano: '10 Meals + 5 Breakfasts',
   tamanho: 'Large',
+  // pratos em blocos por categoria e tamanho, um por linha — o formato da
+  // planilha da LifeBox (pedido da cliente, 10/12/2026)
+  resumo_pedido: [
+    '🍽️ 5 MEALS SMALL',
+    '2    Grilled Chicken',
+    '3    Beef Stroganoff',
+    '',
+    '🍽️ 2 MEALS LARGE',
+    '2    Salmon',
+    '',
+    '☕ 3 BREAKFAST SMALL',
+    '3    Egg Muffins',
+    '',
+    '🧃 ADICIONAIS',
+    '1    5 Juices',
+  ].join('\n'),
   lista_pratos: 'Grilled Chicken ×3, Salmon ×2, Beef Stroganoff ×3',
   adicionais: '5 Juices ×1',
   total: '$221.52',

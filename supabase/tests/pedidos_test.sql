@@ -613,4 +613,63 @@ begin
   raise notice 'OBSERVACAO, PARCERIA, AGUARDANDO E APAGAR OK';
 end $ajustes$;
 
+-- ------- resumo do pedido em blocos, na mensagem (10/12/2026)
+-- Um Personalizado com Small e Large mandava "Personalizado · Small" e os
+-- pratos numa linha só. O que se prende aqui é a FORMA: um bloco por
+-- categoria e tamanho, na ordem da cozinha, um prato por linha.
+do $resumo$
+declare
+  v_s uuid; v_l uuid; v_plan uuid; v_d uuid; v_w uuid; v_c uuid;
+  r jsonb; v_o uuid; v_txt text; v_msg jsonb;
+  nl text := chr(10);
+begin
+  select id into v_s    from sizes  where code = 'S';
+  select id into v_l    from sizes  where code = 'L';
+  select id into v_plan from plans  where name_en = 'TEST ORD';
+  select id into v_d    from dishes where name_en = 'Dish ord';
+  v_w := fn_ensure_week(fn_hoje_operacional());
+  insert into customers (first_name, phone_e164) values ('Resumo', '+15556690001')
+  returning id into v_c;
+
+  r := fn_create_order(jsonb_build_object('customer_id',v_c,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,
+    'items', jsonb_build_array(jsonb_build_object('type','dish','dish_id',v_d,'qty',3))));
+  v_o := (r->>'order_id')::uuid;
+
+  -- o resto entra direto na tabela: o que se testa é a leitura, não o preço.
+  -- O Large vem ANTES do Small na posição, e o breakfast antes de tudo.
+  insert into order_items (order_id, item_type, size_id, qty, name_snapshot, category_snapshot, position) values
+    (v_o, 'dish', v_s, 2, 'Panqueca',  'breakfast',  -2),
+    (v_o, 'dish', v_l, 2, 'Lasanha',   'classico',   -1),
+    (v_o, 'dish', v_s, 1, 'Feijoada',  'brasileiro', 50),
+    (v_o, 'dish', v_s, 1, 'Strogonoff','classico',   51);
+  update orders set kind = 'custom', plan_id = null where id = v_o;
+
+  v_txt := fn_resumo_pedido(v_o, 'pt');
+  perform assert_eq(
+    split_part(v_txt, nl || nl, 1) ~ ('^🍽️ 4 MEALS SMALL' || nl), true,
+    'primeiro bloco: classico Small, com a soma do bloco');
+  perform assert_eq(
+    split_part(v_txt, nl || nl, 2), '🍽️ 2 MEALS LARGE' || nl || '2    Lasanha',
+    'Large em bloco proprio, depois do Small');
+  perform assert_eq(
+    split_part(v_txt, nl || nl, 3), '🍽️ 1 MEALS SMALL (BRASILEIRO)' || nl || '1    Feijoada',
+    'brasileiro separado');
+  perform assert_eq(
+    split_part(v_txt, nl || nl, 4), '☕ 2 BREAKFAST SMALL' || nl || '2    Panqueca',
+    'breakfast por ultimo');
+  perform assert_eq(position('Strogonoff' in split_part(v_txt, nl || nl, 1)) > 0, true,
+    'um prato por linha dentro do bloco');
+
+  v_msg := fn_mensagem_pedido(v_o, 'pt');
+  perform assert_eq(v_msg->'variaveis'->>'tamanho', 'Small + Large',
+    'Personalizado diz os tamanhos que de fato pediu');
+  perform assert_eq(v_msg->'variaveis'->>'resumo_pedido', v_txt, 'variavel {resumo_pedido}');
+  perform assert_eq(position('{resumo_pedido}' in (v_msg->>'texto')) = 0
+                    and position('MEALS LARGE' in (v_msg->>'texto')) > 0, true,
+    'o template padrao usa o resumo');
+
+  raise notice 'RESUMO DO PEDIDO OK';
+end $resumo$;
+
 rollback;

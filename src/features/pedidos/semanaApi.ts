@@ -175,6 +175,10 @@ export type ItemFicha = {
   taxable: boolean
   charges_delivery: boolean
   position: number | null
+  /** tamanho DO ITEM: no Personalizado o mesmo pedido tem Small e Large */
+  tamanho: string | null
+  tamanho_codigo: string | null
+  tamanho_posicao: number | null
 }
 
 export type ComprovanteFicha = {
@@ -243,7 +247,8 @@ export async function fetchDetalhePedido(
       sizes!orders_size_id_fkey ( name ),
       payment_methods ( name_pt ),
       order_items ( item_type, qty, unit_price_cents, name_snapshot,
-                    category_snapshot, taxable, charges_delivery, position ),
+                    category_snapshot, taxable, charges_delivery, position,
+                    sizes ( name, code, position ) ),
       payment_receipts ( id, storage_path, transaction_id, check_result,
                          check_detail, status, received_at, extracted )
     `)
@@ -275,8 +280,14 @@ export async function fetchDetalhePedido(
     plano: o.plans?.name_pt ?? null,
     tamanho: o.sizes?.name ?? null,
     forma: o.payment_methods?.name_pt ?? null,
-    itens: (o.order_items ?? []).slice().sort(
-      (a: ItemFicha, b: ItemFicha) => (a.position ?? 0) - (b.position ?? 0)),
+    itens: (o.order_items ?? [])
+      .map(({ sizes: s, ...i }: Record<string, any>) => ({
+        ...i,
+        tamanho: s?.name ?? null,
+        tamanho_codigo: s?.code ?? null,
+        tamanho_posicao: s?.position ?? null,
+      }) as ItemFicha)
+      .sort((a: ItemFicha, b: ItemFicha) => (a.position ?? 0) - (b.position ?? 0)),
     comprovantes: (o.payment_receipts ?? []).slice().sort(
       (a: ComprovanteFicha, b: ComprovanteFicha) =>
         b.received_at.localeCompare(a.received_at)),
