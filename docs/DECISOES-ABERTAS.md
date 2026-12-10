@@ -671,6 +671,28 @@ Pedidos da cliente, 09/12/2026, todos feitos:
 >    texto dos outros, com valor e instruções de pagamento. Querem um texto
 >    próprio para parceiros?
 
+## 28. Editar pedido lançado e alterar o valor à mão ✅ feito, com um ponto
+
+Pedidos da cliente, 10/12/2026:
+
+- **Editar itens**: na ficha do pedido, "✎ Editar itens" abre o pedido para
+  acrescentar ou trocar prato, plano, tamanho ou adicional. O preço é
+  recalculado e o **código continua o mesmo**. Se o pedido já estava pago e
+  o total subiu, ele fica **Parcial**: o que foi pago continua no faturado e
+  a diferença aparece como "falta $X" no quadro.
+- **Alterar valor**: só o Administrador. Serve para o desconto que o sistema
+  não sabe dar. O pedido fica marcado como **valor alterado**, na ficha e no
+  cartão do quadro, com o valor que o sistema tinha calculado, quem alterou,
+  quando e o motivo.
+
+É um desvio consciente da regra "o preço é sempre calculado pelo sistema":
+o calculado continua guardado ao lado, e a diferença fica visível.
+
+> **Um ponto para vocês:** editar os itens de um pedido com valor alterado
+> volta ao valor calculado, porque o desconto era para o pedido de antes. Se
+> o desconto continuar valendo, é preciso alterar de novo. Preferem que o
+> sistema tente manter o mesmo desconto em dólares?
+
 ---
 
 ## Sobre o catálogo

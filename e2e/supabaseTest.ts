@@ -143,6 +143,7 @@ export async function limparClientes(telefones: string[]) {
 export async function criarFixturePedido(marca: string) {
   const c = await conectar()
   if (!c) return null
+  await limparSobrasDeTeste()
   const post = async (t: string, body: unknown) => {
     const r = await rest(t, { method: 'POST', body: JSON.stringify(body) })
     return (await r!.json()) as Record<string, string>[]
@@ -228,6 +229,54 @@ export async function limparPorMarca(marca: string) {
   }
   await rest(`plans?name_pt=like.${encodeURIComponent(`%${marca}%`)}`,
              { method: 'DELETE', headers: { Prefer: 'return=minimal' } })
+  // O DELETE falha calado quando um pedido DE VERDADE aponta para o plano —
+  // aconteceu: um cliente pediu pelo link o "Refeições 911212" que sobrou de
+  // uma rodada interrompida (W50-0077, 09/12/2026). Plano de teste que não
+  // sai do banco tem ao menos de sair do link: desativa e marca como apagado.
+  await rest(`plans?name_pt=like.${encodeURIComponent(`%${marca}%`)}&deleted_at=is.null`, {
+    method: 'PATCH',
+    body: JSON.stringify({ active: false, deleted_at: new Date().toISOString() }),
+    headers: { Prefer: 'return=minimal' },
+  })
+}
+
+/** Sobras de rodada INTERROMPIDA. O `afterAll` não roda quando o processo
+ *  morre (Ctrl+C, timeout do runner), e o que fica é cadastro de teste ATIVO
+ *  no banco da cliente: plano e prato no link público, pedido somando no
+ *  "Aguardando pagamento" com nome "Cliente 911212" (relato de 10/12/2026).
+ *  Roda antes de criar a massa nova, então a rodada seguinte limpa a anterior.
+ *
+ *  Casa só o padrão EXATO que `criarFixturePedido` gera — palavra + 6 dígitos
+ *  e telefone +1555 + os mesmos 6 dígitos —, que ninguém cadastra à mão. */
+export async function limparSobrasDeTeste() {
+  const marcas = new Set<string>()
+  const ler = async (q: string) => {
+    const r = await rest(q)
+    if (!r) return []
+    // filtro malformado devolveria [] e a varredura "passaria" sem olhar nada
+    if (!r.ok) throw new Error(`limparSobrasDeTeste: ${r.status} ${await r.text()} em ${q}`)
+    return (await r.json()) as Record<string, string>[]
+  }
+  const seis = (s: string) => s.match(/(\d{6})$/)?.[1]
+
+  for (const c of await ler(
+    `customers?select=first_name,phone_e164&first_name=match.${encodeURIComponent('^Cliente [0-9]{6}$')}`)) {
+    const m = seis(c.first_name)
+    if (m && c.phone_e164 === `+1555${m}`) marcas.add(m)
+  }
+  for (const p of await ler(
+    `plans?select=name_pt&deleted_at=is.null&name_pt=match.${encodeURIComponent('^(Plano|Refeições) [0-9]{6}$')}`)) {
+    const m = seis(p.name_pt); if (m) marcas.add(m)
+  }
+  for (const d of await ler(
+    `dishes?select=name_pt&name_pt=match.${encodeURIComponent('^(Prato|Bkf) [0-9]{6}$')}`)) {
+    const m = seis(d.name_pt); if (m) marcas.add(m)
+  }
+
+  for (const m of marcas) {
+    console.warn(`[e2e] limpando sobra de rodada interrompida: marca ${m}`)
+    await limparFixturePedido(m, `+1555${m}`)
+  }
 }
 
 export async function limparFixturePedido(marca: string, telefone: string) {
@@ -584,4 +633,29 @@ export async function marcarSkipSemanaPassada(clienteId: string, weekId: string)
 export async function pedidosDoCliente(clienteId: string): Promise<{ id: string; code: string }[]> {
   const r = await rest(`orders?select=id,code&customer_id=eq.${clienteId}&order=created_at`)
   return r ? ((await r.json()) as { id: string; code: string }[]) : []
+}
+
+/** A linha do pedido como o banco a guardou — para conferir o EFEITO de uma
+ *  ação de tela, não só a mensagem que ela mostrou. */
+export async function lerPedido(orderId: string) {
+  const r = await rest(`orders?select=id,code,total_cents,commercial_value_cents,payment_status,`
+    + `paid_amount_cents,total_override_at,total_override_reason,edited_at&id=eq.${orderId}`)
+  const [o] = r ? ((await r.json()) as {
+    id: string; code: string; total_cents: number; commercial_value_cents: number
+    payment_status: string; paid_amount_cents: number
+    total_override_at: string | null; total_override_reason: string | null; edited_at: string | null
+  }[]) : []
+  return o ?? null
+}
+
+/** Marca o pedido como pago, do jeito que a tela faz (sem paid_amount). */
+export async function marcarPago(orderId: string) {
+  const r = await rest(`orders?id=eq.${orderId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ payment_status: 'confirmado', confirmed_at: new Date().toISOString(),
+                           confirmed_by_kind: 'user' }),
+    headers: { Prefer: 'return=representation' },
+  })
+  const linhas = r ? ((await r.json()) as unknown[]) : []
+  if (linhas.length !== 1) throw new Error(`marcarPago: ${linhas.length} linhas atualizadas`)
 }

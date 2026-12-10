@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { useAuth } from '../../lib/auth'
+import { apenasDecimal } from '../../lib/numero'
+import { moneyInput, parseMoney } from '../../lib/precos'
 import { money } from '../../lib/supabase'
 import { formatarTelefone, linkWhatsApp } from '../../lib/telefone'
 import { useQuery } from '../../lib/useQuery'
 import { ErrorState, Loading } from '../../ui/states'
 import { blocosDePratos } from './resumo'
 import {
-  apagarPedido, cancelarSemPagamento, definirParceria, fetchDetalhePedido, mudarPagamento,
-  salvarObservacao, type ComprovanteFicha,
+  apagarPedido, cancelarSemPagamento, definirParceria, definirValorPedido, fetchDetalhePedido,
+  mudarPagamento, salvarObservacao, type ComprovanteFicha, type DetalhePedido as Ficha,
 } from './semanaApi'
 
 /* Ficha do pedido. Ref: protótipo 9b (§9.2).
@@ -27,6 +29,8 @@ const PAGAMENTOS: Record<string, string> = {
 const PROXIMO: Record<string, string> = {
   aguardando_pagamento: 'comprovante_recebido',
   comprovante_recebido: 'confirmado',
+  // pago em parte (o pedido subiu depois de pago): o próximo passo é receber o resto
+  parcial: 'confirmado',
 }
 const ETAPAS = ['aguardando_pagamento', 'comprovante_recebido', 'confirmado']
 
@@ -40,13 +44,17 @@ const MOTIVOS: Record<string, string> = {
   sem_pedido: 'Chegou sem dar para escolher o pedido',
 }
 
-export function DetalhePedido({ orderId, onVoltar }: {
+export function DetalhePedido({ orderId, onVoltar, onEditar, avisoInicial }: {
   orderId: string
+  /** recado de quem abriu a ficha (ex.: "pedido atualizado") */
+  avisoInicial?: string | null
   onVoltar: () => void
+  /** abre a ficha de lançar preenchida com este pedido */
+  onEditar?: (p: Ficha) => void
 }) {
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<string | null>(avisoInicial ?? null)
   const { profile } = useAuth()
   const { data: p, loading, error, reload } =
     useQuery(() => fetchDetalhePedido(orderId), [orderId])
@@ -208,12 +216,27 @@ export function DetalhePedido({ orderId, onVoltar }: {
       )}
 
       <section className="bg-surface border border-line rounded-xl p-4">
-        <h3 className="text-[13px] font-bold text-ink">
-          Pratos
-          {p.plano && (
-            <span className="font-normal text-ink-3"> · {p.plano} {p.tamanho ?? ''}</span>
+        <div className="flex items-baseline gap-3 flex-wrap">
+          <h3 className="text-[13px] font-bold text-ink">
+            Pratos
+            {p.plano && (
+              <span className="font-normal text-ink-3"> · {p.plano} {p.tamanho ?? ''}</span>
+            )}
+          </h3>
+          {p.edited_at && (
+            <span className="text-[11px] text-ink-muted">
+              editado em {new Date(p.edited_at).toLocaleString('pt-BR')}
+            </span>
           )}
-        </h3>
+          {/* pedido da cliente, 10/12/2026: acrescentar coisa depois de
+              fechado, sem cancelar e lançar de novo com outro código */}
+          {onEditar && !p.canceled_at && (
+            <button onClick={() => onEditar(p)}
+              className="ml-auto border border-line-strong text-brand-mid hover:border-brand rounded-md px-3 py-1 text-[12px] font-semibold">
+              ✎ Editar itens
+            </button>
+          )}
+        </div>
         {pratos.length === 0 ? (
           <p className="text-[12.5px] text-ink-3 mt-1">Sem pratos escolhidos ainda.</p>
         ) : (
@@ -281,14 +304,39 @@ export function DetalhePedido({ orderId, onVoltar }: {
           {p.non_taxable_cents > 0 && (
             <Linha rotulo="Adicionais" valor={p.non_taxable_cents} nota="sem tax/delivery" />
           )}
+          {p.total_override_at && (
+            <Linha rotulo="Calculado pelo sistema" valor={p.commercial_value_cents} />
+          )}
           <div className="border-t border-line mt-1 pt-1.5 flex justify-between">
-            <dt className="text-[13.5px] font-bold text-ink">Total</dt>
+            <dt className="text-[13.5px] font-bold text-ink">
+              Total{p.total_override_at && <span className="text-warn"> · alterado</span>}
+            </dt>
             <dd className="text-[15px] font-bold text-brand tnum">{money(p.total_cents)}</dd>
           </div>
           {p.paid_amount_cents > 0 && p.paid_amount_cents < p.total_cents && (
-            <Linha rotulo="Pago" valor={p.paid_amount_cents} />
+            <>
+              <Linha rotulo="Pago" valor={p.paid_amount_cents} />
+              <Linha rotulo="Falta receber" valor={p.total_cents - p.paid_amount_cents} />
+            </>
           )}
         </dl>
+
+        {/* Valor alterado à mão fica À VISTA, com quem, quando e por quê
+            (pedido da cliente, 10/12/2026): sem isso, um total que não bate
+            com o catálogo parece erro do sistema. */}
+        {p.total_override_at && (
+          <div role="note" className="mt-3 bg-warn-bg border border-warn-line text-warn rounded-lg px-3 py-2 text-[12px] leading-relaxed">
+            ⚠️ <strong>Valor alterado à mão</strong> em {new Date(p.total_override_at).toLocaleString('pt-BR')}:
+            {' '}{money(p.commercial_value_cents)} → {money(p.total_cents)}
+            {p.commercial_value_cents > p.total_cents
+              && <> (desconto de {money(p.commercial_value_cents - p.total_cents)})</>}
+            {p.total_override_reason && <> · {p.total_override_reason}</>}
+          </div>
+        )}
+
+        {profile?.role === 'admin' && !p.canceled_at && !p.is_partnership && (
+          <AlterarValor key={`${p.id}:${p.total_cents}`} p={p} onSalvo={(m) => { setAviso(m); reload() }} />
+        )}
       </section>
 
       <section className="bg-surface border border-line rounded-xl p-4">
@@ -483,5 +531,76 @@ function Comprovante({ c }: { c: ComprovanteFicha }) {
         </dl>
       )}
     </li>
+  )
+}
+
+/** Alterar o total à mão — desconto que o catálogo não sabe dar. Só o
+ *  Administrador (§3: é quem edita preço); o servidor confere de novo. */
+function AlterarValor({ p, onSalvo }: { p: Ficha; onSalvo: (mensagem: string) => void }) {
+  const [aberto, setAberto] = useState(false)
+  const [valor, setValor] = useState(moneyInput(p.total_cents))
+  const [motivo, setMotivo] = useState(p.total_override_reason ?? '')
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+
+  async function gravar(cents: number | null) {
+    setOcupado(true)
+    setErro(null)
+    const { error } = await definirValorPedido(p.id, cents, motivo.trim())
+    setOcupado(false)
+    if (error) { setErro(error.message); return }
+    setAberto(false)
+    onSalvo(cents === null || cents === p.commercial_value_cents
+      ? `${p.code} voltou ao valor calculado, ${money(p.commercial_value_cents)}.`
+      : `${p.code} agora cobra ${money(cents)}. A ficha e o quadro mostram que o valor foi alterado.`)
+  }
+
+  if (!aberto) {
+    return (
+      <div className="mt-3 flex gap-3 flex-wrap">
+        <button onClick={() => setAberto(true)}
+          className="text-[12px] text-brand-mid hover:underline acao-toque">
+          Alterar valor
+        </button>
+        {p.total_override_at && (
+          <button disabled={ocupado} onClick={() => gravar(null)}
+            className="text-[12px] text-ink-3 hover:underline acao-toque">
+            Voltar ao calculado ({money(p.commercial_value_cents)})
+          </button>
+        )}
+      </div>
+    )
+  }
+
+  const cents = parseMoney(valor)
+  return (
+    <div className="mt-3 border border-line rounded-lg p-3 flex flex-col gap-2">
+      <div className="flex gap-2 flex-wrap items-end">
+        <label className="flex flex-col gap-1">
+          <span className="text-[11.5px] font-semibold text-ink-2">Novo total ($)</span>
+          <input value={valor} inputMode="decimal" autoFocus
+            onChange={(e) => setValor(apenasDecimal(e.target.value))}
+            className="w-28 border border-line-strong rounded-lg px-3 py-1.5 text-[13px] tnum bg-surface-alt outline-none focus:border-brand" />
+        </label>
+        <label className="flex flex-col gap-1 flex-1 min-w-[180px]">
+          <span className="text-[11.5px] font-semibold text-ink-2">Motivo</span>
+          <input value={motivo} onChange={(e) => setMotivo(e.target.value)}
+            placeholder="Ex.: cupom de 10%, desconto de indicação"
+            className="border border-line-strong rounded-lg px-3 py-1.5 text-[13px] bg-surface-alt outline-none focus:border-brand" />
+        </label>
+      </div>
+      <p className="text-[11px] text-ink-muted">
+        Calculado pelo sistema: {money(p.commercial_value_cents)}. O pedido fica marcado como
+        alterado, com o motivo, para todo mundo saber.
+      </p>
+      {erro && <p role="alert" className="text-[12px] text-danger">{erro}</p>}
+      <div className="flex gap-2">
+        <button disabled={ocupado || cents === null} onClick={() => gravar(cents)}
+          className="bg-brand hover:bg-brand-hover disabled:opacity-50 text-cream rounded-md px-3 py-1.5 text-[12px] font-semibold">
+          {ocupado ? 'Salvando…' : cents === null ? 'Salvar valor' : `Salvar ${money(cents)}`}
+        </button>
+        <button onClick={() => setAberto(false)} className="text-[12px] text-ink-3">Cancelar</button>
+      </div>
+    </div>
   )
 }

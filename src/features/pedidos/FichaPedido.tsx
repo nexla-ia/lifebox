@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { money } from '../../lib/supabase'
 import { formatarTelefone } from '../../lib/telefone'
-import type { DishCategory } from '../../lib/types'
+import type { Dish, DishCategory } from '../../lib/types'
 import {
   criarPedido, precificar,
   type DadosPedido, type ItemPedido, type Precificacao, type Rascunho,
 } from './api'
+import { editarPedido, type DetalhePedido } from './semanaApi'
 
 /* Ficha do pedido. Ref: protótipo 2a, 2b, 2c, 2d e 9b.
  *
@@ -28,21 +29,45 @@ type Props = {
   clienteInicial?: string
   onCancelar: () => void
   onCriado: (code: string) => void
+  /** Pedido já lançado: a ficha abre preenchida com ele e salva por
+   *  `fn_editar_pedido`, mantendo o código (pedido da cliente, 10/12/2026). */
+  edicao?: DetalhePedido
+  onEditado?: (mensagem: string) => void
 }
 
-export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado }: Props) {
-  const [kind, setKind] = useState<Rascunho['kind']>('plan')
-  const [clienteId, setClienteId] = useState(clienteInicial ?? '')
+/** Quantidades do pedido lançado, nas chaves que a ficha usa: `prato` no
+ *  plano, `prato:tamanho` no Personalizado. Linha de variante é composição
+ *  do kit e não tem contador aqui. */
+function qtdsDoPedido(e: DetalhePedido) {
+  const pratos: Record<string, number> = {}
+  const adicionais: Record<string, number> = {}
+  for (const i of e.itens) {
+    if (i.item_type === 'dish' && i.dish_id) {
+      const k = e.kind === 'custom' ? `${i.dish_id}:${i.size_id}` : i.dish_id
+      pratos[k] = (pratos[k] ?? 0) + i.qty
+    } else if (i.item_type === 'addon' && i.addon_id && !i.variant_id) {
+      adicionais[i.addon_id] = (adicionais[i.addon_id] ?? 0) + i.qty
+    }
+  }
+  return { pratos, adicionais }
+}
+
+export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado, edicao, onEditado }: Props) {
+  const inicial = useMemo(() => (edicao ? qtdsDoPedido(edicao) : null), [edicao])
+  const [kind, setKind] = useState<Rascunho['kind']>(edicao?.kind ?? 'plan')
+  const [clienteId, setClienteId] = useState(edicao?.customer_id ?? clienteInicial ?? '')
   const [buscaCliente, setBuscaCliente] = useState('')
-  const [planId, setPlanId] = useState('')
-  const [sizeId, setSizeId] = useState(dados.tamanhos[0]?.id ?? '')
-  const [fulfillment, setFulfillment] = useState<'delivery' | 'pickup'>('delivery')
-  const [qtds, setQtds] = useState<Record<string, number>>({})
-  const [addonQtds, setAddonQtds] = useState<Record<string, number>>({})
-  const [formaId, setFormaId] = useState('')
+  const [planId, setPlanId] = useState(edicao?.plan_id ?? '')
+  const [sizeId, setSizeId] = useState(edicao?.size_id ?? dados.tamanhos[0]?.id ?? '')
+  const [fulfillment, setFulfillment] = useState<'delivery' | 'pickup'>(
+    (edicao?.fulfillment as 'delivery' | 'pickup' | undefined) ?? 'delivery')
+  const [qtds, setQtds] = useState<Record<string, number>>(inicial?.pratos ?? {})
+  const [addonQtds, setAddonQtds] = useState<Record<string, number>>(inicial?.adicionais ?? {})
+  const [formaId, setFormaId] = useState(edicao?.payment_method_id ?? '')
   // parceiro já vem marcado (§6.3); a equipe ainda pode desmarcar num pedido
   const [parceria, setParceria] = useState(
-    () => dados.clientes.find((c) => c.id === clienteInicial)?.is_partner ?? false)
+    () => edicao?.is_partnership
+      ?? dados.clientes.find((c) => c.id === clienteInicial)?.is_partner ?? false)
   const [observacao, setObservacao] = useState('')
   const [preco, setPreco] = useState<Precificacao | null>(null)
   const [erroPreco, setErroPreco] = useState<string | null>(null)
@@ -51,6 +76,24 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado }: Pro
 
   const cliente = dados.clientes.find((c) => c.id === clienteId) ?? null
   const plano = dados.planos.find((p) => p.id === planId) ?? null
+
+  /* Na edição, prato que saiu do menu depois do pedido continua no pedido:
+   * entra na lista com o nome do snapshot, senão sumiria da tela e do pedido
+   * ao salvar, sem ninguém ter tirado. */
+  const pratosTela: Dish[] = useMemo(() => {
+    if (!edicao) return dados.pratos
+    const noMenu = new Set(dados.pratos.map((d) => d.id))
+    const fora = new Map<string, Dish>()
+    for (const i of edicao.itens) {
+      if (i.item_type !== 'dish' || !i.dish_id || noMenu.has(i.dish_id)) continue
+      fora.set(i.dish_id, {
+        id: i.dish_id, name_pt: i.name_snapshot,
+        category: (i.category_snapshot ?? 'classico') as DishCategory,
+        protein_tag: 'fora do menu desta semana',
+      } as Dish)
+    }
+    return [...dados.pratos, ...fora.values()]
+  }, [dados.pratos, edicao])
 
   /* No Personalizado a quantidade é por PRATO E TAMANHO — o §5.3 cita
    * "3 Small + 3 Large" como caso comum, e o preço é unitário por tamanho.
@@ -104,14 +147,34 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado }: Pro
 
   /* Trocar de tipo zera os pratos: as chaves mudam de formato (com e sem
    * tamanho) e o que sobrasse viraria item fantasma — some da tela e continua
-   * indo para o servidor. */
-  useEffect(() => { setQtds({}) }, [kind])
+   * indo para o servidor. No clique, não num efeito: o efeito rodaria também
+   * ao abrir, e apagaria os pratos do pedido que se está editando. */
+  function trocarTipo(v: Rascunho['kind']) {
+    if (v === kind) return
+    setKind(v)
+    setQtds({})
+  }
 
   async function salvar() {
     setErro(null)
     if (!clienteId) { setErro('Escolha o cliente.'); return }
     if (kind === 'plan' && !planId) { setErro('Escolha o plano.'); return }
     if (items.length === 0) { setErro('O pedido está vazio.'); return }
+
+    if (edicao) {
+      setSalvando(true)
+      const { data, error } = await editarPedido(edicao.id, {
+        ...rascunho, payment_method_id: formaId || null,
+      })
+      setSalvando(false)
+      if (error) { setErro(error.message); return }
+      onEditado?.(`Pedido ${data!.code} atualizado: ${money(data!.total_cents)}.`
+        + (data!.payment_status === 'parcial'
+          ? ` Já estava pago — a diferença de ${money(data!.a_receber_cents)} fica a receber.` : '')
+        + (data!.valor_alterado_removido
+          ? ' O valor alterado à mão voltou ao calculado: se o desconto continua, altere de novo.' : ''))
+      return
+    }
 
     setSalvando(true)
     const { data, error } = await criarPedido({
@@ -130,7 +193,9 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado }: Pro
   return (
     <div className="flex flex-col gap-4">
       <header className="flex items-center gap-3 flex-wrap">
-        <h2 className="text-base font-bold text-brand">Ficha do pedido</h2>
+        <h2 className="text-base font-bold text-brand">
+          {edicao ? `Editar pedido ${edicao.code}` : 'Ficha do pedido'}
+        </h2>
         <span className="bg-surface border border-line rounded-lg px-3 py-1 text-[12.5px] text-ink-2">
           <strong className="text-brand">{dados.semana.iso_code.replace(/^\d+-/, '')}</strong>
           {' · '}
@@ -144,9 +209,22 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado }: Pro
         )}
         <div className="flex-1" />
         <button onClick={onCancelar} className="text-[12.5px] text-ink-3 hover:text-ink">
-          Cancelar
+          {edicao ? 'Voltar sem salvar' : 'Cancelar'}
         </button>
       </header>
+
+      {edicao && (
+        <div className="bg-warn-bg border border-warn-line text-warn rounded-lg px-3 py-2 text-[12.5px] leading-relaxed">
+          Mexa no que mudou e salve: o preço é recalculado e o código continua {edicao.code}.
+          {edicao.payment_status !== 'aguardando_pagamento' && !edicao.is_partnership && (
+            <> Se o pedido já foi pago e o total subir, a diferença fica a receber.</>
+          )}
+          {edicao.total_override_at && (
+            <> <strong>O valor foi alterado à mão ({money(edicao.total_cents)}):</strong> salvar
+            os itens volta ao valor calculado.</>
+          )}
+        </div>
+      )}
 
       <div className="grid lg:grid-cols-[1.4fr_1fr] gap-4 items-start">
         <div className="flex flex-col gap-4">
@@ -157,7 +235,7 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado }: Pro
                 ['custom', '✎ Personalizado'],
                 ['addons_only', '🧃 Só adicionais'],
               ] as const).map(([v, r]) => (
-                <button key={v} onClick={() => setKind(v)}
+                <button key={v} onClick={() => trocarTipo(v)}
                   className={`rounded-lg px-4 py-2 text-[12.5px] border ${
                     kind === v ? 'bg-leaf-bg border-brand text-brand font-semibold'
                                : 'bg-surface border-line-strong text-ink-2 hover:border-brand'}`}>
@@ -188,8 +266,10 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado }: Pro
                     {cliente.city && ` · ${cliente.city}`}
                   </div>
                 </div>
-                <button onClick={() => { setClienteId(''); setBuscaCliente('') }}
-                  className="text-[12px] text-brand-mid hover:underline acao-toque">Trocar</button>
+                {!edicao && (
+                  <button onClick={() => { setClienteId(''); setBuscaCliente('') }}
+                    className="text-[12px] text-brand-mid hover:underline acao-toque">Trocar</button>
+                )}
               </div>
             ) : (
               <>
@@ -267,6 +347,12 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado }: Pro
                       </button>
                     ))}
                   </div>
+                  {planId && !plano && (
+                    <p className="text-[12px] text-warn bg-warn-bg border border-warn-line rounded-lg px-3 py-2 mb-2">
+                      O plano deste pedido não está mais ativo no catálogo. Pode manter
+                      ou escolher outro abaixo.
+                    </p>
+                  )}
                   <div className="grid sm:grid-cols-2 gap-2">
                     {dados.planos.map((p) => {
                       const base = dados.precos.find(
@@ -297,7 +383,7 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado }: Pro
               titulo={`Pratos${dados.semana.menu_id ? '' : ' — semana sem menu'}`}
               nota={plano ? `${plano.meals_qty} refeições + ${plano.breakfasts_qty} breakfasts no plano` : undefined}
             >
-              {dados.pratos.length === 0 ? (
+              {pratosTela.length === 0 ? (
                 <p className="text-[12.5px] text-warn bg-warn-bg border border-warn-line rounded-lg px-3 py-2">
                   Nenhum prato no menu desta semana. Ligue os pratos em Catálogo → Menus do ciclo.
                 </p>
@@ -305,7 +391,7 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado }: Pro
                 <>
                   {plano && preco && <Progresso plano={plano} preco={preco} />}
                   {CATEGORIAS.map((cat) => {
-                    const lista = dados.pratos.filter((d) => d.category === cat.id)
+                    const lista = pratosTela.filter((d) => d.category === cat.id)
                     if (lista.length === 0) return null
                     return (
                       <div key={cat.id} className="mt-3 first:mt-0">
@@ -409,7 +495,9 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado }: Pro
                 {dados.formas.map((f) => <option key={f.id} value={f.id}>{f.name_pt}</option>)}
               </select>
             )}
-            <label className="flex items-center gap-2 text-[12.5px] text-ink mt-3 cursor-pointer">
+            {/* na edição a parceria liga e desliga pelo botão da ficha do
+                pedido, que tem as travas de pagamento */}
+            <label className={`flex items-center gap-2 text-[12.5px] text-ink mt-3 cursor-pointer ${edicao ? 'hidden' : ''}`}>
               <input type="checkbox" checked={parceria} onChange={(e) => setParceria(e.target.checked)}
                 className="accent-[var(--color-accent)] w-4 h-4" />
               🎁 Parceria — pedido gratuito
@@ -423,7 +511,7 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado }: Pro
             )}
           </Cartao>
 
-          <label className="block">
+          <label className={edicao ? 'hidden' : 'block'}>
             <span className="text-[11.5px] font-semibold text-ink-2">
               📝 Observação do pedido <span className="font-normal text-ink-muted">· aparece na Montagem</span>
             </span>
@@ -441,6 +529,8 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado }: Pro
           <button onClick={salvar} disabled={salvando || !preco}
             className="bg-brand hover:bg-brand-hover disabled:opacity-50 text-cream rounded-lg px-5 py-3 text-[13.5px] font-semibold">
             {salvando ? 'Salvando…'
+              : edicao
+                ? (preco ? `Salvar alterações · ${money(parceria ? 0 : preco.total_cents)}` : 'Salvar alterações')
               : preco ? `Salvar pedido · ${money(parceria ? 0 : preco.total_cents)}`
               : 'Salvar pedido'}
           </button>

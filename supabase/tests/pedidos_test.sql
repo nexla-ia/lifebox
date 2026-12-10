@@ -672,4 +672,132 @@ begin
   raise notice 'RESUMO DO PEDIDO OK';
 end $resumo$;
 
+-- ------- editar pedido lançado e alterar o valor à mão (10/12/2026)
+do $edicao$
+declare
+  v_op uuid := gen_random_uuid(); v_adm uuid := gen_random_uuid();
+  v_s uuid; v_plan uuid; v_d uuid; v_w uuid; v_c uuid; v_par uuid;
+  r jsonb; v_o uuid; v_op2 uuid; o orders%rowtype;
+  v_t10 int; v_t12 int; v_t15 int;
+  itens10 jsonb; itens12 jsonb; itens15 jsonb;
+  v_fat_antes int; v_rec_antes int;
+begin
+  insert into auth.users (id, email) values (v_op, 'edicao-op@teste.local'), (v_adm, 'edicao-adm@teste.local');
+  update profiles set role = 'operacao', status = 'ativo' where id = v_op;
+  update profiles set role = 'admin',    status = 'ativo' where id = v_adm;
+  perform set_config('request.jwt.claim.sub', v_op::text, true);
+
+  select id into v_s    from sizes  where code = 'S';
+  select id into v_plan from plans  where name_en = 'TEST ORD';
+  select id into v_d    from dishes where name_en = 'Dish ord';
+  v_w := fn_ensure_week(fn_hoje_operacional());
+  itens10 := jsonb_build_array(jsonb_build_object('type','dish','dish_id',v_d,'qty',10));
+  itens12 := jsonb_build_array(jsonb_build_object('type','dish','dish_id',v_d,'qty',12));
+  itens15 := jsonb_build_array(jsonb_build_object('type','dish','dish_id',v_d,'qty',15));
+  insert into customers (first_name, phone_e164, status) values ('Edicao', '+15556700001', 'ativo')
+  returning id into v_c;
+
+  r := fn_create_order(jsonb_build_object('customer_id',v_c,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',itens10));
+  v_o := (r->>'order_id')::uuid;
+  v_t10 := (select total_cents from orders where id = v_o);
+
+  raise notice 'editar: acrescentar pratos reprecifica e mantém o código';
+  r := fn_editar_pedido(v_o, jsonb_build_object('kind','plan','plan_id',v_plan,'size_id',v_s,'items',itens12));
+  select * into o from orders where id = v_o;
+  v_t12 := o.total_cents;
+  perform assert_eq(o.code, r->>'code', 'mesmo código');
+  perform assert_eq(v_t12 > v_t10, true, 'total subiu com 2 extras');
+  perform assert_eq(v_t12, (fn_price_order('plan', v_plan, v_s, null, 'delivery', itens12)->>'total_cents')::int,
+                    'total é o do servidor');
+  perform assert_eq((select sum(qty)::int from order_items where order_id = v_o and item_type = 'dish'), 12,
+                    'itens trocados');
+  perform assert_eq(o.payment_status, 'aguardando_pagamento'::payment_status, 'sem pagamento, nada muda');
+  perform assert_eq(o.edited_by, v_op, 'quem editou');
+
+  raise notice 'editar pedido PAGO: a diferença fica a receber (parcial)';
+  update orders set payment_status = 'confirmado', confirmed_at = now() where id = v_o;
+  select faturado_cents, a_receber_cents into v_fat_antes, v_rec_antes from v_week_summary where week_id = v_w;
+  r := fn_editar_pedido(v_o, jsonb_build_object('kind','plan','plan_id',v_plan,'size_id',v_s,'items',itens15));
+  select * into o from orders where id = v_o;
+  v_t15 := o.total_cents;
+  perform assert_eq(o.payment_status, 'parcial'::payment_status, 'virou parcial');
+  perform assert_eq(o.paid_amount_cents, v_t12, 'o pago é o total de antes');
+  perform assert_eq((r->>'a_receber_cents')::int, v_t15 - v_t12, 'a receber é a diferença');
+  perform assert_eq((select faturado_cents from v_week_summary where week_id = v_w), v_fat_antes,
+                    'o que já foi pago continua no faturado');
+  perform assert_eq((select a_receber_cents from v_week_summary where week_id = v_w),
+                    v_rec_antes + (v_t15 - v_t12), 'só a diferença entra no a receber');
+
+  raise notice 'parcial não se cancela (já entrou dinheiro)';
+  begin
+    perform fn_cancelar_sem_pagamento(v_o, 'teste');
+    raise exception 'FALHOU: cancelou pedido com pagamento parcial';
+  exception when sqlstate 'LB409' then raise notice '  ok  recusado';
+  end;
+
+  raise notice 'voltar para menos itens: segue confirmado (troco é estorno)';
+  perform fn_editar_pedido(v_o, jsonb_build_object('kind','plan','plan_id',v_plan,'size_id',v_s,'items',itens10));
+  select * into o from orders where id = v_o;
+  perform assert_eq(o.payment_status, 'confirmado'::payment_status, 'confirmado de novo');
+
+  raise notice 'pedido vazio e cancelado não se editam';
+  begin
+    perform fn_editar_pedido(v_o, jsonb_build_object('kind','plan','plan_id',v_plan,'size_id',v_s,'items','[]'::jsonb));
+    raise exception 'FALHOU: editou para vazio';
+  exception when sqlstate 'LB400' then raise notice '  ok  vazio recusado';
+  end;
+
+  raise notice 'alterar valor: só o Administrador';
+  r := fn_create_order(jsonb_build_object('customer_id',v_c,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',itens10));
+  v_op2 := (r->>'order_id')::uuid;
+  begin
+    perform fn_definir_valor_pedido(v_op2, 9900, 'desconto');
+    raise exception 'FALHOU: Operação alterou valor';
+  exception when sqlstate 'LB403' then raise notice '  ok  Operação recusada';
+  end;
+
+  perform set_config('request.jwt.claim.sub', v_adm::text, true);
+  perform fn_definir_valor_pedido(v_op2, 9900, '  cupom de 10%  ');
+  select * into o from orders where id = v_op2;
+  perform assert_eq(o.total_cents, 9900, 'total é o digitado');
+  perform assert_eq(o.commercial_value_cents, v_t10, 'o calculado continua guardado');
+  perform assert_eq(o.total_override_at is not null, true, 'marcado como alterado');
+  perform assert_eq(o.total_override_by, v_adm, 'quem alterou');
+  perform assert_eq(o.total_override_reason, 'cupom de 10%', 'motivo sem espaço nas pontas');
+  perform assert_eq((select count(*)::int from audit_log where entity_id = v_op2 and action = 'valor_alterado'), 1,
+                    'audit_log');
+
+  raise notice 'editar os itens desfaz o valor alterado (valia para o pedido de antes)';
+  r := fn_editar_pedido(v_op2, jsonb_build_object('kind','plan','plan_id',v_plan,'size_id',v_s,'items',itens12));
+  select * into o from orders where id = v_op2;
+  perform assert_eq((r->>'valor_alterado_removido')::boolean, true, 'avisa que removeu');
+  perform assert_eq(o.total_override_at is null and o.total_cents = v_t12, true, 'volta ao calculado');
+
+  raise notice 'voltar ao calculado: valor nulo, ou igual ao calculado, não marca';
+  perform fn_definir_valor_pedido(v_op2, 5000, null);
+  perform fn_definir_valor_pedido(v_op2, null, null);
+  select * into o from orders where id = v_op2;
+  perform assert_eq(o.total_override_at is null and o.total_cents = v_t12, true, 'nulo volta ao calculado');
+  perform fn_definir_valor_pedido(v_op2, v_t12, null);
+  perform assert_eq((select total_override_at from orders where id = v_op2) is null, true,
+                    'igual ao calculado não acende o aviso');
+
+  raise notice 'parceria: não tem valor a alterar, e agora se cancela';
+  r := fn_create_order(jsonb_build_object('customer_id',v_c,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',itens10,'is_partnership',true));
+  v_par := (r->>'order_id')::uuid;
+  begin
+    perform fn_definir_valor_pedido(v_par, 100, null);
+    raise exception 'FALHOU: alterou valor de parceria';
+  exception when sqlstate 'LB409' then raise notice '  ok  recusado';
+  end;
+  perform fn_cancelar_sem_pagamento(v_par, 'teste');
+  perform assert_eq((select canceled_at is not null from orders where id = v_par), true,
+                    'parceria cancelada');
+
+  raise notice 'EDITAR PEDIDO E VALOR OK';
+end $edicao$;
+
 rollback;

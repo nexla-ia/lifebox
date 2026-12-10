@@ -7,6 +7,7 @@ const linha = (over: Partial<LinhaPedido> = {}): LinhaPedido => ({
   order: {
     id: 'o1', code: 'W39-0001', total_cents: 14760, payment_status: 'confirmado',
     post_cutoff: false, plano: '10 Refeições', size: 'S', forma: 'Zelle',
+    valor_alterado: false, paid_amount_cents: 0,
   },
   ...over,
 })

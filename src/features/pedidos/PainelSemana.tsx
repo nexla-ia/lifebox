@@ -361,7 +361,9 @@ function Quadro({ linhas, onMudou, onAbrir, inicioSemana, onNovoPedido, cancelad
   const coluna = (id: string) =>
     id === 'sem_pedido'
       ? linhas.filter((l) => !l.order && !FORA_DO_TOTAL.includes(l.order_status))
-      : linhas.filter((l) => l.order?.payment_status === id)
+      // parcial é dinheiro a receber: mora na coluna de quem ainda deve
+      : linhas.filter((l) => (l.order?.payment_status === 'parcial'
+          ? 'aguardando_pagamento' : l.order?.payment_status) === id)
 
   const fora = linhas.filter((l) => FORA_DO_TOTAL.includes(l.order_status))
 
@@ -461,6 +463,7 @@ function Quadro({ linhas, onMudou, onAbrir, inicioSemana, onNovoPedido, cancelad
 const PROXIMO: Record<string, string> = {
   aguardando_pagamento: 'comprovante_recebido',
   comprovante_recebido: 'confirmado',
+  parcial: 'confirmado',
 }
 
 /** Número do pedido, para abrir a conversa e conferir o comprovante.
@@ -520,7 +523,7 @@ function CartaoPedido({
   // sem pedido, o cartão abre as ações de status em vez da ficha do pedido
   // (pedido da cliente, 09/12/2026: "clicar em qualquer lugar do cartão")
   const [acoes, setAcoes] = useState(false)
-  const proximo = linha.order ? PROXIMO[coluna] : undefined
+  const proximo = linha.order ? PROXIMO[linha.order.payment_status] : undefined
   const admin = useAuth().profile?.role === 'admin'
 
   /** Apagar de vez: o pedido de teste ou lançado por engano não conta em nada
@@ -571,6 +574,16 @@ function CartaoPedido({
         {linha.order?.post_cutoff && (
           <span className="bg-late text-white rounded-full px-2 py-0.5 text-[9.5px] font-bold">
             pós-cutoff
+          </span>
+        )}
+        {linha.order?.valor_alterado && (
+          <span className="bg-warn-bg border border-warn-line text-warn rounded-full px-2 py-0.5 text-[9.5px] font-bold">
+            valor alterado
+          </span>
+        )}
+        {linha.order?.payment_status === 'parcial' && (
+          <span className="bg-warn-bg border border-warn-line text-warn rounded-full px-2 py-0.5 text-[9.5px] font-bold">
+            parcial · falta {money(linha.order.total_cents - linha.order.paid_amount_cents)}
           </span>
         )}
       </div>

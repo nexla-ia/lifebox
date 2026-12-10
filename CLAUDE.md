@@ -271,6 +271,16 @@ qualquer quebra e não reproduz depois. Aconteceu duas vezes, em specs
 diferentes, sempre logo após um deploy. Espere alguns segundos; não adicione
 retry, que mascararia flake de verdade.
 
+- **Rodada interrompida deixa massa ATIVA no link.** O `afterAll` não roda
+  quando o processo morre. Em 09/12/2026 uma rodada cortada deixou "Plano
+  911212", "Refeições 911212" e dois pratos de teste no menu da semana — e um
+  cliente de verdade PEDIU pelo link o plano de teste (W50-0077). A equipe só
+  percebeu no dia seguinte, por um cartão "Cliente 911212" no quadro.
+  `limparSobrasDeTeste()` roda antes de cada `criarFixturePedido` e apaga o
+  padrão exato da massa (palavra + 6 dígitos, telefone +1555 + os mesmos 6);
+  e plano de teste que um pedido real prende, se não sai do banco, sai do link
+  (`active = false`, `deleted_at`).
+
 Os testes que gravam no Supabase limpam em **hook `afterAll`**, nunca em
 `try/finally`: quando um teste estoura o timeout o Playwright aborta o corpo e
 o `finally` não chega a rodar, deixando lixo no banco da cliente. Marcam tudo
@@ -478,6 +488,29 @@ movimento de bag **fica**, sem o pedido: se a sacola saiu, está com o
 cliente, e apagar o registro faria o saldo mentir. O status da semana volta
 ao que seria sem o pedido — inclusive o Follow-up que o cancelamento DELE
 abriu na semana seguinte.
+
+**Editar pedido lançado** (`fn_editar_pedido`, pedido da cliente,
+10/12/2026): a ficha de lançar abre preenchida, com o menu da semana DO
+PEDIDO, e o servidor reprecifica e troca os itens mantendo o código. Prato que
+saiu do menu depois do pedido continua na lista, com o nome do snapshot —
+senão sumiria do pedido ao salvar sem ninguém ter tirado. O tipo do pedido
+zera os pratos no CLIQUE, não num `useEffect([kind])`: o efeito rodava ao
+abrir e apagava o pedido que se ia editar.
+
+Pedido PAGO que sobe vira **`parcial`**: o que entrou (`paid_amount_cents`,
+ou o total de antes, porque a tela confirma sem gravar o pago) continua no
+faturado e só a diferença fica a receber — `v_week_summary` passou a somar
+assim, e o Overview vem junto. No quadro, parcial mora na coluna "Aguardando
+pagamento" com "falta $X". Total que desce segue confirmado: troco é estorno.
+Pedido com dinheiro recebido (confirmado com total > 0, parcial) não se
+cancela; Parceria, que nasce confirmada com $0, agora se cancela.
+
+**Valor alterado à mão** (`fn_definir_valor_pedido`, só Administrador): é o
+único caminho em que um número digitado vira total de pedido, para o
+desconto que o catálogo não sabe dar. O calculado fica em
+`commercial_value_cents`; o pedido ganha `total_override_*` (quando, quem,
+motivo) e a ficha e o cartão dizem "valor alterado". Editar os itens desfaz
+o valor à mão — ele valia para o pedido de antes — e a tela avisa.
 
 **Observação do pedido** (`orders.notes`) não é nota do cadastro: as do
 cliente valem toda semana, esta só para o pedido (quais sucos do kit). Vai

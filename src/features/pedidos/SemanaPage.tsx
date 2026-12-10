@@ -7,6 +7,7 @@ import { fetchDadosPedido } from './api'
 import { DetalhePedido } from './DetalhePedido'
 import { FichaPedido } from './FichaPedido'
 import { PainelSemana } from './PainelSemana'
+import type { DetalhePedido as Ficha } from './semanaApi'
 
 /* Tela 9.1 · Semana. Ref: protótipo 10a e 9a.
  *
@@ -23,6 +24,9 @@ export function SemanaPage() {
   // false = quadro; objeto = ficha de lançar, talvez já com a pessoa escolhida
   const [lancando, setLancando] = useState<false | { clienteId?: string }>(false)
   const [aviso, setAviso] = useState<string | null>(null)
+  // pedido em edição: a ficha de lançar abre preenchida com ele
+  const [editando, setEditando] = useState<Ficha | null>(null)
+  const [avisoPedido, setAvisoPedido] = useState<string | null>(null)
   const [recarga, setRecarga] = useState(0)
   const { data, loading, error, reload } = useQuery(() => fetchDadosPedido(), [])
 
@@ -47,12 +51,28 @@ export function SemanaPage() {
     )
   }
 
+  if (pedidoAberto && editando?.id === pedidoAberto) {
+    return (
+      <div className="p-5">
+        <EditarPedido
+          pedido={editando}
+          onVoltar={() => setEditando(null)}
+          onEditado={(m) => { setAvisoPedido(m); setEditando(null) }}
+        />
+      </div>
+    )
+  }
+
   if (pedidoAberto) {
     return (
       <div className="p-5">
         <DetalhePedido
+          key={`${pedidoAberto}:${avisoPedido ?? ''}`}
           orderId={pedidoAberto}
+          avisoInicial={avisoPedido}
+          onEditar={(p) => { setAvisoPedido(null); setEditando(p) }}
           onVoltar={() => {
+            setAvisoPedido(null)
             setParams((q) => { q.delete('pedido'); return q })
             setRecarga((n) => n + 1)
           }}
@@ -99,5 +119,24 @@ export function SemanaPage() {
         onAbrirPedido={(id) => setParams((q) => { q.set('pedido', id); return q })}
       />
     </div>
+  )
+}
+
+/** A ficha de lançar, preenchida com um pedido já lançado. Carrega o menu da
+ *  semana DO PEDIDO, não a corrente: editar o pedido da semana passada com o
+ *  cardápio desta trocaria os pratos que a pessoa pode escolher. */
+function EditarPedido({ pedido, onVoltar, onEditado }: {
+  pedido: Ficha
+  onVoltar: () => void
+  onEditado: (mensagem: string) => void
+}) {
+  const { data, loading, error, reload } =
+    useQuery(() => fetchDadosPedido(pedido.week_id), [pedido.week_id])
+  if (loading) return <Loading shape="cards" label="Abrindo o pedido para editar…" />
+  if (error) return <ErrorState message={error} onRetry={reload} />
+  if (!data) return null
+  return (
+    <FichaPedido dados={data} edicao={pedido} onCancelar={onVoltar}
+      onCriado={() => {}} onEditado={onEditado} />
   )
 }

@@ -1,3 +1,4 @@
+import type { Rascunho } from './api'
 import { supabase } from '../../lib/supabase'
 
 /* Dados do painel da Semana. Ref: protótipo 10a e 9a.
@@ -46,6 +47,9 @@ export type LinhaPedido = {
     plano: string | null
     size: string | null
     forma: string | null
+    /** total alterado à mão: o cartão avisa, para ninguém estranhar o valor */
+    valor_alterado: boolean
+    paid_amount_cents: number
   } | null
 }
 
@@ -87,6 +91,7 @@ export async function fetchPainel(weekId: string, isoCode: string) {
       .from('orders')
       .select(`
         id, customer_id, code, total_cents, payment_status, post_cutoff, phone_e164,
+        total_override_at, paid_amount_cents,
         plans(name_pt),
         sizes!orders_size_id_fkey(code),
         payment_methods(name_pt)
@@ -118,6 +123,7 @@ export async function fetchPainel(weekId: string, isoCode: string) {
   type Pedido = {
     id: string; customer_id: string; code: string; total_cents: number
     payment_status: string; post_cutoff: boolean; phone_e164: string | null
+    total_override_at: string | null; paid_amount_cents: number
     plans: { name_pt: string } | null
     sizes: { code: string } | null
     payment_methods: { name_pt: string } | null
@@ -152,6 +158,8 @@ export async function fetchPainel(weekId: string, isoCode: string) {
         plano: o.plans?.name_pt ?? null,
         size: o.sizes?.code ?? null,
         forma: o.payment_methods?.name_pt ?? null,
+        valor_alterado: o.total_override_at !== null,
+        paid_amount_cents: o.paid_amount_cents,
       },
     }))
   })
@@ -184,6 +192,10 @@ export const salvarMeta = (isoCode: string, amount_cents: number) =>
 
 export type ItemFicha = {
   item_type: string
+  dish_id: string | null
+  addon_id: string | null
+  variant_id: string | null
+  size_id: string | null
   qty: number
   unit_price_cents: number
   name_snapshot: string
@@ -211,7 +223,6 @@ export type ComprovanteFicha = {
 export type DetalhePedido = {
   id: string
   code: string
-  kind: string
   fulfillment: string
   post_cutoff: boolean
   is_partnership: boolean
@@ -230,6 +241,16 @@ export type DetalhePedido = {
   cancel_reason: string | null
   notes: string | null
   customer_id: string
+  week_id: string
+  kind: 'plan' | 'custom' | 'addons_only'
+  plan_id: string | null
+  size_id: string | null
+  breakfast_size_id: string | null
+  payment_method_id: string | null
+  commercial_value_cents: number
+  total_override_at: string | null
+  total_override_reason: string | null
+  edited_at: string | null
   cliente: string
   telefone: string
   order_status: string | null
@@ -257,12 +278,15 @@ export async function fetchDetalhePedido(
       taxable_cents, tax_cents, delivery_cents, non_taxable_cents, total_cents,
       paid_amount_cents, payment_status, confirmed_by_kind, confirmed_at,
       created_at, phone_e164, canceled_at, cancel_reason, customer_id, week_id, notes,
+      plan_id, size_id, breakfast_size_id, payment_method_id, commercial_value_cents,
+      total_override_at, total_override_reason, edited_at,
       customers ( first_name, last_name, phone_e164 ),
       weeks ( iso_code ),
       plans ( name_pt ),
       sizes!orders_size_id_fkey ( name ),
       payment_methods ( name_pt ),
-      order_items ( item_type, qty, unit_price_cents, name_snapshot,
+      order_items ( item_type, dish_id, addon_id, variant_id, size_id,
+                    qty, unit_price_cents, name_snapshot,
                     category_snapshot, taxable, charges_delivery, position,
                     sizes ( name, code, position ) ),
       payment_receipts ( id, storage_path, transaction_id, check_result,
@@ -414,3 +438,23 @@ export function paraCSV(linhas: LinhaPedido[]): string {
   ].map((c) => escapar(String(c))).join(','))
   return [cab.map(escapar).join(','), ...corpo].join('\n')
 }
+
+/** Edita um pedido já lançado: os itens vão ao servidor, que reprecifica
+ *  (§2) e mantém o código. Pedido pago que sobe de valor vira `parcial`. */
+export async function editarPedido(orderId: string, p: Rascunho & { payment_method_id?: string | null }) {
+  const { data, error } = await supabase.rpc('fn_editar_pedido', { p_order: orderId, p })
+  if (error) return { data: null, error: { message: error.message } }
+  return {
+    data: data as {
+      code: string; total_cents: number; payment_status: string
+      a_receber_cents: number; valor_alterado_removido: boolean
+    },
+    error: null,
+  }
+}
+
+/** Valor digitado pelo Administrador; `null` volta ao calculado. */
+export const definirValorPedido = (orderId: string, totalCents: number | null, motivo: string) =>
+  supabase.rpc('fn_definir_valor_pedido', {
+    p_order: orderId, p_total_cents: totalCents, p_motivo: motivo || null,
+  })
