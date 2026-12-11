@@ -568,6 +568,29 @@ begin
   perform assert_eq((select order_status from customer_weeks where customer_id = c_rec and week_id = v_w),
                     'renovacao'::order_status, 'pediu: sai de aguardando e vira Renovacao');
 
+  raise notice 'dispensar da semana (11/12/2026): sai de Aguardando e nao volta no preenchimento';
+  r := fn_dispensar_da_semana(c_skip, v_w);
+  perform assert_eq((r->>'dispensado')::boolean, true, 'dispensou');
+  perform assert_eq((select count(*)::int from customer_weeks where customer_id = c_skip and week_id = v_w), 0,
+                    'linha saiu do quadro');
+  perform fn_preencher_aguardando(v_w);
+  perform assert_eq((select count(*)::int from customer_weeks where customer_id = c_skip and week_id = v_w), 0,
+                    'abrir a Semana de novo NAO traz de volta');
+  perform assert_eq((select count(*)::int from audit_log where entity_id = c_skip
+                      and action = 'dispensado_da_semana'), 1, 'audit_log');
+  perform assert_eq((fn_dispensar_da_semana(c_skip, v_w)->>'dispensado')::boolean, false,
+                    'de novo: nada a fazer, sem erro');
+  begin
+    perform fn_dispensar_da_semana(c_rec, v_w);
+    raise exception 'FALHOU: dispensou quem tem pedido';
+  exception when sqlstate 'LB409' then raise notice '  ok  quem pediu nao se dispensa';
+  end;
+  r := fn_create_order(jsonb_build_object('customer_id',c_skip,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',v_itens));
+  perform assert_eq((select order_status from customer_weeks where customer_id = c_skip and week_id = v_w)
+                    in ('novo_pedido'::order_status, 'renovacao'::order_status), true,
+                    'dispensa nao barra pedido: pediu, volta ao quadro');
+
   raise notice 'apagar: so o Administrador';
   select id into v_o from orders where customer_id = c_ap and week_id = v_w;
   begin
@@ -776,7 +799,13 @@ begin
   perform assert_eq(o.total_override_at is null and o.total_cents = v_t12, true, 'volta ao calculado');
 
   raise notice 'voltar ao calculado: valor nulo, ou igual ao calculado, não marca';
-  perform fn_definir_valor_pedido(v_op2, 5000, null);
+  raise notice 'valor diferente do calculado exige motivo (11/12/2026)';
+  begin
+    perform fn_definir_valor_pedido(v_op2, 5000, '   ');
+    raise exception 'FALHOU: alterou valor sem motivo';
+  exception when sqlstate 'LB400' then raise notice '  ok  sem motivo, recusado';
+  end;
+  perform fn_definir_valor_pedido(v_op2, 5000, 'acerto');
   perform fn_definir_valor_pedido(v_op2, null, null);
   select * into o from orders where id = v_op2;
   perform assert_eq(o.total_override_at is null and o.total_cents = v_t12, true, 'nulo volta ao calculado');
@@ -799,5 +828,86 @@ begin
 
   raise notice 'EDITAR PEDIDO E VALOR OK';
 end $edicao$;
+
+-- ------- cupom de desconto (10/12/2026)
+-- Desconta das refeições (parte tributável) e o tax vem DEPOIS, sobre o
+-- valor com desconto. Delivery e adicionais ficam cheios. O que se prende é
+-- a FÓRMULA, com os números saindo do próprio preço calculado.
+do $cupom$
+declare
+  v_s uuid; v_plan uuid; v_d uuid; v_w uuid; v_c uuid;
+  itens jsonb; base jsonb; com jsonb; r jsonb; o orders%rowtype;
+  v_tax numeric;
+begin
+  select id into v_s    from sizes  where code = 'S';
+  select id into v_plan from plans  where name_en = 'TEST ORD';
+  select id into v_d    from dishes where name_en = 'Dish ord';
+  v_w := fn_ensure_week(fn_hoje_operacional());
+  itens := jsonb_build_array(jsonb_build_object('type','dish','dish_id',v_d,'qty',10));
+  insert into coupons (code, percent_off) values ('TESTE10', 10);
+  insert into coupons (code, amount_off_cents) values ('TESTEFIXO', 1500), ('TESTEMUITO', 99999999);
+  insert into coupons (code, percent_off, active) values ('TESTEOFF', 50, false);
+
+  base := fn_price_order('plan', v_plan, v_s, null, 'delivery', itens);
+  v_tax := (base->>'tax_rate')::numeric;
+
+  raise notice 'percentual: desconta das refeições e refaz o tax';
+  com := fn_aplicar_cupom(base, '  teste10 ');
+  perform assert_eq((com->>'discount_cents')::int,
+                    round((base->>'taxable_cents')::int * 0.10)::int, 'desconto = 10% do tributável');
+  perform assert_eq((com->>'tax_cents')::int,
+                    round(((base->>'taxable_cents')::int - (com->>'discount_cents')::int) * v_tax)::int,
+                    'tax sobre o valor com desconto');
+  perform assert_eq((com->>'delivery_cents')::int, (base->>'delivery_cents')::int, 'delivery cheio');
+  perform assert_eq((com->>'total_cents')::int,
+                    (com->>'taxable_cents')::int + (com->>'tax_cents')::int
+                    + (com->>'delivery_cents')::int + (com->>'non_taxable_cents')::int,
+                    'total fecha');
+  perform assert_eq(com->>'coupon_code', 'TESTE10', 'código normalizado');
+
+  raise notice 'valor fixo, e nunca passa do tributável';
+  com := fn_aplicar_cupom(base, 'testefixo');
+  perform assert_eq((com->>'discount_cents')::int, 1500, 'desconto fixo');
+  com := fn_aplicar_cupom(base, 'TESTEMUITO');
+  perform assert_eq((com->>'discount_cents')::int, (base->>'taxable_cents')::int,
+                    'desconto limitado às refeições');
+  perform assert_eq((com->>'total_cents')::int,
+                    (base->>'delivery_cents')::int + (base->>'non_taxable_cents')::int,
+                    'sobra só delivery e adicionais');
+
+  raise notice 'sem código: preço igual; código desligado ou inexistente: erro';
+  perform assert_eq((fn_aplicar_cupom(base, '')->>'total_cents')::int, (base->>'total_cents')::int,
+                    'sem cupom não muda');
+  begin
+    perform fn_aplicar_cupom(base, 'TESTEOFF');
+    raise exception 'FALHOU: cupom desligado valeu';
+  exception when sqlstate 'LB425' then raise notice '  ok  desligado recusado';
+  end;
+  begin
+    perform fn_aplicar_cupom(base, 'NAOEXISTE');
+    raise exception 'FALHOU: cupom inexistente valeu';
+  exception when sqlstate 'LB425' then raise notice '  ok  inexistente recusado';
+  end;
+
+  raise notice 'o pedido guarda o cupom, e a prévia dá o mesmo número';
+  insert into customers (first_name, phone_e164, status) values ('Cupom', '+15556710001', 'ativo')
+  returning id into v_c;
+  r := fn_create_order(jsonb_build_object('customer_id',v_c,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',itens,'coupon_code','teste10'));
+  select * into o from orders where id = (r->>'order_id')::uuid;
+  perform assert_eq(o.coupon_code, 'TESTE10', 'snapshot do código');
+  perform assert_eq(o.discount_cents, round((base->>'taxable_cents')::int * 0.10)::int, 'desconto gravado');
+  perform assert_eq(o.total_cents,
+    (rpc_precificar(jsonb_build_object('kind','plan','plan_id',v_plan,'size_id',v_s,
+      'items',itens,'coupon_code','TESTE10'))->>'total_cents')::int, 'prévia = pedido');
+
+  raise notice 'editar sem o código tira o desconto';
+  perform fn_editar_pedido(o.id, jsonb_build_object('kind','plan','plan_id',v_plan,'size_id',v_s,'items',itens));
+  select * into o from orders where id = o.id;
+  perform assert_eq(o.discount_cents = 0 and o.coupon_code is null
+                    and o.total_cents = (base->>'total_cents')::int, true, 'voltou ao cheio');
+
+  raise notice 'CUPOM OK';
+end $cupom$;
 
 rollback;

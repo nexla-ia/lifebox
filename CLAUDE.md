@@ -403,6 +403,11 @@ vale 7 dias, serve uma vez. O acesso fica fechado até lá porque
 `email_confirmed_at` é nulo e o GoTrue recusa o login; aceitar confirma o
 e-mail, e o gatilho `on_auth_user_confirmed` é quem vira o perfil para `ativo`.
 
+**A tela tem de dizer que NÃO vai e-mail** (relato da cliente, 11/12/2026: "o
+e-mail não chega", testado duas vezes). Ter um campo E-mail no convite faz
+qualquer um esperar a caixa de entrada. O formulário avisa antes de gerar, a
+caixa do link repete, e há "Mandar no WhatsApp" ao lado de Copiar.
+
 Quem nunca lançou nada sai por `fn_remover_usuario` — existe para o convite
 mandado ao e-mail errado, que senão ocupa o endereço para sempre. Quem tem
 histórico **não sai**: desativa, senão o pedido fica sem autor.
@@ -512,6 +517,27 @@ desconto que o catálogo não sabe dar. O calculado fica em
 motivo) e a ficha e o cartão dizem "valor alterado". Editar os itens desfaz
 o valor à mão — ele valia para o pedido de antes — e a tela avisa.
 
+Desde 11/12/2026 a ficha dá três jeitos de chegar no total — **Desconto %,
+Desconto $ e Novo total** (`pedidos/desconto.ts`) — e o servidor continua
+recebendo só o total. O desconto sai sempre do CALCULADO, nunca de um total
+já alterado (10% duas vezes não vira 19%), e vai escrito no começo do motivo
+("10% de desconto ($14.76) · indicação"), que é o que a ficha mostra. O
+**motivo é obrigatório** quando o total muda, na tela e na função (LB400):
+"a gente só precisa saber do que se trata aquele desconto".
+
+**Cupom de desconto** (`coupons`, migration 20261210140000, pedido da
+cliente, 10/12/2026): percentual ou valor fixo, ligado/desligado, cadastro
+do Administrador em Catálogo › Cupons. Quem aplica é `fn_aplicar_cupom`,
+EMBRULHANDO o resultado de `fn_price_order` — a função de preço não mudou.
+O desconto sai do `taxable_cents` (refeições e adicionais tributáveis) ANTES
+do tax; entrega e adicional sem tax ficam cheios. Valor fixo para no
+tributável: nunca dá total negativo. Prévia (`rpc_precificar`,
+`fn_link_precificar`), criação e edição passam todas pela mesma função, então
+a revisão mostra o que o pedido grava. O pedido guarda `coupon_code` e
+`discount_cents` em snapshot; desligar o cupom não mexe no que foi vendido.
+Código errado ou desligado é **LB425**. Editar pedido sem código tira o
+desconto — a ficha abre com o código do pedido preenchido.
+
 **Observação do pedido** (`orders.notes`) não é nota do cadastro: as do
 cliente valem toda semana, esta só para o pedido (quais sucos do kit). Vai
 em destaque na folha da cozinha da Montagem, não na do driver.
@@ -547,6 +573,15 @@ de status (`AcoesCliente`), as mesmas regras da ficha do cliente. Desfazer
 um Skip apaga a linha e a próxima abertura a repõe como Aguardando — é de
 propósito.
 
+**Apagar o cartão de Aguardando é DISPENSAR, não apagar a linha**
+(`fn_dispensar_da_semana`, migration 20261211140000, pedido da cliente,
+11/12/2026). Apagar só a linha não adiantaria: a próxima abertura a recriaria.
+A dispensa fica em `aguardando_dispensas` (pessoa + semana) e o preenchimento
+a respeita. Não mexe no cadastro, e não barra pedido: se a pessoa pedir pelo
+link, `fn_create_order` cria a linha e ela volta ao quadro. Vale também para
+Follow-up ("Tirar desta semana" nas ações); Skip e Cancelamento já tinham
+Desfazer. Quem tem pedido ativo é recusado — aí é apagar o PEDIDO.
+
 **A ficha não cria a semana seguinte só por abrir.** `fn_semanas_do_cliente`
 trabalha por data e é `stable`, então o Postgres recusaria o INSERT. O menu
 da semana é gravado no nascimento dela: criar cedo tiraria da equipe a chance
@@ -580,6 +615,31 @@ o verde marca a mistura dentro de UM pedido; aqui a folha já vem separada por
 menu, então vale para o bloco inteiro. Célula da matriz que soma S com L perde
 a cor em vez de mostrar a do primeiro que chegou.
 
+**A linha do prato tem a cor da PROTEÍNA** (pedido da cliente, 11/12/2026,
+migration 20261211100000): frango amarelo, carne azul, peixe e frutos do mar
+verde, peru rosa, porco laranja — a planilha da cozinha dela. A lista virou
+cadastro (`proteins`, editável em Catálogo › Menus do ciclo), e
+`dishes.protein_tag`, que era texto livre com a lista fixa no FormPrato, virou
+chave estrangeira para ela. A cor chega à Cozinha por `v_production`, que
+ganhou `protein_*` no fim; a tabela ela não lê. O Menu Brasileiro fica com o
+verde dele e breakfast não se pinta — como na planilha. A migration preencheu
+pelo NOME só o prato de refeição sem proteína; o que a equipe escolheu fica.
+
+**A folha impressa cabe em UMA página** (mesmo pedido). No papel a largura cai
+abaixo do `md` e os três blocos saíam empilhados com as linhas altas da tela:
+duas páginas. Impresso, o clássico ocupa a largura e breakfast e brasileiro
+ficam lado a lado, em linha compacta (`print:` do Tailwind). O que mais
+empurrava era a "Recontagem pós-cutoff", que lista prato a prato e chegou a
+um quarto da página: no papel vira uma linha, porque os números impressos já
+somam esses pedidos. `e2e/folha.spec.ts` gera o PDF Letter no Chromium, com os
+dois perfis que imprimem, e conta as páginas — só lê.
+
+**As notas do cadastro (KITCHEN NOTES) não saem na folha impressa nem
+aparecem para a Cozinha** (pedido da cliente, 11/12/2026). São do escritório
+— "esse cliente não come X, escolhemos os pratos por ele" — e o que delas vai
+para a bancada já virou prato escolhido. Na tela do Administrador e da
+Operação continuam, `print:hidden`.
+
 ## Painel da Semana
 
 `v_week_summary` já aplica o §6.4: Total Pedidos = Novo + Renovação; Skip,
@@ -594,6 +654,17 @@ leitor de tela e evita que o teste tenha que caçar o rótulo pela estrutura do
 DOM.
 
 ## Overview (§10)
+
+**Abre no período de HOJE, não no último que existe.** A lista de semanas
+inclui a seguinte assim que alguém a cria (o Skip de uma pessoa basta), e
+abrir nela mostrava zero em tudo — a cliente leu como "o dash não mostra
+dado" (11/12/2026). O padrão é o último período `<=` hoje no fuso da
+operação (`periodoDeHoje` em `lib/datas.ts`).
+
+**Data sem hora não passa por `new Date('AAAA-MM-DD')`.** O JavaScript lê
+essa forma como meia-noite **UTC**, que em Boston é o fim do dia ANTERIOR: a
+folha dizia "entrega dom 12/12/2026" para o domingo 13. `dataDoDia()` em
+`lib/datas.ts` monta a data pelas partes.
 
 **Semana é a unidade.** Mês e ano são conjuntos de semanas, e a semana entra no
 mês da **entrega** (o domingo, `ends_on`). É o que faz o §10 fechar — "a visão
@@ -870,6 +941,15 @@ engole o próprio erro: URL vazia desliga o aviso, URL quebrada grava
 
 O e2e **desliga o webhook** no `beforeAll` e devolve no `afterAll`: sem isso,
 cada rodada mandaria a automação tentar um WhatsApp para número de teste.
+O valor de antes começa **nulo**, não `''`: começando vazio, uma rodada que
+caísse antes de ler o webhook gravaria `''` no `afterAll` e desligaria a
+automação da cliente sem ninguém ver.
+
+**`link.spec` só roda com o link ABERTO.** Depois do cutoff (quinta à noite
+até domingo) a tela é "encerrado" e não há fluxo para testar; ele falhava no
+primeiro teste e, por ser serial, levava os outros dezesseis junto. Hoje pula
+no `beforeAll`, antes de criar massa, dizendo a semana e o motivo. Reabrir
+mexendo no cutoff está fora de questão: reabriria para os clientes de verdade.
 
 **Webhook que falha não pode falhar em silêncio.** Medido em 30/09/2026 contra
 o Supabase, com destino pendurado: `net.http_post` devolve em **62 ms**, o
@@ -900,16 +980,28 @@ de empilhar outro.
 Fora do controle de bag, com 0: quem não usa bag térmica e quem retira na
 cozinha (pick-up).
 
-**Duas folhas, e as duas são para imprimir** (reunião de 22/09/2026): *Cozinha*
-traz o pedido inteiro mais Montado, Bags, Gelo, Coletar e as notas de montagem;
-*Driver* traz só nome, telefone, endereço, bags e notas de entrega — o que vai
-dentro da sacola não é da conta de quem dirige, e sem isso a folha do carro não
-cabe numa página. A visão e a rota moram na URL, então imprimir a folha de uma
+**Duas folhas, e as duas são para imprimir** (reunião de 22/09/2026, colunas
+revistas pela cliente em 11/12/2026): *Cozinha* traz só cliente, o pedido
+inteiro e as **notas do pedido** (a observação, como os sabores do kit de
+suco, e a nota de montagem do cadastro) — nada de entrega; *Driver* traz
+nome, telefone, endereço, **Montado, Bags, Gelo, Coletar** e as notas de
+entrega. A bag é coisa de quem sai com a sacola, e o que vai dentro dela não
+é da conta de quem dirige. A visão e a rota moram na URL, então imprimir a folha de uma
 rota é mandar um link.
 
 Na folha da cozinha o prato é colorido: **Large alaranjado, Small preto**, e
 num pedido que mistura clássico com brasileiro o **brasileiro sai verde** — os
 dois vão na mesma sacola e é aí que se troca. O verde ganha do tamanho.
+
+**Dentro do pedido, os pratos saem na sequência do MENU da semana**
+(`montagem/ordem.ts`, pedido da cliente, 11/12/2026: "senão domingo fica um
+caos"). A cozinha monta a sacola na ordem da folha, e a folha de Produção já
+seguia o menu. A Montagem usava `order_items.position`, que é a ordem de ENTRADA
+no pedido: pelo link coincidia, mas pedido lançado pela equipe, editado ou
+Personalizado saía embaralhado. Blocos como na planilha dela — refeições,
+Brasileiro, breakfast —, Small antes de Large, e então `menu_dishes.position`.
+Prato fora do menu da semana vai para o fim do bloco. O `montagem.spec` lança
+o breakfast PRIMEIRO para provar que a ordem não vem da entrada.
 
 **Ordenar o menu numera o menu INTEIRO, não só a lista recebida.** A tela
 manda apenas os pratos ligados — é o que a equipe organiza. Numerar 1..N só
@@ -976,6 +1068,11 @@ está no código. As regras da faixa de nutrição ficam em `etiquetas/regras.ts
 campo **nulo sai**, os outros se redistribuem e a faixa some se não sobrar
 nenhum. **Zero só aparece quando foi cadastrado**: "0 g Fat" num prato sem
 dado afirmaria uma medição que ninguém fez.
+
+**Breakfast sem nenhuma nutrição cadastrada não tem etiqueta** (pedido da
+cliente, 11/12/2026): o modelo de breakfast é a faixa de nutrição, e sem ela
+sobraria só o nome. Refeição sem nutrição continua saindo — o nome e o
+"aquecer" ainda servem.
 
 A Cozinha não lê `dish_nutrition` (§3), e é ela quem imprime. Por isso as
 marmitas vêm de `fn_etiquetas_marmitas` (security definer, qualquer perfil

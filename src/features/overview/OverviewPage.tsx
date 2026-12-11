@@ -10,6 +10,7 @@ import {
 import { DrillDown, type Recorte } from './DrillDown'
 import { BarrasReceita, Bloco, Card, EntradaSaida, Funil, ListaBarras } from './pecas'
 import { Tabela } from './Tabela'
+import { periodoDeHoje } from '../../lib/datas'
 
 /* Tela 9.6 · Overview. Ref: protótipo 8a, 8b, 8c, 8d, 8f.
  *
@@ -28,6 +29,15 @@ const TIPOS: { id: Tipo; rotulo: string }[] = [
   { id: 'month', rotulo: 'Mês' },
   { id: 'year', rotulo: 'Ano' },
 ]
+
+/** O período de HOJE, ou o último antes dele. Era "o mais recente que
+ *  existe", e a semana seguinte nasce antes da hora (Skip, Follow-up do
+ *  cancelamento): na sexta da W50 o painel abria na W51, vazia, e parecia que
+ *  o Overview não mostrava dado nenhum (relato da cliente, 11/12/2026). */
+function padraoDe(lista: string[], tipo: Tipo): string {
+  const hoje = periodoDeHoje(tipo)
+  return lista.filter((k) => k <= hoje).at(-1) ?? lista.at(-1)!
+}
 
 export function OverviewPage() {
   const [tipo, setTipo] = useState<Tipo>('week')
@@ -48,8 +58,8 @@ export function OverviewPage() {
    *  render seguinte, e é justamente por isso que passava despercebido. */
   useEffect(() => {
     if (periodos.loading) return
-    if (lista.length > 0 && (!chave || !lista.includes(chave))) setChave(lista.at(-1)!)
-  }, [lista, chave, periodos.loading])
+    if (lista.length > 0 && (!chave || !lista.includes(chave))) setChave(padraoDe(lista, tipo))
+  }, [lista, chave, periodos.loading, tipo])
 
   const i = chave ? lista.indexOf(chave) : -1
   const anterior = i > 0 ? lista[i - 1] : null

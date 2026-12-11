@@ -236,6 +236,14 @@ function FormConvite({
         {PAPEIS.find((p) => p.id === papel)?.alcance}
       </p>
 
+      {/* A equipe esperava um e-mail que nunca chega (relato da cliente,
+          11/12/2026): o convite é LINK, de propósito — e-mail exigiria SMTP
+          no projeto. A tela tem de dizer isso ANTES de a pessoa esperar. */}
+      <p className="text-[11.5px] text-ink-2 leading-snug bg-surface-alt border border-line rounded-lg px-3 py-2">
+        📲 <b>Nenhum e-mail é enviado.</b> O sistema gera um link de convite, e você
+        manda esse link para a pessoa pelo WhatsApp. O e-mail serve só para ela entrar depois.
+      </p>
+
       <div className="flex gap-2">
         <button disabled={enviando || !nome.trim() || !email.trim()}
           onClick={async () => {
@@ -265,7 +273,7 @@ function LinkDoConvite({
   return (
     <div className="bg-leaf-bg border border-leaf-line rounded-xl px-4 py-3 flex flex-col gap-2">
       <div className="text-[12.5px] font-bold text-brand">
-        Convite de {nome} criado. Mande este link para ela.
+        Convite de {nome} criado. Agora mande este link para a pessoa — o sistema não manda e-mail.
       </div>
       <div className="flex gap-2 items-center flex-wrap">
         <input readOnly value={url} aria-label="Link do convite"
@@ -283,6 +291,13 @@ function LinkDoConvite({
         }} className="bg-brand hover:bg-brand-hover text-cream rounded-lg px-4 py-2 text-[12px] font-semibold">
           {copiado ? 'Copiado ✓' : 'Copiar'}
         </button>
+        {/* wa.me sem número abre o WhatsApp para escolher o contato */}
+        <a href={`https://wa.me/?text=${encodeURIComponent(
+          `Oi! Seu acesso ao sistema da LifeBox: abra este link e crie sua senha (vale 7 dias): ${url}`)}`}
+          target="_blank" rel="noreferrer"
+          className="border border-leaf-line bg-surface text-brand rounded-lg px-4 py-2 text-[12px] font-semibold hover:border-brand">
+          Mandar no WhatsApp
+        </a>
         <button onClick={onFechar} className="text-[12px] text-ink-3 px-1">Fechar</button>
       </div>
       <p className="text-[11.5px] text-ink-3">

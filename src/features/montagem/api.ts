@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase'
+import { ordenarPratos } from './ordem'
 
 /* Montagem de domingo e bags térmicas.
  * Ref: LIFEBOX_PROJECT.md §6.7, §9.9, §9.10 · telas 11a, 11b, 11c, 11f. */
@@ -50,6 +51,16 @@ export type ParadaMontagem = {
 }
 
 export async function fetchMontagem(weekId: string) {
+  // posição de cada prato no menu DESTA semana: é a ordem em que a cozinha
+  // monta (ordem.ts). Mesma fonte da folha de Produção.
+  const semana = await supabase.from('weeks').select('menu_id').eq('id', weekId).single()
+  if (semana.error) return { data: null, error: { message: semana.error.message } }
+  const menu = semana.data.menu_id
+    ? await supabase.from('menu_dishes').select('dish_id, position').eq('menu_id', semana.data.menu_id)
+    : { data: [], error: null }
+  if (menu.error) return { data: null, error: { message: menu.error.message } }
+  const menuPos = new Map((menu.data ?? []).map((m) => [m.dish_id as string, m.position as number]))
+
   const { data, error } = await supabase
     .from('orders')
     .select(`
@@ -59,8 +70,8 @@ export async function fetchMontagem(weekId: string) {
       customers!inner(first_name, last_name, phone_e164, street_address, city,
                       delivery_notes, office_notes,
                       routes(id, name)),
-      order_items(item_type, name_snapshot, qty, position, category_snapshot,
-                  variant_id, sizes(code), addons(name_en))
+      order_items(item_type, dish_id, name_snapshot, qty, position, category_snapshot,
+                  variant_id, sizes(code, position), addons(name_en))
     `)
     .eq('week_id', weekId)
     // pedido cancelado na sexta não vira parada: a folha é o trabalho do
@@ -88,10 +99,10 @@ export async function fetchMontagem(weekId: string) {
       routes: { id: string; name: string } | null
     }
     order_items: {
-      item_type: string; name_snapshot: string; qty: number
+      item_type: string; dish_id: string | null; name_snapshot: string; qty: number
       position: number | null; category_snapshot: string | null
       variant_id: string | null
-      sizes: { code: string } | null
+      sizes: { code: string; position: number } | null
       addons: { name_en: string } | null
     }[]
   }
@@ -102,12 +113,14 @@ export async function fetchMontagem(weekId: string) {
   return {
     error: null,
     data: brutos.map((o) => {
-      // `position` é a ordem em que os itens entraram no pedido, e o front
-      // agora lista o menu na ordem do menu — então a sacola sai na mesma
-      // sequência que a cozinha montou (reunião de 22/09/2026)
-      const pratos = o.order_items
-        .filter((i) => i.item_type === 'dish')
-        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+      // na sequência do MENU da semana, não na de entrada no pedido (ordem.ts)
+      const pratos = ordenarPratos(
+        o.order_items
+          .filter((i) => i.item_type === 'dish')
+          .map((i) => ({
+            ...i, categoria: i.category_snapshot, sizePos: i.sizes?.position ?? null, nome: i.name_snapshot,
+          })),
+        menuPos)
       const addons = o.order_items.filter((i) => i.item_type === 'addon')
       const comp = o.deliver_with_order_id ? porId.get(o.deliver_with_order_id) : null
       return {

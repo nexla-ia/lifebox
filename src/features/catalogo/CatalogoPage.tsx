@@ -6,6 +6,8 @@ import { fetchCatalogo } from './api'
 import { PlanosPrecos } from './PlanosPrecos'
 import { Adicionais } from './Adicionais'
 import { MenusCiclo } from './MenusCiclo'
+import { Cupons } from './Cupons'
+import { Proteinas } from './Proteinas'
 
 /* Tela 9.5 · Catálogo e menus. Ref: protótipo 5a–5f.
  *
@@ -67,10 +69,15 @@ export function CatalogoPage() {
           <div className="flex flex-col gap-4">
             <PlanosPrecos catalogo={data} podeEditar={podeEditarPrecos} onSaved={reload} />
             <Adicionais podeEditar={podeEditarPrecos} />
+            <Cupons podeEditar={podeEditarPrecos} />
           </div>
         ) : null
       ) : (
-        <MenusCiclo podeEditar={profile?.role === 'admin' || profile?.role === 'operacao'} />
+        <div className="flex flex-col gap-4">
+          <MenusCiclo podeEditar={profile?.role === 'admin' || profile?.role === 'operacao'} />
+          {/* junto dos pratos: é onde a equipe escolhe a proteína de cada um */}
+          <Proteinas podeEditar={profile?.role === 'admin' || profile?.role === 'operacao'} />
+        </div>
       )}
     </div>
   )

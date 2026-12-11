@@ -17,6 +17,10 @@ export type Semana = {
   status: 'open' | 'closed'
 }
 
+export type Proteina = {
+  code: string; label_pt: string; color: string | null; position: number; active: boolean
+}
+
 export type DadosMenus = {
   menus: Menu[]
   dishes: Dish[]
@@ -28,13 +32,15 @@ export type DadosMenus = {
   tagLinks: { dish_id: string; tag_id: string }[]
   alergenos: Alergeno[]
   dishAlergenos: { dish_id: string; allergen_id: string }[]
+  /** proteínas do cadastro, com a cor da folha da cozinha (20261211100000) */
+  proteinas: Proteina[]
   semanas: Semana[]
   /** quantos pedidos cada semana já tem — decide a trava do menu (§4) */
   pedidosPorSemana: Record<string, number>
 }
 
 export async function fetchMenus() {
-  const [menus, dishes, sizes, nutricao, menuDishes, tags, tagLinks, alergenos, dishAlergenos, semanas, pedidos] =
+  const [menus, dishes, sizes, nutricao, menuDishes, tags, tagLinks, alergenos, dishAlergenos, semanas, pedidos, proteinas] =
     await Promise.all([
       supabase.from('menus').select('*').order('cycle_position'),
       supabase.from('dishes').select('*').order('name_pt'),
@@ -47,9 +53,10 @@ export async function fetchMenus() {
       supabase.from('dish_allergens').select('dish_id, allergen_id'),
       supabase.from('weeks').select('id, iso_code, starts_on, ends_on, menu_id, status').order('starts_on'),
       supabase.from('orders').select('week_id'),
+      supabase.from('proteins').select('*').order('position').order('label_pt'),
     ])
 
-  const falha = [menus, dishes, sizes, nutricao, menuDishes, tags, tagLinks, alergenos, dishAlergenos, semanas, pedidos]
+  const falha = [menus, dishes, sizes, nutricao, menuDishes, tags, tagLinks, alergenos, dishAlergenos, semanas, pedidos, proteinas]
     .find((r) => r.error)
   if (falha?.error) return { data: null, error: { message: falha.error.message } }
 
@@ -66,6 +73,7 @@ export async function fetchMenus() {
       alergenos: (alergenos.data ?? []) as Alergeno[],
       dishAlergenos: (dishAlergenos.data ?? []) as { dish_id: string; allergen_id: string }[],
       semanas: (semanas.data ?? []) as Semana[],
+      proteinas: (proteinas.data ?? []) as Proteina[],
       pedidosPorSemana: (pedidos.data ?? []).reduce<Record<string, number>>((acc, o) => {
         const id = (o as { week_id: string }).week_id
         acc[id] = (acc[id] ?? 0) + 1

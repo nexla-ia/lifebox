@@ -602,33 +602,43 @@ Skip ou Cancelamento no status do cliente.
 > estorno de verdade, é assim que vocês querem registrar? Ou preferem um status
 > "estornado" que apareça separado no Overview?
 
-## 25. Promoções (Black Friday e outras) — antes de construir
+## 25. Promoções e cupom de desconto ✅ cupom feito, com três pontos
 
 Pedido da cliente, 08/12/2026: de vez em quando fazem promoção, como na Black
-Friday, e alguns clientes levam kits com desconto. A ideia é uma seção de
-promoções.
+Friday. Em 10/12/2026 o pedido ficou concreto: um **cupom** que a equipe
+cadastra e divulga, e que o cliente digita.
 
-Hoje dá para fazer **sem mudar nada**: cadastrar um adicional "Kit Black
-Friday" com o preço promocional e desativar quando a promoção acabar. O pedido
-guarda o preço da época, então desativar depois não muda o que foi vendido.
+**Como ficou** (decidido com a Nexla em 10/12/2026):
 
-Uma seção de verdade mexe no cálculo do preço, que é o coração do sistema. Por
-isso precisamos das regras antes:
+- O cupom é cadastrado em **Catálogo › Cupons de desconto**, só pelo
+  Administrador: código, **percentual (10% off) ou valor fixo (US$ 15 off)**,
+  descrição, e **ligado/desligado**.
+- O desconto vale sobre as **refeições, antes do tax** — o plano, as
+  refeições e breakfasts extras e os adicionais que pagam tax. O tax é
+  calculado sobre o valor já com desconto. **Entrega e adicionais sem tax
+  (sucos, detox) ficam com o preço cheio.**
+- Valor fixo maior que as refeições zera as refeições, não o pedido inteiro.
+- O cliente digita no **link**, na revisão do pedido; a equipe digita na
+  **ficha de lançar pedido**. Código errado ou desligado avisa ali mesmo e o
+  pedido segue sem desconto.
+- O pedido guarda o código e o valor do desconto. Desligar o cupom depois
+  **não muda** pedido já feito.
+- Um cupom por pedido. O "valor alterado à mão" (item 28) continua
+  existindo e, se usado, substitui o total — inclusive o do cupom.
 
-> **O que precisamos saber:**
-> 1. **O que tem desconto?** O pedido inteiro, um plano, um adicional/kit
->    específico, ou cada caso é diferente?
-> 2. **Como é o desconto?** Percentual (20% off), valor fixo (US$ 10 off) ou um
->    preço especial ("kit por US$ 49")?
-> 3. **Quem ganha?** Todo mundo que pedir no período, só quem digitar um
->    **cupom**, ou só clientes escolhidos pela equipe?
-> 4. **Quando vale?** Por datas (de sexta a segunda) ou por semana do
->    cardápio?
-> 5. **O desconto entra antes ou depois do tax?** Nos EUA o normal é aplicar o
->    tax sobre o valor já com desconto.
-> 6. **Acumula?** Cupom e promoção juntos no mesmo pedido, ou só um?
-> 7. **No Overview**, querem ver quanto foi dado de desconto e quantos pedidos
->    usaram cada promoção?
+Para Black Friday continua valendo também o caminho antigo: um adicional "Kit
+Black Friday" com o preço promocional, desativado quando a promoção acabar.
+
+> **Três pontos para vocês:**
+> 1. **Validade e limite.** Hoje o cupom vale enquanto estiver ligado, para
+>    qualquer pessoa, quantas vezes ela quiser. Querem data de início e fim,
+>    limite de usos, ou "uma vez por cliente"?
+> 2. **Overview.** Querem ver quanto foi dado de desconto na semana e quantos
+>    pedidos usaram cada cupom?
+> 3. **Escolham códigos difíceis de adivinhar.** Quem testa códigos no link
+>    (VIP10, BLACK20…) acaba achando um curto. Um código como `LBNATAL26` é
+>    tão fácil de divulgar quanto e muito mais difícil de chutar. Se um
+>    código vazar, é só desligá-lo.
 
 ## 26. Clientes que pagam por mês — antes de construir
 
@@ -692,6 +702,60 @@ o calculado continua guardado ao lado, e a diferença fica visível.
 > volta ao valor calculado, porque o desconto era para o pedido de antes. Se
 > o desconto continuar valendo, é preciso alterar de novo. Preferem que o
 > sistema tente manter o mesmo desconto em dólares?
+
+## 29. Folha da cozinha numa página só e cor por proteína ✅ feito, com dois pontos
+
+Pedidos da cliente, 11/12/2026:
+
+- **Uma folha só.** A folha de Produção impressa cabe numa página Letter: o
+  Menu Clássico em cima, Breakfast e Brasileiro lado a lado embaixo, como na
+  planilha. O aviso de pedidos depois do cutoff vira uma linha no papel (os
+  números impressos já os incluem); a lista completa continua na tela.
+- **Cor por proteína.** A linha de cada prato sai com a cor da proteína:
+  frango amarelo-claro, carne bovina azul-claro, peixes e frutos do mar
+  verde-claro, peru rosa-claro, porco laranja-claro, com a legenda na folha.
+  As cores e os nomes ficam em **Catálogo › Menus do ciclo › Proteínas** e se
+  mudam na tela. A proteína de cada prato se escolhe no formulário do prato;
+  os pratos atuais foram preenchidos pelo nome, e vale conferir.
+
+> **Dois pontos para vocês:**
+> 1. O **Menu Brasileiro** continua com o verde dele, e o **breakfast** sem
+>    cor, como na planilha de vocês. Querem as cores de proteína nesses dois
+>    também?
+> 2. O **Kibe de quinoa** ficou sem proteína (é vegetariano, sai sem cor). Se
+>    quiserem uma cor para vegetariano, é só escolher em Proteínas.
+
+## 30. Ajustes de 11/12/2026 ✅ feito, com dois pontos
+
+- **Etiqueta de breakfast** só sai quando o prato tem alguma informação
+  nutricional cadastrada. Refeição continua saindo sempre.
+- **KITCHEN NOTES** (as notas do cadastro do cliente) não saem mais na folha
+  de Produção impressa e não aparecem para o perfil Cozinha. Continuam na
+  tela do escritório.
+- **Montagem:** a lista da cozinha tem só cliente, pedido e as notas do
+  pedido (ex.: sabores do suco). Montado, bags, gelo, coletar e as notas de
+  entrega ficam na lista do driver.
+- **Overview** abre no período de hoje (abria na semana seguinte, vazia).
+- **Data da entrega** saía um dia antes em alguns lugares (12/12 em vez de
+  13/12). Corrigido.
+- **Convite de usuário:** o sistema não manda e-mail. A tela agora diz isso e
+  tem um botão para mandar o link pelo WhatsApp.
+- **Desconto na ficha do pedido:** "Dar desconto / alterar valor" com
+  Desconto %, Desconto $ ou Novo total. O motivo é obrigatório e o tipo de
+  desconto fica escrito junto ("10% de desconto ($14.76) · indicação").
+- **Apagar em Aguardando seleção** (e "Tirar desta semana" no Follow-up): tira
+  a pessoa da lista DESTA semana sem mexer no cadastro. Se ela pedir pelo
+  link depois, volta ao quadro com o pedido.
+
+> **Dois pontos para vocês:**
+> 1. O **desconto em %** da ficha sai do **total do pedido** (com tax e
+>    entrega), que é o número que aparece na tela. O **cupom** do link sai só
+>    das refeições, antes do tax. Se preferirem que os dois funcionem igual,
+>    é só dizer qual dos dois jeitos.
+> 2. Os **pedidos W50-0001 e W50-0002** (os pratos do menu da semana passada
+>    que apareciam na Produção) foram apagados por alguém da equipe hoje às
+>    9h07 e 9h09. Se eram pedidos de verdade, dá para recuperar o conteúdo
+>    pelo registro do sistema.
 
 ---
 

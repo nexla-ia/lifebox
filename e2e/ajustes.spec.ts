@@ -73,6 +73,24 @@ test.describe('status pelo quadro, observação, parceria e apagar', () => {
     await expect(page.getByText(cliente).first()).toBeVisible()
   })
 
+  test('Apagar em Aguardando tira da semana, e abrir de novo não traz de volta', async ({ page }) => {
+    // 11/12/2026: no Confirmado tinha Apagar, em Aguardando não. A linha é
+    // recriada a cada abertura da Semana — o que se confere é que NÃO volta.
+    page.on('dialog', (d) => d.accept())
+    await entrar(page, '/semana')
+    const aguardando = coluna(page, /Aguardando seleção/)
+    const cartao = aguardando.getByRole('button', { name: `Mudar status de ${cliente}`, exact: true })
+    await expect(cartao).toBeVisible({ timeout: 20_000 })
+
+    await aguardando.getByRole('button', { name: `Apagar ${cliente} de Aguardando seleção`, exact: true }).click()
+    await expect(cartao).toHaveCount(0, { timeout: 20_000 })
+
+    await page.reload()
+    await expect(page.getByRole('heading', { name: /Quadro por pagamento/ })).toBeVisible({ timeout: 20_000 })
+    await expect(coluna(page, /Aguardando seleção/)
+      .getByRole('button', { name: `Mudar status de ${cliente}`, exact: true })).toHaveCount(0)
+  })
+
   test('observação do pedido grava e aparece na Montagem', async ({ page }) => {
     await criarPedidoDireto(fx!, 10, 5)
     const [pedido] = await pedidosDoCliente(fx!.clienteId)

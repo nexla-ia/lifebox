@@ -251,6 +251,8 @@ export type DetalhePedido = {
   total_override_at: string | null
   total_override_reason: string | null
   edited_at: string | null
+  coupon_code: string | null
+  discount_cents: number
   cliente: string
   telefone: string
   order_status: string | null
@@ -279,7 +281,7 @@ export async function fetchDetalhePedido(
       paid_amount_cents, payment_status, confirmed_by_kind, confirmed_at,
       created_at, phone_e164, canceled_at, cancel_reason, customer_id, week_id, notes,
       plan_id, size_id, breakfast_size_id, payment_method_id, commercial_value_cents,
-      total_override_at, total_override_reason, edited_at,
+      total_override_at, total_override_reason, edited_at, coupon_code, discount_cents,
       customers ( first_name, last_name, phone_e164 ),
       weeks ( iso_code ),
       plans ( name_pt ),

@@ -38,7 +38,7 @@ export function MenusCiclo({ podeEditar }: { podeEditar: boolean }) {
   if (error) return <ErrorState message={error} onRetry={reload} />
   if (!data || !contexto) return null
 
-  const { menus, dishes, menuDishes, tags, tagLinks, sizes, nutricao } = data
+  const { menus, dishes, menuDishes, tags, tagLinks, sizes, nutricao, proteinas } = data
   const menuId = menuAberto ?? contexto.menuEditavelId ?? menus[0]?.id ?? null
   const menu = menus.find((m) => m.id === menuId) ?? null
   const travado = menuId === contexto.menuEmExecucaoId && contexto.temPedidos
@@ -135,6 +135,7 @@ export function MenusCiclo({ podeEditar }: { podeEditar: boolean }) {
                 tagLinks={tagLinks}
                 sizes={sizes}
                 nutricao={nutricao}
+                proteinas={proteinas}
                 podeEditar={podeEditar && !travado}
                 onEditar={setEditandoPrato}
                 onAlternar={async (prato, ativar) => {
@@ -217,7 +218,7 @@ function CartaoMenu({
 }
 
 function ColunaCategoria({
-  rotulo, pratos, noMenu, tags, tagLinks, sizes, nutricao, podeEditar, onEditar, onAlternar,
+  rotulo, pratos, noMenu, tags, tagLinks, sizes, nutricao, proteinas, podeEditar, onEditar, onAlternar,
 }: {
   rotulo: string
   pratos: Dish[]
@@ -226,6 +227,7 @@ function ColunaCategoria({
   tagLinks: DadosMenus['tagLinks']
   sizes: DadosMenus['sizes']
   nutricao: DadosMenus['nutricao']
+  proteinas: DadosMenus['proteinas']
   podeEditar: boolean
   onEditar: (d: Dish) => void
   onAlternar: (d: Dish, ativar: boolean) => void
@@ -262,11 +264,18 @@ function ColunaCategoria({
                   <div className="text-[12.5px] font-semibold text-ink leading-tight">{p.name_pt}</div>
                   <div className="text-[10.5px] text-ink-muted">{p.name_en}</div>
                   <div className="flex gap-1 flex-wrap mt-1">
-                    {p.protein_tag && (
-                      <span className="bg-muted-bg text-ink-3 rounded-full px-2 py-0.5 text-[10px]">
-                        {p.protein_tag}
-                      </span>
-                    )}
+                    {p.protein_tag && (() => {
+                      // a mesma cor da linha na folha da cozinha: é aqui que
+                      // a equipe confere se o prato caiu na proteína certa
+                      const pr = proteinas.find((x) => x.code === p.protein_tag)
+                      return (
+                        <span style={pr?.color ? { backgroundColor: pr.color } : undefined}
+                          className={`rounded-full px-2 py-0.5 text-[10px] text-ink-2 ${
+                            pr?.color ? 'border border-black/10' : 'bg-muted-bg'}`}>
+                          {pr?.label_pt ?? p.protein_tag}
+                        </span>
+                      )
+                    })()}
                     {doPrato.map((t) => (
                       <span key={t!.id} className="bg-leaf-bg text-leaf rounded-full px-2 py-0.5 text-[10px] font-semibold">
                         {t!.icon} {t!.code}

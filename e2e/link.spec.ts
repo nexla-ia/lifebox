@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import './env'
 import {
-  criarAdicionalTeste, criarFixturePedido, criarZipTeste, lerWebhookPedido,
+  codigoCupomTeste, criarAdicionalTeste, criarCupomTeste, criarFixturePedido, criarZipTeste, lerSemanaLink, lerWebhookPedido,
   limparFixturePedido, limparMarca, limparPedidosECliente, limparTentativas,
   limparZip, setWebhookPedido,
 } from './supabaseTest'
@@ -41,9 +41,15 @@ const digitado = `508${marca}1`
 const etapas1 = `508${marca}3`
 const etapas2 = `508${marca}4`
 const etapas3 = `508${marca}5`
+/** número próprio do teste de cupom: ele FECHA pedido, e o limite de pedidos
+ *  por telefone (3 em 30 min) já é gasto pelos outros */
+const cupomTel = `508${marca}6`
 
 let fx: Awaited<ReturnType<typeof criarFixturePedido>> = null
-let webhookAntes = ''
+/** null = ainda não lido. Começar em '' fazia o afterAll de uma rodada que
+ *  caiu antes da leitura gravar '' no webhook: desligava a automação de
+ *  WhatsApp da cliente, calado. */
+let webhookAntes: string | null = null
 
 async function abrir(page: Page, lang?: 'pt') {
   await page.goto(lang ? `/pedido?lang=${lang}` : '/pedido')
@@ -98,9 +104,16 @@ test.describe('link público', () => {
   test.describe.configure({ mode: 'serial' })
 
   test.beforeAll(async () => {
+    // Depois do cutoff o link mostra "encerrado" e nada daqui tem o que
+    // testar. Reabrir mexendo no cutoff reabriria o link para os clientes
+    // de verdade — então pula, dizendo por quê, antes de criar qualquer massa.
+    const semana = await lerSemanaLink()
+    test.skip(!semana?.aberto,
+      `link fechado: ${semana?.iso_code ?? '?'} passou do cutoff — rode entre a abertura e o cutoff`)
     fx = await criarFixturePedido(marca)
     await criarZipTeste(ZIP_OK, 'Boston')
     await criarAdicionalTeste(marca, 2990)
+    await criarCupomTeste(marca, 10)
     // o teste fecha pedido de verdade: com o webhook ligado, a automação
     // tentaria mandar WhatsApp para um número inventado a cada rodada
     webhookAntes = await lerWebhookPedido()
@@ -110,9 +123,11 @@ test.describe('link público', () => {
     await limparTentativas()
   })
   test.afterAll(async () => {
-    await setWebhookPedido(webhookAntes)
+    if (webhookAntes !== null) await setWebhookPedido(webhookAntes)
     await limparPedidosECliente(telefone)
     await limparPedidosECliente(`+1508${marca}2`)
+    // pedido antes do cupom: orders.coupon_id prende o cupom pela FK
+    await limparPedidosECliente(`+1${cupomTel}`)
     if (fx) await limparFixturePedido(marca, fx.telefone)
     await limparMarca(marca)
     await limparZip(ZIP_OK)
@@ -402,5 +417,45 @@ test.describe('link público', () => {
     // não bloqueia mais: o botão vira "fazer outro" (reunião de 22/09/2026)
     await expect(page.getByRole('button', { name: 'Place another order' }))
       .toBeVisible()
+  })
+
+  test('cupom: código errado avisa, o certo desconta as refeições antes do tax', async ({ page }) => {
+    const codigo = codigoCupomTeste(marca)
+    await abrir(page)
+    await identificar(page, cupomTel)
+    await irParaOPlano(page)
+    await page.getByRole('button', { name: 'Small', exact: true }).click()
+    await page.getByRole('button', { name: new RegExp(`^Plan ${marca}`) }).click()
+    await page.getByRole('button', { name: 'Choose your meals' }).click()
+    await escolherPratosDoPlano(page, marca)
+    await page.getByRole('button', { name: 'Review order' }).click()
+
+    const conta = page.locator('section').filter({ hasText: 'Subtotal' })
+    await expect(page.getByLabel('Total')).toHaveText('$147.60', { timeout: 20_000 })
+
+    // código que não existe: aviso ao lado do campo, e o total não muda
+    await page.getByLabel('Coupon code').fill(`NAO${marca}`)
+    await page.getByRole('button', { name: 'Apply' }).click()
+    await expect(page.getByText('This coupon does not exist or is no longer valid.'))
+      .toBeVisible({ timeout: 20_000 })
+    await expect(page.getByLabel('Total')).toHaveText('$147.60')
+
+    // 10% sobre 128.60 = 12.86 · subtotal 115.74 · tax 7% = 8.10 · delivery
+    // 10.00 → 133.84. Os números são do fixture; o que se testa é a fórmula:
+    // o desconto sai ANTES do tax, e o delivery fica inteiro.
+    await page.getByLabel('Coupon code').fill(codigo.toLowerCase())
+    await page.getByRole('button', { name: 'Apply' }).click()
+    await expect(page.getByText(`✓ ${codigo} applied`)).toBeVisible({ timeout: 20_000 })
+    await expect(conta).toContainText(`Coupon ${codigo}`)
+    await expect(conta).toContainText('−$12.86')
+    await expect(conta).toContainText('$115.74')
+    await expect(conta).toContainText('$8.10')
+    await expect(page.getByLabel('Total')).toHaveText('$133.84')
+
+    // o pedido grava o que a revisão mostrou: o servidor recalcula com o cupom
+    await page.getByRole('button', { name: 'Place order' }).click()
+    await expect(page.getByRole('heading', { name: 'Order placed!' }))
+      .toBeVisible({ timeout: 20_000 })
+    await expect(page.getByText('$133.84')).toBeVisible()
   })
 })

@@ -21,6 +21,12 @@ export type LinhaProducao = {
   /** posição do prato no menu da semana. 999999 = não está no menu deste
    *  ciclo (pedido pós-cutoff com prato de outro menu) e vai para o fim */
   menu_position: number
+  /** proteína do prato (migration 20261211100000): a linha da folha é
+   *  pintada com esta cor, como na planilha da cozinha. Nula = sem cor.
+   *  Opcional enquanto a migration não chega ao banco. */
+  protein_label?: string | null
+  protein_color?: string | null
+  protein_position?: number | null
 }
 
 export type NotaCozinha = {
@@ -134,9 +140,21 @@ export async function fetchMatriz(weekId: string) {
  *  A ordem dentro da categoria é a DO MENU, não alfabética (reunião de
  *  22/09/2026): a cozinha monta olhando o menu, e duas ordens diferentes
  *  transformam cada prato numa busca. */
+/** Ordem dos blocos na folha: a da planilha da cozinha — clássico, breakfast
+ *  e brasileiro por último. Antes saía na ordem em que as linhas chegavam do
+ *  banco, e a folha mudava de arrumação de uma impressão para outra. */
+const ORDEM_CATEGORIAS = ['classico', 'breakfast', 'brasileiro']
+const ordemCategoria = (c: string) => {
+  const i = ORDEM_CATEGORIAS.indexOf(c)
+  return i < 0 ? ORDEM_CATEGORIAS.length : i
+}
+
+export type Proteina = { label: string; cor: string; posicao: number }
+
 export function agrupar(linhas: LinhaProducao[], tamanhos: string[]) {
   const porCategoria = new Map<string, Map<string, Record<string, number>>>()
   const posicao = new Map<string, number>()
+  const proteina = new Map<string, Proteina>()
 
   for (const l of linhas) {
     const cat = l.category ?? 'classico'
@@ -146,16 +164,24 @@ export function agrupar(linhas: LinhaProducao[], tamanhos: string[]) {
     const linha = pratos.get(l.dish_name_pt)!
     const size = l.size_code ?? '—'
     linha[size] = (linha[size] ?? 0) + l.qty
+    if (l.protein_color && l.protein_label) {
+      proteina.set(l.dish_name_pt, {
+        label: l.protein_label, cor: l.protein_color, posicao: l.protein_position ?? 0,
+      })
+    }
     posicao.set(l.dish_name_pt, Math.min(
       posicao.get(l.dish_name_pt) ?? Number.MAX_SAFE_INTEGER,
       l.menu_position ?? Number.MAX_SAFE_INTEGER))
   }
 
-  return [...porCategoria.entries()].map(([categoria, pratos]) => {
+  return [...porCategoria.entries()]
+    .sort(([a], [b]) => ordemCategoria(a) - ordemCategoria(b) || a.localeCompare(b))
+    .map(([categoria, pratos]) => {
     const itens = [...pratos.entries()]
       .map(([prato, porTamanho]) => ({
         prato,
         porTamanho,
+        proteina: proteina.get(prato) ?? null,
         total: tamanhos.reduce((s, t) => s + (porTamanho[t] ?? 0), 0),
       }))
       .sort((a, b) => {

@@ -12,7 +12,7 @@ import {
   type AvisoPedido, type LinhaPedido, type PainelSemana as Dados,
   type PendenciaPagamento,
 } from './semanaApi'
-import { definirStatusSemana } from '../clientes/api'
+import { definirStatusSemana, dispensarDaSemana } from '../clientes/api'
 import { useAuth } from '../../lib/auth'
 
 /* Painel da Semana. Ref: protótipo 10a (painel) e 9a (modo planilha).
@@ -124,7 +124,7 @@ export function PainelSemana({
           <RotinaDeSexta pendencias={pendencias.data ?? []} onMudou={recarregar} />
           <PrecisaDeAcao linhas={data.linhas} />
           <Quadro linhas={linhasFiltradas} onMudou={recarregar} onAbrir={onAbrirPedido}
-                  inicioSemana={inicioSemana} onNovoPedido={onNovoPedido}
+                  inicioSemana={inicioSemana} weekId={weekId} onNovoPedido={onNovoPedido}
                   cancelados={data.cancelados} />
         </>
       ) : (
@@ -350,9 +350,9 @@ function PrecisaDeAcao({ linhas }: { linhas: LinhaPedido[] }) {
   )
 }
 
-function Quadro({ linhas, onMudou, onAbrir, inicioSemana, onNovoPedido, cancelados }: {
+function Quadro({ linhas, onMudou, onAbrir, inicioSemana, weekId, onNovoPedido, cancelados }: {
   linhas: LinhaPedido[]; onMudou: () => void; onAbrir: (orderId: string) => void
-  inicioSemana: string; onNovoPedido: (clienteId?: string) => void
+  inicioSemana: string; weekId: string; onNovoPedido: (clienteId?: string) => void
   cancelados: Dados['cancelados']
 }) {
   // quem está fora do total (Skip, Cancelamento, Follow-up) também muda de
@@ -398,7 +398,7 @@ function Quadro({ linhas, onMudou, onAbrir, inicioSemana, onNovoPedido, cancelad
                     // ter dois pedidos na semana e cairiam com a mesma chave
                     <CartaoPedido key={l.order?.id ?? l.customer_id} linha={l}
                                   coluna={c.id} onMudou={onMudou} onAbrir={onAbrir}
-                                  inicioSemana={inicioSemana} onNovoPedido={onNovoPedido} />
+                                  inicioSemana={inicioSemana} weekId={weekId} onNovoPedido={onNovoPedido} />
                   ))}
                 </ul>
               )}
@@ -431,7 +431,7 @@ function Quadro({ linhas, onMudou, onAbrir, inicioSemana, onNovoPedido, cancelad
             const l = fora.find((x) => x.customer_id === foraAberto && !x.order)
             return l && (
               <div className="basis-full">
-                <AcoesCliente linha={l} inicioSemana={inicioSemana}
+                <AcoesCliente linha={l} inicioSemana={inicioSemana} weekId={weekId}
                   onMudou={() => { setForaAberto(null); onMudou() }} onNovoPedido={onNovoPedido} />
               </div>
             )
@@ -512,12 +512,23 @@ function Telefone({ e164 }: { e164: string }) {
   )
 }
 
+/** "Apagar" o cartão sem pedido (pedido da cliente, 11/12/2026: "todos têm que
+ *  dar para apagar"). Não apaga cliente: tira desta semana, e a dispensa fica
+ *  gravada para a próxima abertura do quadro não o trazer de volta. */
+async function dispensar(linha: LinhaPedido, weekId: string): Promise<string | null> {
+  if (!window.confirm(
+    `Tirar ${linha.cliente} de ${rotuloStatus(linha.order_status)} nesta semana?\n\n`
+    + 'O cadastro continua. Se a pessoa fizer pedido pelo link, ela volta ao quadro com o pedido.')) return null
+  const { error } = await dispensarDaSemana(linha.customer_id, weekId)
+  return error ? error.message : ''
+}
+
 function CartaoPedido({
-  linha, coluna, onMudou, onAbrir, inicioSemana, onNovoPedido,
+  linha, coluna, onMudou, onAbrir, inicioSemana, weekId, onNovoPedido,
 }: {
   linha: LinhaPedido; coluna: string; onMudou: () => void
   onAbrir: (orderId: string) => void
-  inicioSemana: string; onNovoPedido: (clienteId?: string) => void
+  inicioSemana: string; weekId: string; onNovoPedido: (clienteId?: string) => void
 }) {
   const [ocupado, setOcupado] = useState(false)
   // sem pedido, o cartão abre as ações de status em vez da ficha do pedido
@@ -609,8 +620,25 @@ function CartaoPedido({
           )}
         </div>
       )}
+      {/* Apagar também sem pedido: no Confirmado tinha, em Aguardando não */}
+      {!linha.order && linha.order_status === 'aguardando_selecao' && (
+        <div className="flex">
+          <button type="button" disabled={ocupado}
+            onClick={async () => {
+              setOcupado(true)
+              const r = await dispensar(linha, weekId)
+              setOcupado(false)
+              if (r) window.alert(r)
+              else if (r === '') onMudou()
+            }}
+            aria-label={`Apagar ${linha.cliente} de Aguardando seleção`}
+            className="ml-auto mt-1 text-[11px] text-danger hover:underline acao-toque">
+            Apagar
+          </button>
+        </div>
+      )}
       {!linha.order && acoes && (
-        <AcoesCliente linha={linha} inicioSemana={inicioSemana}
+        <AcoesCliente linha={linha} inicioSemana={inicioSemana} weekId={weekId}
           onMudou={() => { setAcoes(false); onMudou() }} onNovoPedido={onNovoPedido} />
       )}
       {proximo && (
@@ -634,8 +662,8 @@ function CartaoPedido({
 /** O que a equipe decide sobre quem ainda não pediu: pedir, pular a semana
  *  (Skip) ou sair (Cancelamento). É a mesma regra da ficha do cliente
  *  (fn_definir_status_semana) — o servidor recusa quem tem pedido ativo. */
-function AcoesCliente({ linha, inicioSemana, onMudou, onNovoPedido }: {
-  linha: LinhaPedido; inicioSemana: string
+function AcoesCliente({ linha, inicioSemana, weekId, onMudou, onNovoPedido }: {
+  linha: LinhaPedido; inicioSemana: string; weekId: string
   onMudou: () => void; onNovoPedido: (clienteId?: string) => void
 }) {
   const [ocupado, setOcupado] = useState(false)
@@ -673,6 +701,21 @@ function AcoesCliente({ linha, inicioSemana, onMudou, onNovoPedido }: {
           <button type="button" disabled={ocupado} onClick={() => marcar(null)}
             className={`${botao} bg-surface border-line text-ink-3 hover:border-brand`}>
             Desfazer
+          </button>
+        )}
+        {atual === 'follow_up' && (
+          <button type="button" disabled={ocupado}
+            onClick={async () => {
+              setOcupado(true)
+              setErro(null)
+              const r = await dispensar(linha, weekId)
+              setOcupado(false)
+              if (r) setErro(r)
+              else if (r === '') onMudou()
+            }}
+            aria-label={`Tirar ${linha.cliente} de Follow-up nesta semana`}
+            className={`${botao} bg-surface border-danger-line text-danger hover:border-danger`}>
+            Tirar desta semana
           </button>
         )}
       </div>

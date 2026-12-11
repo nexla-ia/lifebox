@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useAuth } from '../../lib/auth'
 import { apenasDecimal } from '../../lib/numero'
-import { moneyInput, parseMoney } from '../../lib/precos'
+import { moneyInput } from '../../lib/precos'
 import { money } from '../../lib/supabase'
 import { formatarTelefone, linkWhatsApp } from '../../lib/telefone'
 import { useQuery } from '../../lib/useQuery'
 import { ErrorState, Loading } from '../../ui/states'
 import { blocosDePratos } from './resumo'
+import { motivoFinal, rotuloDesconto, separarMotivo, totalComDesconto, type ModoValor } from './desconto'
 import {
   apagarPedido, cancelarSemPagamento, definirParceria, definirValorPedido, fetchDetalhePedido,
   mudarPagamento, salvarObservacao, type ComprovanteFicha, type DetalhePedido as Ficha,
@@ -295,6 +296,9 @@ export function DetalhePedido({ orderId, onVoltar, onEditar, avisoInicial }: {
             <Linha key={n} rotulo={`${i.name_snapshot} ×${i.qty}`}
                    valor={i.unit_price_cents * i.qty} />
           ))}
+          {p.discount_cents > 0 && (
+            <Linha rotulo={`Cupom ${p.coupon_code ?? ''}`} valor={-p.discount_cents} />
+          )}
           <Linha rotulo="Tributável" valor={p.taxable_cents} forte />
           <Linha rotulo="Tax" valor={p.tax_cents} />
           {p.delivery_cents > 0 && <Linha rotulo="Delivery" valor={p.delivery_cents} />}
@@ -535,23 +539,27 @@ function Comprovante({ c }: { c: ComprovanteFicha }) {
 }
 
 /** Alterar o total à mão — desconto que o catálogo não sabe dar. Só o
- *  Administrador (§3: é quem edita preço); o servidor confere de novo. */
+ *  Administrador (§3: é quem edita preço); o servidor confere de novo.
+ *  Três jeitos de chegar no total (desconto.ts), e o motivo é obrigatório:
+ *  um total diferente sem explicação é o que a equipe não sabe ler depois. */
 function AlterarValor({ p, onSalvo }: { p: Ficha; onSalvo: (mensagem: string) => void }) {
   const [aberto, setAberto] = useState(false)
-  const [valor, setValor] = useState(moneyInput(p.total_cents))
-  const [motivo, setMotivo] = useState(p.total_override_reason ?? '')
+  const [modo, setModo] = useState<ModoValor>('pct')
+  const [entrada, setEntrada] = useState('')
+  const [motivo, setMotivo] = useState(separarMotivo(p.total_override_reason))
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  const calc = p.commercial_value_cents
 
-  async function gravar(cents: number | null) {
+  async function gravar(cents: number | null, reason: string) {
     setOcupado(true)
     setErro(null)
-    const { error } = await definirValorPedido(p.id, cents, motivo.trim())
+    const { error } = await definirValorPedido(p.id, cents, reason)
     setOcupado(false)
     if (error) { setErro(error.message); return }
     setAberto(false)
-    onSalvo(cents === null || cents === p.commercial_value_cents
-      ? `${p.code} voltou ao valor calculado, ${money(p.commercial_value_cents)}.`
+    onSalvo(cents === null || cents === calc
+      ? `${p.code} voltou ao valor calculado, ${money(calc)}.`
       : `${p.code} agora cobra ${money(cents)}. A ficha e o quadro mostram que o valor foi alterado.`)
   }
 
@@ -560,42 +568,68 @@ function AlterarValor({ p, onSalvo }: { p: Ficha; onSalvo: (mensagem: string) =>
       <div className="mt-3 flex gap-3 flex-wrap">
         <button onClick={() => setAberto(true)}
           className="text-[12px] text-brand-mid hover:underline acao-toque">
-          Alterar valor
+          Dar desconto / alterar valor
         </button>
         {p.total_override_at && (
-          <button disabled={ocupado} onClick={() => gravar(null)}
+          <button disabled={ocupado} onClick={() => gravar(null, '')}
             className="text-[12px] text-ink-3 hover:underline acao-toque">
-            Voltar ao calculado ({money(p.commercial_value_cents)})
+            Voltar ao calculado ({money(calc)})
           </button>
         )}
       </div>
     )
   }
 
-  const cents = parseMoney(valor)
+  const cents = totalComDesconto(calc, modo, entrada)
+  const rotulo = rotuloDesconto(calc, modo, entrada)
+  const muda = cents !== null && cents !== calc
+  const semMotivo = muda && !motivo.trim()
+  const MODOS: { id: ModoValor; rotulo: string; campo: string }[] = [
+    { id: 'pct', rotulo: 'Desconto %', campo: 'Desconto (%)' },
+    { id: 'fixo', rotulo: 'Desconto $', campo: 'Desconto ($)' },
+    { id: 'total', rotulo: 'Novo total', campo: 'Novo total ($)' },
+  ]
+  const atual = MODOS.find((m) => m.id === modo)!
+
   return (
     <div className="mt-3 border border-line rounded-lg p-3 flex flex-col gap-2">
+      <div role="group" aria-label="Como alterar" className="flex gap-1.5 flex-wrap">
+        {MODOS.map((m) => (
+          <button key={m.id} aria-pressed={modo === m.id}
+            onClick={() => { setModo(m.id); setEntrada(m.id === 'total' ? moneyInput(p.total_cents) : '') }}
+            className={`rounded-full border px-3 py-1 text-[11.5px] font-semibold ${modo === m.id
+              ? 'bg-brand text-cream border-brand' : 'bg-surface text-ink-2 border-line-strong hover:border-brand'}`}>
+            {m.rotulo}
+          </button>
+        ))}
+      </div>
       <div className="flex gap-2 flex-wrap items-end">
         <label className="flex flex-col gap-1">
-          <span className="text-[11.5px] font-semibold text-ink-2">Novo total ($)</span>
-          <input value={valor} inputMode="decimal" autoFocus
-            onChange={(e) => setValor(apenasDecimal(e.target.value))}
+          <span className="text-[11.5px] font-semibold text-ink-2">{atual.campo}</span>
+          <input value={entrada} inputMode="decimal" autoFocus aria-label={atual.campo}
+            onChange={(e) => setEntrada(apenasDecimal(e.target.value))}
             className="w-28 border border-line-strong rounded-lg px-3 py-1.5 text-[13px] tnum bg-surface-alt outline-none focus:border-brand" />
         </label>
         <label className="flex flex-col gap-1 flex-1 min-w-[180px]">
-          <span className="text-[11.5px] font-semibold text-ink-2">Motivo</span>
-          <input value={motivo} onChange={(e) => setMotivo(e.target.value)}
-            placeholder="Ex.: cupom de 10%, desconto de indicação"
+          <span className="text-[11.5px] font-semibold text-ink-2">Motivo (obrigatório)</span>
+          <input value={motivo} onChange={(e) => setMotivo(e.target.value)} aria-label="Motivo"
+            placeholder="Ex.: indicação, cliente antiga, prato que faltou"
             className="border border-line-strong rounded-lg px-3 py-1.5 text-[13px] bg-surface-alt outline-none focus:border-brand" />
         </label>
       </div>
+      <p className="text-[11.5px] text-ink-2 tnum">
+        Calculado pelo sistema: {money(calc)}
+        {cents !== null && modo !== 'total' && <> · {rotulo} · <b>novo total {money(cents)}</b></>}
+      </p>
       <p className="text-[11px] text-ink-muted">
-        Calculado pelo sistema: {money(p.commercial_value_cents)}. O pedido fica marcado como
-        alterado, com o motivo, para todo mundo saber.
+        O desconto sai sempre do valor calculado. O pedido fica marcado como alterado,
+        com o motivo, para todo mundo saber do que se trata.
       </p>
       {erro && <p role="alert" className="text-[12px] text-danger">{erro}</p>}
+      {semMotivo && <p className="text-[11.5px] text-warn">Escreva o motivo para salvar.</p>}
       <div className="flex gap-2">
-        <button disabled={ocupado || cents === null} onClick={() => gravar(cents)}
+        <button disabled={ocupado || cents === null || semMotivo}
+          onClick={() => gravar(cents, motivoFinal(rotulo, motivo))}
           className="bg-brand hover:bg-brand-hover disabled:opacity-50 text-cream rounded-md px-3 py-1.5 text-[12px] font-semibold">
           {ocupado ? 'Salvando…' : cents === null ? 'Salvar valor' : `Salvar ${money(cents)}`}
         </button>

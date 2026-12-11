@@ -69,13 +69,17 @@ begin
   v_w := fn_semana_atual();
 
   raise notice 'semana: o link abre e fecha pelo cutoff (§4)';
+  -- O cutoff é posto no futuro AQUI, e não lido do seed: rodar o teste numa
+  -- sexta, depois do cutoff de quinta, fazia "aberto" falhar sem bug nenhum
+  -- (11/12/2026). O que se testa é a regra, não o dia em que se roda.
+  select cutoff_at into v_cut from weeks where id = v_w;
+  update weeks set cutoff_at = now() + interval '1 hour' where id = v_w;
   r := fn_link_semana();
   perform assert_eq((r->>'aberto')::boolean, true, 'aberto antes do cutoff');
   perform assert_eq(r->>'iso_code', (select iso_code from weeks where id = v_w), 'semana corrente');
   perform assert_eq((r->>'entrega')::date, (select ends_on from weeks where id = v_w),
                     'entrega no domingo');
 
-  select cutoff_at into v_cut from weeks where id = v_w;
   update weeks set cutoff_at = now() - interval '1 hour' where id = v_w;
   perform assert_eq((fn_link_semana()->>'aberto')::boolean, false, 'fechado apos o cutoff');
   perform assert_eq((fn_link_semana()->>'proxima_abertura')::date,
@@ -92,7 +96,8 @@ begin
   exception when sqlstate 'LB423' then
     raise notice '  ok  recusa depois do cutoff';
   end;
-  update weeks set cutoff_at = v_cut where id = v_w;
+  -- reabre para o resto do teste, que fecha pedido (o do seed pode já ter passado)
+  update weeks set cutoff_at = greatest(v_cut, now() + interval '1 day') where id = v_w;
 
   raise notice 'catalogo';
   r := fn_link_catalogo();

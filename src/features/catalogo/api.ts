@@ -130,3 +130,42 @@ export async function saveAddon(a: Partial<Addon>) {
 
 export const setAddonActive = (id: string, active: boolean) =>
   supabase.from('addons').update({ active }).eq('id', id)
+
+/* ------------------------------------------------ cupons (10/12/2026) */
+
+export type Cupom = {
+  id: string
+  code: string
+  description: string | null
+  percent_off: number | null
+  amount_off_cents: number | null
+  active: boolean
+}
+
+export async function fetchCupons() {
+  const { data, error } = await supabase.from('coupons')
+    .select('id, code, description, percent_off, amount_off_cents, active')
+    .order('active', { ascending: false }).order('code')
+  if (error) return { data: null, error: { message: error.message } }
+  return { data: (data ?? []) as Cupom[], error: null }
+}
+
+/** Grava e CONFERE a linha que voltou: a RLS barra a Operação devolvendo
+ *  zero linhas, sem erro, e a tela diria "salvo" sem ter salvo. */
+export async function salvarCupom(c: Omit<Cupom, 'id'> & { id?: string }) {
+  const corpo = {
+    code: c.code, description: c.description, active: c.active,
+    percent_off: c.percent_off, amount_off_cents: c.amount_off_cents,
+  }
+  const q = c.id
+    ? supabase.from('coupons').update(corpo).eq('id', c.id).select('id')
+    : supabase.from('coupons').insert(corpo).select('id')
+  const { data, error } = await q
+  if (error) {
+    // código repetido cai no índice único; a mensagem do banco não diz isso
+    if (error.code === '23505') return { error: { message: `Já existe um cupom ${c.code}.` } }
+    return { error: { message: error.message } }
+  }
+  if (!data || data.length === 0) return { error: { message: 'Sem permissão para salvar cupom.' } }
+  return { error: null }
+}

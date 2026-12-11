@@ -48,6 +48,7 @@ export function LinkPage() {
   const [addons, setAddons] = useState<MapaQtd>({})
   const [jaTemPedido, setJaTemPedido] = useState<NonNullable<Identificacao['pedidos']>>([])
   const [confirmando, setConfirmando] = useState(false)
+  const [cupom, setCupom] = useState('')
   const [erro, setErro] = useState<string | null>(null)
   const [pronto, setPronto] = useState<{
     code: string; total_cents: number; entrega: string; first_name: string
@@ -139,6 +140,7 @@ export function LinkPage() {
       plan_id: escolha.plan_id,
       size_id: escolha.size_id,
       items: itens,
+      coupon_code: cupom || undefined,
     })
     setConfirmando(false)
 
@@ -146,8 +148,12 @@ export function LinkPage() {
       // O valor conferido na revisão é o mesmo que o servidor recalcula ao
       // gravar; se divergir, quem manda é o servidor (§2).
       const cod = codigoDoErro(error)
+      // cupom desligado entre a revisão e o clique: tira, e a revisão
+      // recalcula sem ele antes de a pessoa confirmar de novo
+      if (cod === 'LB425') setCupom('')
       setErro(
-        cod === 'LB429' ? t.erroLimite
+        cod === 'LB425' ? t.cupomInvalido
+          : cod === 'LB429' ? t.erroLimite
           : cod === 'LB423' ? t.erroFechado
           : cod === 'LB422' ? t.naoEntregamos
           : cod === 'LB400' ? t.erroTelefone
@@ -243,6 +249,7 @@ export function LinkPage() {
           onVoltar={() => setPasso('adicionais')}
           onEditar={(p) => setPasso(p)}
           temEtapaBreakfast={temEtapaBreakfast}
+          cupom={cupom} setCupom={setCupom}
           onConfirmar={confirmar} />
       )}
 

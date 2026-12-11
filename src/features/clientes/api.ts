@@ -196,3 +196,9 @@ export const definirStatusSemana = (
 ) => supabase.rpc('fn_definir_status_semana', {
   p_customer: customerId, p_semana: inicioSemana, p_status: status,
 })
+
+/** Tira a pessoa de Aguardando seleção (ou Follow-up) NESTA semana, sem mexer
+ *  no cadastro. A dispensa fica gravada: abrir a Semana de novo não a traz de
+ *  volta, e se ela pedir pelo link volta ao quadro com o pedido. */
+export const dispensarDaSemana = (customerId: string, weekId: string) =>
+  supabase.rpc('fn_dispensar_da_semana', { p_customer: customerId, p_week: weekId })

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import './env'
 import {
-  criarFixturePedido, criarPedidoDireto, lerItensProducao, limparFixturePedido,
+  criarFixturePedido, criarPedidoDireto, criarNutricaoTeste, lerEtiquetasMarmitas, limparFixturePedido,
   setBagsDoCliente,
 } from './supabaseTest'
 
@@ -43,10 +43,15 @@ test.describe('etiquetas', () => {
   test.skip(!email || !senha, 'defina E2E_EMAIL e E2E_SENHA para rodar')
 
   test.beforeAll(async () => {
-    itensAntes = await lerItensProducao()
+    itensAntes = await lerEtiquetasMarmitas()
     fx = await criarFixturePedido(marca)
-    // 11 refeições + 5 breakfasts no Small
-    if (fx) await criarPedidoDireto(fx, 11, 5)
+    // 11 refeições + 5 breakfasts no Small. O breakfast ganha caloria: sem
+    // nutrição ele não leva etiqueta (11/12/2026), e é o que prova o modelo
+    // de breakfast. O caso sem nutrição está preso em regras.test.ts.
+    if (fx) {
+      await criarNutricaoTeste(fx.bkfId, fx.sizeId, 250)
+      await criarPedidoDireto(fx, 11, 5)
+    }
   })
   test.afterAll(async () => { if (fx) await limparFixturePedido(marca, fx.telefone) })
 

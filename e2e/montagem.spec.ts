@@ -50,8 +50,9 @@ const botao = (dentro: Locator | Page, nome: string) =>
  *  tem rota — cai em "Sem rota", que pode estar em qualquer posição. Procurar
  *  nas abas é o que a equipe faz, e não prende o teste à ordem das rotas
  *  cadastradas na LifeBox. */
-async function abrirFolha(page: Page) {
-  await page.goto('/montagem')
+async function abrirFolha(page: Page, visao: 'cozinha' | 'driver' = 'cozinha') {
+  // Montado, Bags, Gelo e Coletar moram na folha do DRIVER desde 11/12/2026
+  await page.goto(`/montagem?visao=${visao}`)
   await expect(page.getByRole('heading', { name: 'Montagem de domingo' }))
     .toBeVisible({ timeout: 20_000 })
 
@@ -89,7 +90,8 @@ test.describe('montagem e bags', () => {
     fx = await criarFixturePedido(marca)
     // kitchen notes e delivery notes no mesmo cliente: as duas vão para folhas
     // diferentes, e é justamente isso que o primeiro teste confere.
-    if (fx) await criarPedidoDireto(fx, 10, 5, 'Sem cebola', 'Deixar na porta lateral')
+    // breakfast lançado PRIMEIRO: a folha tem de ordenar pelo menu (11/12/2026)
+    if (fx) await criarPedidoDireto(fx, 10, 5, 'Sem cebola', 'Deixar na porta lateral', true)
   })
 
   // afterAll, nunca try/finally: teste que estoura o timeout tem o corpo
@@ -107,10 +109,18 @@ test.describe('montagem e bags', () => {
     await expect(linha).toContainText(`Prato ${marca} ×10`)
     await expect(linha).toContainText(`Bkf ${marca} ×5`)
     await expect(linha).toContainText(`Plano ${marca}`)
-    // nota de ENTREGA: é o que o motorista precisa ler
-    await expect(linha).toContainText('Deixar na porta lateral')
-    // kitchen notes NÃO: essas são da folha da cozinha (§6.8)
+    // na sequência do menu — refeição antes de breakfast — mesmo com o
+    // breakfast lançado primeiro: é a ordem em que a cozinha monta
+    const texto = (await linha.textContent()) ?? ''
+    expect(texto.indexOf(`Prato ${marca}`), 'refeição antes do breakfast')
+      .toBeLessThan(texto.indexOf(`Bkf ${marca}`))
+    // nota de ENTREGA é do driver (11/12/2026), e restrição é do escritório
+    await expect(linha).not.toContainText('Deixar na porta lateral')
     await expect(linha).not.toContainText('Sem cebola')
+
+    const noDriver = await abrirFolha(page, 'driver')
+    await expect(noDriver).toContainText('Deixar na porta lateral')
+    await expect(noDriver).not.toContainText('Sem cebola')
   })
 
   // Reunião de 22/09/2026: duas folhas, e as duas são para IMPRIMIR.
@@ -118,23 +128,22 @@ test.describe('montagem e bags', () => {
     await entrar(page)
     const linha = await abrirFolha(page)
 
-    // cozinha: o pedido inteiro, com as colunas de conferência
+    // cozinha: cliente, pedido e notas do pedido — nada de bag
+    // (pedido da cliente, 11/12/2026)
     await expect(linha).toContainText(`Prato ${marca}`)
-    await expect(botao(linha, `Marcar ${cliente} como montado`)).toBeVisible()
-    await expect(linha.getByLabel(`Bags de ${cliente}`)).toBeVisible()
+    await expect(botao(linha, `Marcar ${cliente} como montado`)).toHaveCount(0)
+    await expect(linha.getByLabel(`Bags de ${cliente}`)).toHaveCount(0)
 
     await page.getByRole('button', { name: /Driver/ }).click()
 
-    // driver: nome, telefone, endereço, bags e notas de entrega. O que vai
-    // DENTRO da sacola não é da conta de quem dirige — e sem o pedido a folha
-    // do carro cabe numa página.
+    // driver: nome, telefone, endereço, a parte das bags e notas de entrega.
+    // O que vai DENTRO da sacola não é da conta de quem dirige.
     const noDriver = linhaDo(page)
     await expect(noDriver).toBeVisible({ timeout: 20_000 })
     await expect(noDriver).toContainText(cliente)
     await expect(noDriver).not.toContainText(`Prato ${marca}`)
-    await expect(botao(noDriver, `Marcar ${cliente} como montado`)).toHaveCount(0)
-    // bags aparece, mas só de leitura: quem conta é a cozinha, ao fechar
-    await expect(noDriver.getByLabel(`Bags de ${cliente}`)).toHaveCount(0)
+    await expect(botao(noDriver, `Marcar ${cliente} como montado`)).toBeVisible()
+    await expect(noDriver.getByLabel(`Bags de ${cliente}`)).toBeVisible()
 
     // a visão mora na URL — imprimir a folha do driver é mandar um link
     await expect(page).toHaveURL(/visao=driver/)
@@ -160,7 +169,7 @@ test.describe('montagem e bags', () => {
 
   test('gelo é conferência separada de montado', async ({ page }) => {
     await entrar(page)
-    const linha = await abrirFolha(page)
+    const linha = await abrirFolha(page, 'driver')
 
     await botao(linha, `Marcar gelo de ${cliente}`).click()
     await expect(botao(linha, `Desmarcar gelo de ${cliente}`))
@@ -170,7 +179,7 @@ test.describe('montagem e bags', () => {
       .toBeVisible()
 
     await page.reload()
-    const depois = await abrirFolha(page)
+    const depois = await abrirFolha(page, 'driver')
     await expect(botao(depois, `Desmarcar gelo de ${cliente}`))
       .toBeVisible({ timeout: 20_000 })
   })
@@ -180,7 +189,7 @@ test.describe('montagem e bags', () => {
     await abrirBags(page)
     const antes = Number(await naRua(page).innerText())
 
-    const linha = await abrirFolha(page)
+    const linha = await abrirFolha(page, 'driver')
     await botao(linha, `Marcar ${cliente} como montado`).click()
     await expect(botao(linha, `Desmarcar ${cliente} como montado`))
       .toBeVisible({ timeout: 20_000 })
@@ -201,7 +210,7 @@ test.describe('montagem e bags', () => {
     const antes = Number(await naRua(page).innerText())
 
     // --- monta: o envio entra junto (§6.7), no bag_qty do pedido (1)
-    const linha = await abrirFolha(page)
+    const linha = await abrirFolha(page, 'driver')
     await botao(linha, `Marcar ${cliente} como montado`).click()
     await expect(botao(linha, `Desmarcar ${cliente} como montado`))
       .toBeVisible({ timeout: 20_000 })
@@ -212,7 +221,7 @@ test.describe('montagem e bags', () => {
     await expect(item).toContainText('1 bag')
 
     // --- corrige: fecharam a sacola e foram 2 bags, não 1
-    const folha = await abrirFolha(page)
+    const folha = await abrirFolha(page, 'driver')
     const campo = folha.getByLabel(`Bags de ${cliente}`)
     await campo.fill('2')
     // esperar a gravação antes de navegar — sair no meio perderia o número.
@@ -248,7 +257,7 @@ test.describe('montagem e bags', () => {
    *  explicação, que na conferência de domingo vira "o sistema travou". */
   test('recusa de desmarcar chega na tela, com o que fazer', async ({ page }) => {
     await entrar(page)
-    const linha = await abrirFolha(page)
+    const linha = await abrirFolha(page, 'driver')
 
     await botao(linha, `Desmarcar ${cliente} como montado`).click()
 

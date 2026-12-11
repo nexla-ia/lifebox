@@ -9,6 +9,7 @@ import {
   fetchBags, fetchMontagem, marcarGelo, marcarMontado, ordenarEntrega,
   type ParadaMontagem, type PratoMontagem, type SaldoBag,
 } from './api'
+import { dataDoDia } from '../../lib/datas'
 
 /* Tela 9.9 · Montagem de domingo. Ref: protótipo 11a e 11f.
  *
@@ -95,7 +96,7 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
         <h1 className="text-base font-bold text-brand">Montagem de domingo</h1>
         <span className="bg-surface border border-line rounded-lg px-3 py-1 text-[12.5px] text-ink-2">
           <strong className="text-brand">{iso.replace(/^\d+-/, '')}</strong>
-          {' · entrega dom '}{new Date(entrega).toLocaleDateString('pt-BR')}
+          {' · entrega dom '}{dataDoDia(entrega)}
         </span>
 
         <div className="flex rounded-lg border border-line overflow-hidden">
@@ -127,7 +128,7 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
         </strong>
         <span className="text-[12px]">
           {' — '}{iso.replace(/^\d+-/, '')}, entrega dom{' '}
-          {new Date(entrega).toLocaleDateString('pt-BR')}
+          {dataDoDia(entrega)}
         </span>
       </div>
 
@@ -185,9 +186,8 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
           <p className="text-[11.5px] text-ink-muted print:hidden">
             {visao === 'cozinha' ? (
               <>
-                Marcar <strong className="text-ink-2">Montado</strong> registra o envio das
-                bags no controle. A coluna <strong className="text-late-text">Coletar</strong>{' '}
-                vem da lista priorizada em Bags. Tamanho{' '}
+                A folha da cozinha traz o pedido e as notas do pedido; bags e endereço
+                ficam na folha do driver. Tamanho{' '}
                 <strong className="text-late-text">Large</strong> e{' '}
                 <strong className="text-ink">Small</strong>; num pedido que mistura, o{' '}
                 <strong className="text-leaf">brasileiro</strong> sai em verde.
@@ -195,8 +195,10 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
             ) : (
               <>
                 A folha do driver não traz o pedido — só o que é preciso para entregar.
-                Arraste as linhas para pôr na ordem do trajeto; a ordem vale para as duas
-                folhas e fica salva.
+                Marcar <strong className="text-ink-2">Montado</strong> registra o envio das
+                bags no controle; a coluna <strong className="text-late-text">Coletar</strong>{' '}
+                vem da lista priorizada em Bags. Arraste as linhas para pôr na ordem do
+                trajeto; a ordem vale para as duas folhas e fica salva.
               </>
             )}
           </p>
@@ -254,18 +256,23 @@ function Tabela({
           <tr className="bg-surface-alt text-[10px] uppercase tracking-wide text-ink-muted">
             <th className="w-8 text-center font-semibold py-2">#</th>
             <th className="text-left font-semibold px-3 min-w-44">Cliente</th>
-            {!pickup && <th className="text-left font-semibold px-3 min-w-40">Endereço</th>}
+            {/* Pedido da cliente, 11/12/2026: a folha da COZINHA é cliente,
+                pedido e notas do pedido; endereço e tudo de bag (Montado,
+                Bags, Gelo, Coletar) moram na do DRIVER. */}
+            {visao === 'driver' && !pickup && (
+              <th className="text-left font-semibold px-3 min-w-40">Endereço</th>
+            )}
             {visao === 'cozinha' && (
               <th className="text-left font-semibold px-3 min-w-72">Pedido</th>
             )}
-            {visao === 'cozinha' && <th className="w-16 text-center font-semibold">Montado</th>}
-            {!pickup && <th className="w-14 text-center font-semibold">Bags</th>}
-            {visao === 'cozinha' && <th className="w-12 text-center font-semibold">Gelo</th>}
-            {visao === 'cozinha' && !pickup && (
+            {visao === 'driver' && <th className="w-16 text-center font-semibold">Montado</th>}
+            {visao === 'driver' && !pickup && <th className="w-14 text-center font-semibold">Bags</th>}
+            {visao === 'driver' && <th className="w-12 text-center font-semibold">Gelo</th>}
+            {visao === 'driver' && !pickup && (
               <th className="w-16 text-center font-semibold">Coletar</th>
             )}
             <th className="text-left font-semibold px-3 min-w-36">
-              {visao === 'driver' ? 'Notas de entrega' : 'Notas'}
+              {visao === 'driver' ? 'Notas de entrega' : 'Notas do pedido'}
             </th>
           </tr>
         </thead>
@@ -382,7 +389,7 @@ function Linha({
         </div>
       </td>
 
-      {!pickup && (
+      {visao === 'driver' && !pickup && (
         <td className="px-3 py-2 text-ink-2 align-top">
           <div>{p.endereco ?? '—'}</div>
           <div className="text-[11px] text-ink-muted">{p.cidade ?? ''}</div>
@@ -410,7 +417,7 @@ function Linha({
         </td>
       )}
 
-      {visao === 'cozinha' && (
+      {visao === 'driver' && (
         <td className="text-center py-2 align-top">
           <button onClick={alternarMontado} disabled={ocupado}
             aria-label={`${p.montado ? 'Desmarcar' : 'Marcar'} ${p.cliente} como montado`}
@@ -421,10 +428,9 @@ function Linha({
         </td>
       )}
 
-      {!pickup && (
+      {visao === 'driver' && !pickup && (
         <td className="text-center py-2 align-top">
-          {visao === 'cozinha' ? (
-            <input
+          <input
               aria-label={`Bags de ${p.cliente}`}
               value={bags}
               disabled={salvandoBags}
@@ -437,15 +443,10 @@ function Linha({
                   ? 'border-brand bg-leaf-bg text-brand'
                   : 'border-line-strong bg-surface-alt focus:border-brand'}`}
             />
-          ) : (
-            /* O driver LÊ quantas bags leva; quem altera é a cozinha, que é
-               quem conta na hora de fechar a sacola. */
-            <span className="tnum font-bold text-ink">{p.bag_qty}</span>
-          )}
         </td>
       )}
 
-      {visao === 'cozinha' && (
+      {visao === 'driver' && (
         <td className="text-center py-2 align-top">
           <button
             onClick={async () => {
@@ -461,7 +462,7 @@ function Linha({
         </td>
       )}
 
-      {visao === 'cozinha' && !pickup && (
+      {visao === 'driver' && !pickup && (
         <td className={`text-center py-2 font-bold tnum align-top ${
           coletar ? 'text-late-text' : 'text-line-strong'}`}>
           {coletar || '—'}
@@ -469,7 +470,9 @@ function Linha({
       )}
 
       <td className="px-3 py-2 text-[11.5px] text-ink-3 leading-snug align-top">
-        {p.delivery_notes && <div>🚚 {p.delivery_notes}</div>}
+        {/* nota de ENTREGA é do driver; a cozinha não precisa dela
+            (11/12/2026) */}
+        {visao === 'driver' && p.delivery_notes && <div>🚚 {p.delivery_notes}</div>}
         {/* nota de escritório é recado interno de montagem — não vai na folha
             do carro, que a pessoa lê na porta do cliente */}
         {visao === 'cozinha' && p.office_notes && (
@@ -480,7 +483,7 @@ function Linha({
         {visao === 'cozinha' && p.observacao && (
           <div className="text-ink-2 font-semibold">📝 {p.observacao}</div>
         )}
-        {!p.delivery_notes && (visao === 'driver' || (!p.office_notes && !p.observacao)) && '—'}
+        {(visao === 'driver' ? !p.delivery_notes : !p.office_notes && !p.observacao) && '—'}
       </td>
     </tr>
   )

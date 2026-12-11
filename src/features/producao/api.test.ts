@@ -80,4 +80,26 @@ describe('agrupar', () => {
     const [g] = agrupar([l('Moqueca', 'classico', 'S', 3), l('Moqueca', 'classico', 'L', 2)], TAM)
     expect(Object.keys(g.totais)).toEqual(['S', 'L'])
   })
+
+  // a folha segue a arrumação da planilha da cozinha, e não a ordem em que as
+  // linhas chegaram do banco — senão muda de uma impressão para a outra
+  it('blocos na ordem clássico, breakfast, brasileiro', () => {
+    const gs = agrupar([
+      l('Picadinho', 'brasileiro', 'S', 1),
+      l('Bolo', 'breakfast', 'S', 1),
+      l('Moqueca', 'classico', 'S', 1),
+    ], TAM)
+    expect(gs.map((g) => g.categoria)).toEqual(['classico', 'breakfast', 'brasileiro'])
+  })
+
+  it('leva a cor da proteína até a linha do prato; sem cor, sem proteína', () => {
+    const [g] = agrupar([
+      { ...l('Frango X', 'classico', 'S', 2), protein_label: 'Frango', protein_color: '#FFF2CC', protein_position: 1 },
+      { ...l('Frango X', 'classico', 'L', 1), protein_label: 'Frango', protein_color: '#FFF2CC', protein_position: 1 },
+      { ...l('Kibe', 'classico', 'S', 1), protein_label: 'Vegetariano', protein_color: null },
+    ], TAM)
+    expect(g.itens.find((i) => i.prato === 'Frango X')!.proteina)
+      .toEqual({ label: 'Frango', cor: '#FFF2CC', posicao: 1 })
+    expect(g.itens.find((i) => i.prato === 'Kibe')!.proteina).toBeNull()
+  })
 })

@@ -149,11 +149,17 @@ export function etiquetasMarmitas(linhas: LinhaEtiqueta[]): EtiquetaMarmita[] {
   const saida: EtiquetaMarmita[] = []
   for (const l of ordenadas) {
     const cat = l.category ?? 'classico'
+    const campos = camposNutricao(l)
+    // Breakfast SEM nutrição cadastrada não leva etiqueta (pedido da cliente,
+    // 11/12/2026): sem a faixa e sem instrução de aquecer, a etiqueta só
+    // repetiria o nome que já está na embalagem. Refeição continua levando —
+    // ela tem o "Heating instructions".
+    if (cat === 'breakfast' && campos.length === 0) continue
     const e: EtiquetaMarmita = {
       prato: l.dish_name,
       categoria: CATEGORIA[cat] ?? cat,
       size: l.size_code,
-      campos: camposNutricao(l),
+      campos,
       aquecer: cat !== 'breakfast',
     }
     for (let i = 0; i < l.qty; i++) saida.push(e)

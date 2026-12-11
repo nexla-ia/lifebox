@@ -192,7 +192,8 @@ test.describe('perfil Operação · as ações do dia', () => {
 
   test('marca Montado na folha, e a bag sai do estoque', async ({ page }) => {
     await entrar(page)
-    await page.goto('/montagem')
+    // Montado mora na folha do driver desde 11/12/2026
+    await page.goto('/montagem?visao=driver')
     await expect(page.getByRole('heading', { name: 'Montagem de domingo' }))
       .toBeVisible({ timeout: 20_000 })
 

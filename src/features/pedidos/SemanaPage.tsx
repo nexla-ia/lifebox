@@ -8,6 +8,7 @@ import { DetalhePedido } from './DetalhePedido'
 import { FichaPedido } from './FichaPedido'
 import { PainelSemana } from './PainelSemana'
 import type { DetalhePedido as Ficha } from './semanaApi'
+import { dataDoDia } from '../../lib/datas'
 
 /* Tela 9.1 · Semana. Ref: protótipo 10a e 9a.
  *
@@ -90,8 +91,8 @@ export function SemanaPage() {
         <span className="bg-surface border border-line rounded-lg px-3 py-1 text-[12.5px] text-ink-2">
           <strong className="text-brand">{data.semana.iso_code.replace(/^\d+-/, '')}</strong>
           {' · '}
-          {new Date(data.semana.starts_on).toLocaleDateString('pt-BR')} a{' '}
-          {new Date(data.semana.ends_on).toLocaleDateString('pt-BR')}
+          {dataDoDia(data.semana.starts_on)} a{' '}
+          {dataDoDia(data.semana.ends_on)}
         </span>
         <span className={`rounded-full px-3 py-1 text-[12px] font-semibold border ${
           data.passouCutoff

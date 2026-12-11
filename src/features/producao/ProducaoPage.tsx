@@ -6,8 +6,9 @@ import { useQuery } from '../../lib/useQuery'
 import { EmptyState, ErrorState, Loading } from '../../ui/states'
 import {
   agrupar, fetchMatriz, fetchProducao, fetchSemanaCorrente,
-  type CelulaMatriz, type Producao,
+  type CelulaMatriz, type Producao, type Proteina,
 } from './api'
+import { dataDoDia } from '../../lib/datas'
 
 /* Tela 9.3 · Produção da cozinha. Ref: protótipo 3a, 3b, 3c, 3d.
  *
@@ -69,6 +70,14 @@ const ehBrasileiro = (categoria: string) => categoria === 'brasileiro'
  * dá para enxergar de relance, que é como a folha é usada. */
 const LINHA_BR = 'bg-leaf-bg'
 
+/* Fundo da linha pela PROTEÍNA (pedido da cliente, 11/12/2026), como na
+ * planilha da cozinha: frango amarelo, carne azul, mar verde, peru rosa,
+ * porco laranja. A cor é cadastro (Catálogo › Proteínas), não código.
+ * O Menu Brasileiro fica com o verde dele — é a convenção da Montagem, e a
+ * planilha dela também não pinta o brasileiro por proteína. */
+const fundoProteina = (categoria: string, p: Proteina | null) =>
+  !ehBrasileiro(categoria) && p ? { backgroundColor: p.cor } : undefined
+
 export function ProducaoPage() {
   const { profile } = useAuth()
   const ehCozinha = profile?.role === 'cozinha'
@@ -91,7 +100,15 @@ export function ProducaoPage() {
   }
 
   return (
-    <div className={`p-5 flex flex-col gap-4 ${ehCozinha ? 'bg-white min-h-screen' : ''}`}>
+    <div className={`p-5 print:p-0 flex flex-col gap-4 print:gap-2 ${ehCozinha ? 'bg-white min-h-screen' : ''}`}>
+      {/* O cabeçalho da tela não vai para o papel (botões), e com ele ia
+          embora a semana: a folha saía sem dizer de que semana era. */}
+      <h1 className="hidden print:block text-[13pt] font-extrabold text-black">
+        PRODUÇÃO {s.iso_code.replace(/^\d+-/, '')}
+        <span className="font-semibold text-[10pt]">
+          {' · entrega domingo '}{dataDoDia(s.ends_on)}
+        </span>
+      </h1>
       <header className="flex items-center gap-3 flex-wrap print:hidden">
         <h1 className={ehCozinha
           ? 'text-[26px] font-extrabold text-black tracking-tight'
@@ -102,12 +119,12 @@ export function ProducaoPage() {
           <span className="bg-surface border border-line rounded-lg px-3 py-1 text-[12.5px] text-ink-2">
             <strong className="text-brand">{s.iso_code.replace(/^\d+-/, '')}</strong>
             {' · entrega dom '}
-            {new Date(s.ends_on).toLocaleDateString('pt-BR')}
+            {dataDoDia(s.ends_on)}
           </span>
         )}
         {ehCozinha && (
           <span className="text-[14px] text-black/70">
-            entrega domingo {new Date(s.ends_on).toLocaleDateString('pt-BR')}
+            entrega domingo {dataDoDia(s.ends_on)}
           </span>
         )}
 
@@ -206,31 +223,56 @@ function Agregada({ weekId, ehCozinha, iso }: {
         </button>
       </div>
 
-      {/* §6.8: restrições e alergias no topo da folha, antes de qualquer número */}
-      {data.notas.length > 0 && <Notas notas={data.notas} ehCozinha={ehCozinha} />}
+      {/* §6.8 pedia as restrições no topo da folha. A cliente tirou
+          (11/12/2026): são notas do ESCRITÓRIO — o que a pessoa não come, para
+          a equipe escolher os pratos por ela —, e na folha da bancada só
+          ocupavam espaço. Ficam na tela de quem monta o pedido; não vão para
+          o papel nem para o perfil Cozinha. */}
+      {data.notas.length > 0 && !ehCozinha && (
+        <div className="print:hidden"><Notas notas={data.notas} ehCozinha={false} /></div>
+      )}
 
       {/* §4: pedido lançado depois de quinta muda a contagem já impressa */}
       {recontagem.length > 0 && (
-        <div className={ehCozinha
+        <div className={`print:hidden ${ehCozinha
           ? 'bg-warn-bg border-2 border-warn-strong rounded-lg px-4 py-2.5 text-[14px] font-semibold text-warn'
-          : 'bg-warn-bg border border-warn-line rounded-lg px-4 py-2.5 text-[12.5px] text-warn'}>
+          : 'bg-warn-bg border border-warn-line rounded-lg px-4 py-2.5 text-[12.5px] text-warn'}`}>
           ⏰ <strong>Recontagem pós-cutoff.</strong> Entraram pedidos depois da contagem de
           quinta: {recontagem.map((l) => `${l.dish_name_pt} (${l.size_code}) +${l.qty_post_cutoff}`)
             .join(' · ')}. Reimprima a folha.
         </div>
       )}
+      {/* No papel, uma linha só. A lista prato a prato chegou a ocupar um
+          quarto da página (medido em 11/12/2026) e empurrava a folha para
+          duas; os números impressos JÁ somam esses pedidos, então a lista
+          serve a quem compara com uma folha antiga — e isso se faz na tela. */}
+      {recontagem.length > 0 && (
+        <p className="hidden print:block text-[9pt] font-semibold text-black">
+          ⏰ Esta folha já inclui {recontagem.reduce((n, l) => n + (l.qty_post_cutoff ?? 0), 0)} itens
+          lançados depois do cutoff.
+        </p>
+      )}
 
-      <div className="grid md:grid-cols-3 gap-3 items-start">
+      {/* UMA FOLHA (pedido da cliente, 11/12/2026). No papel a largura cai
+          abaixo do `md`, e os três blocos saíam um embaixo do outro, com as
+          linhas altas da tela: duas páginas. Impresso, o clássico ocupa a
+          largura toda e breakfast e brasileiro vão lado a lado embaixo — a
+          arrumação da planilha dela —, com linha compacta. */}
+      <div className="grid md:grid-cols-3 print:grid-cols-2 gap-3 print:gap-2 items-start">
         {grupos.map((g) => (
-          <Bloco key={g.categoria} titulo={CATEGORIAS[g.categoria] ?? g.categoria}
-            grupo={g} tamanhos={tamanhos} ehCozinha={ehCozinha} />
+          <div key={g.categoria}
+            className={g.categoria === 'classico' ? 'print:col-span-2' : ''}>
+            <Bloco titulo={CATEGORIAS[g.categoria] ?? g.categoria}
+              grupo={g} tamanhos={tamanhos} ehCozinha={ehCozinha} />
+          </div>
         ))}
       </div>
 
       {/* A legenda vai JUNTO, e também no papel: a folha impressa sai da mão de
           quem conhece a convenção e vai parar na bancada. Sem ela a cor vira
           enfeite — ou pior, cada um inventa um significado. */}
-      <p className={`text-[11.5px] flex gap-3 flex-wrap ${
+      <LegendaProteinas grupos={grupos} ehCozinha={ehCozinha} />
+      <p className={`text-[11.5px] print:text-[8.5pt] flex gap-3 flex-wrap ${
         ehCozinha ? 'text-black/70' : 'text-ink-muted'}`}>
         <span><strong className="text-late-text">Large</strong> alaranjado</span>
         <span><strong className={ehCozinha ? 'text-black' : 'text-ink'}>Small</strong> preto</span>
@@ -238,7 +280,7 @@ function Agregada({ weekId, ehCozinha, iso }: {
         <span className="print:hidden">— as mesmas cores da folha de Montagem.</span>
       </p>
 
-      <p className={`text-[11.5px] ${ehCozinha ? 'text-black/60' : 'text-ink-muted'}`}>
+      <p className={`text-[11.5px] print:hidden ${ehCozinha ? 'text-black/60' : 'text-ink-muted'}`}>
         Detox e sucos não entram na folha — saem do estoque, não da produção.
       </p>
     </>
@@ -256,7 +298,7 @@ function Bloco({
   if (ehCozinha) {
     return (
       <div className="border-2 border-black rounded-lg overflow-hidden break-inside-avoid">
-        <div className={`flex justify-between items-center px-3.5 py-2.5 ${
+        <div className={`flex justify-between items-center px-3.5 py-2.5 print:py-1 ${
           ehBrasileiro(grupo.categoria) ? 'bg-leaf' : 'bg-black'}`}>
           <span className="text-[14px] font-extrabold tracking-wide text-white uppercase">{titulo}</span>
           <span className="text-[12px] font-bold text-lime">{grupo.total}</span>
@@ -273,31 +315,32 @@ function Bloco({
           </thead>
           <tbody>
             {grupo.itens.map((i) => (
-              <tr key={i.prato} className={ehBrasileiro(grupo.categoria) ? LINHA_BR : ''}>
-                <td className={`px-3 py-2 border-b border-black/25 text-[14.5px] font-semibold leading-tight ${
+              <tr key={i.prato} className={ehBrasileiro(grupo.categoria) ? LINHA_BR : ''}
+                style={fundoProteina(grupo.categoria, i.proteina)}>
+                <td className={`px-3 py-2 print:py-0.5 border-b border-black/25 text-[14.5px] print:text-[9.5pt] font-semibold leading-tight ${
                   ehBrasileiro(grupo.categoria) ? 'text-leaf' : 'text-black'}`}>
                   {i.prato}
                 </td>
                 {tamanhos.map((t) => (
-                  <td key={t} className={`text-center py-2 border-b border-black/25 text-[17px] font-extrabold tnum ${
+                  <td key={t} className={`text-center py-2 print:py-0.5 border-b border-black/25 text-[17px] print:text-[11pt] font-extrabold tnum ${
                     (i.porTamanho[t] ?? 0) === 0 ? 'text-black/30' : corDoTamanho(t)}`}>
                     {i.porTamanho[t] ?? 0}
                   </td>
                 ))}
-                <td className="text-center py-2 border-b border-black/25 text-[17px] font-extrabold text-black bg-black/[0.06] tnum">
+                <td className="text-center py-2 print:py-0.5 border-b border-black/25 text-[17px] print:text-[11pt] font-extrabold text-black bg-black/[0.06] tnum">
                   {i.total}
                 </td>
               </tr>
             ))}
             <tr>
-              <td className="px-3 py-2 text-[13px] font-extrabold text-black bg-black/10">TOTAL</td>
+              <td className="px-3 py-2 print:py-0.5 text-[13px] print:text-[9pt] font-extrabold text-black bg-black/10">TOTAL</td>
               {tamanhos.map((t) => (
-                <td key={t} className={`text-center py-2 text-[17px] font-extrabold bg-black/10 tnum ${
+                <td key={t} className={`text-center py-2 print:py-0.5 text-[17px] print:text-[11pt] font-extrabold bg-black/10 tnum ${
                   corDoTamanho(t)}`}>
                   {grupo.totais[t] ?? 0}
                 </td>
               ))}
-              <td className="text-center py-2 text-[17px] font-extrabold text-black bg-black/10 tnum">{grupo.total}</td>
+              <td className="text-center py-2 print:py-0.5 text-[17px] print:text-[11pt] font-extrabold text-black bg-black/10 tnum">{grupo.total}</td>
             </tr>
           </tbody>
         </table>
@@ -307,7 +350,7 @@ function Bloco({
 
   return (
     <div className="bg-surface border border-line rounded-xl overflow-hidden break-inside-avoid">
-      <div className={`flex justify-between items-center px-3.5 py-2.5 border-b border-line ${
+      <div className={`flex justify-between items-center px-3.5 py-2.5 print:py-1 border-b border-line ${
         ehBrasileiro(grupo.categoria) ? 'bg-leaf-bg border-leaf-line' : 'bg-surface-alt'}`}>
         <span className={`text-[13.5px] font-bold ${
           ehBrasileiro(grupo.categoria) ? 'text-leaf' : 'text-brand'}`}>{titulo}</span>
@@ -315,7 +358,7 @@ function Bloco({
           {tamanhos.map((t) => `${t} ${grupo.totais[t] ?? 0}`).join(' · ')}
         </span>
       </div>
-      <table className="w-full text-[12.5px]">
+      <table className="w-full text-[12.5px] print:text-[9.5pt]">
         <thead>
           <tr className="text-[10px] uppercase tracking-wide text-ink-muted">
             <th className="text-left font-semibold px-3 py-1.5 border-b border-line-soft">Prato</th>
@@ -328,24 +371,25 @@ function Bloco({
         <tbody>
           {grupo.itens.map((i) => (
             <tr key={i.prato} className={`hover:bg-cream/60 ${
-              ehBrasileiro(grupo.categoria) ? LINHA_BR : ''}`}>
-              <td className={`px-3 py-1.5 border-b border-line-soft ${
+              ehBrasileiro(grupo.categoria) ? LINHA_BR : ''}`}
+              style={fundoProteina(grupo.categoria, i.proteina)}>
+              <td className={`px-3 py-1.5 print:py-0.5 border-b border-line-soft ${
                 ehBrasileiro(grupo.categoria) ? 'text-leaf font-semibold' : 'text-ink'}`}>
                 {i.prato}
               </td>
               {tamanhos.map((t) => (
-                <td key={t} className={`text-center py-1.5 border-b border-line-soft tnum font-semibold ${
+                <td key={t} className={`text-center py-1.5 print:py-0.5 border-b border-line-soft tnum font-semibold ${
                   (i.porTamanho[t] ?? 0) === 0 ? 'text-line-strong' : corDoTamanho(t)}`}>
                   {i.porTamanho[t] ?? 0}
                 </td>
               ))}
-              <td className="text-center py-1.5 border-b border-line-soft font-bold text-brand tnum">
+              <td className="text-center py-1.5 print:py-0.5 border-b border-line-soft font-bold text-brand tnum">
                 {i.total}
               </td>
             </tr>
           ))}
           <tr className="bg-surface-alt">
-            <td className="px-3 py-1.5 font-bold text-brand">Total</td>
+            <td className="px-3 py-1.5 print:py-0.5 font-bold text-brand">Total</td>
             {tamanhos.map((t) => (
               <td key={t} className="text-center py-1.5 font-bold text-brand tnum">{grupo.totais[t] ?? 0}</td>
             ))}
@@ -357,20 +401,46 @@ function Bloco({
   )
 }
 
+/** Legenda das proteínas QUE ESTÃO na folha, na ordem do cadastro. Sem ela a
+ *  cor vira enfeite — e a folha impressa vai parar na mão de quem não sabe a
+ *  convenção. */
+function LegendaProteinas({
+  grupos, ehCozinha,
+}: { grupos: ReturnType<typeof agrupar>; ehCozinha: boolean }) {
+  const vistas = new Map<string, Proteina>()
+  for (const g of grupos) {
+    if (ehBrasileiro(g.categoria)) continue
+    for (const i of g.itens) if (i.proteina) vistas.set(i.proteina.label, i.proteina)
+  }
+  const lista = [...vistas.values()].sort((a, b) => a.posicao - b.posicao)
+  if (lista.length === 0) return null
+  return (
+    <p className={`text-[11.5px] print:text-[8.5pt] flex gap-2 flex-wrap items-center ${
+      ehCozinha ? 'text-black' : 'text-ink-2'}`}>
+      {lista.map((p) => (
+        <span key={p.label} style={{ backgroundColor: p.cor }}
+          className="border border-black/20 rounded px-2 py-0.5 print:py-0">
+          {p.label}
+        </span>
+      ))}
+    </p>
+  )
+}
+
 function Notas({
   notas, ehCozinha,
 }: { notas: Producao['notas']; ehCozinha: boolean }) {
   return (
-    <div className={ehCozinha
+    <div className={`print:py-1 print:gap-x-3 print:gap-y-0 print:text-[9pt] ${ehCozinha
       ? 'border-2 border-black rounded-lg px-4 py-3 flex gap-4 flex-wrap items-baseline'
-      : 'bg-surface border-2 border-warn-strong rounded-xl px-4 py-3 flex gap-4 flex-wrap items-baseline'}>
+      : 'bg-surface border-2 border-warn-strong rounded-xl px-4 py-3 flex gap-4 flex-wrap items-baseline'}`}>
       <span className={ehCozinha
         ? 'text-[12px] font-extrabold tracking-wide text-black'
         : 'text-[11px] font-bold uppercase tracking-wide text-warn'}>
         🔪 KITCHEN NOTES
       </span>
       {notas.map((n) => (
-        <span key={n.order_id} className={ehCozinha ? 'text-[14.5px] text-black' : 'text-[13px] text-ink'}>
+        <span key={n.order_id} className={`print:text-[9pt] ${ehCozinha ? 'text-[14.5px] text-black' : 'text-[13px] text-ink'}`}>
           <strong>{n.customer_label}</strong> — {n.kitchen_notes}
         </span>
       ))}

@@ -16,6 +16,7 @@ import { Aviso, BotaoPrincipal, Voltar } from './ui'
 export function PassoRevisao({
   t, lang, catalogo, dados, escolha, itens, semanaIso, entrega,
   onEditar, onConfirmar, confirmando, erro, onVoltar, temEtapaBreakfast,
+  cupom, setCupom,
 }: {
   t: Textos; lang: Idioma; catalogo: CatalogoLink
   dados: DadosCliente; escolha: Escolha; itens: ItemPedido[]
@@ -27,18 +28,34 @@ export function PassoRevisao({
   onVoltar: () => void
   /** o "Editar" dos breakfasts só existe quando existe a etapa */
   temEtapaBreakfast: boolean
+  /** cupom APLICADO — mora no LinkPage porque vai junto no fechamento */
+  cupom: string
+  setCupom: (c: string) => void
 }) {
   const [preco, setPreco] = useState<Preco | null>(null)
   const [erroPreco, setErroPreco] = useState<string | null>(null)
+  const [cupomDigitado, setCupomDigitado] = useState('')
+  const [erroCupom, setErroCupom] = useState<string | null>(null)
+  const [aplicando, setAplicando] = useState(false)
+
+  const pedidoParaPreco = {
+    kind: escolha.kind, plan_id: escolha.plan_id, size_id: escolha.size_id,
+    fulfillment: dados.fulfillment, items: itens,
+  }
 
   useEffect(() => {
     let cancelado = false
     setErroPreco(null)
-    void precificarLink({
-      kind: escolha.kind, plan_id: escolha.plan_id, size_id: escolha.size_id,
-      fulfillment: dados.fulfillment, items: itens,
-    }).then(({ data, error }) => {
+    void precificarLink({ ...pedidoParaPreco, coupon_code: cupom || undefined })
+    .then(({ data, error }) => {
       if (cancelado) return
+      // O cupom pode ter sido desligado entre aplicar e voltar à revisão:
+      // tira ele e recalcula sem, em vez de travar o pedido inteiro.
+      if (error?.code === ERRO.cupomInvalido) {
+        setCupom('')
+        setErroCupom(t.cupomInvalido)
+        return
+      }
       if (error || !data) {
         // A mensagem do banco explica o caso real ("só pode ser vendido com um
         // plano"), e genérico aqui seria pior. A exceção é LB424: ali a
@@ -56,7 +73,26 @@ export function PassoRevisao({
     return () => { cancelado = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(itens), escolha.kind, escolha.plan_id, escolha.size_id,
-      dados.fulfillment])
+      dados.fulfillment, cupom])
+
+  /** Confere o código no servidor ANTES de aceitá-lo: código errado vira
+   *  aviso ao lado do campo, e o preço na tela continua o de antes. */
+  async function aplicarCupom() {
+    const codigo = cupomDigitado.trim().toUpperCase()
+    if (!codigo) return
+    setAplicando(true)
+    setErroCupom(null)
+    const { data, error } = await precificarLink({ ...pedidoParaPreco, coupon_code: codigo })
+    setAplicando(false)
+    if (error || !data) {
+      setErroCupom(error?.code === ERRO.cupomInvalido
+        ? t.cupomInvalido : error?.message ?? t.erroGenerico)
+      return
+    }
+    setPreco(data)
+    setCupom(codigo)
+    setCupomDigitado('')
+  }
 
   const plano = catalogo.plans.find((p) => p.id === escolha.plan_id)
   const tamanho = catalogo.sizes.find((s) => s.id === escolha.size_id)
@@ -185,6 +221,41 @@ export function PassoRevisao({
         )}
       </Bloco>
 
+      {/* Cupom (pedido da cliente, 10/12/2026): o desconto é do servidor,
+          como todo o resto do preço (§2). A tela só manda o código. */}
+      <section className="bg-surface border border-line rounded-xl px-4 py-3 flex flex-col gap-2">
+        <h2 className="text-[11px] uppercase tracking-wide text-ink-muted font-semibold">
+          {t.cupomTitulo}
+        </h2>
+        {cupom ? (
+          <div className="flex items-center justify-between gap-2 text-[12.5px]">
+            <span className="text-ok font-semibold">✓ {cupom} {t.cupomAplicado}</span>
+            <button onClick={() => { setCupom(''); setErroCupom(null) }}
+              className="text-[11.5px] text-brand-mid hover:underline acao-toque">
+              {t.cupomTirar}
+            </button>
+          </div>
+        ) : (
+          <form className="flex gap-2"
+            onSubmit={(e) => { e.preventDefault(); void aplicarCupom() }}>
+            <input value={cupomDigitado} aria-label={t.cupomCampo} placeholder={t.cupomCampo}
+              autoCapitalize="characters" autoComplete="off" maxLength={30}
+              onChange={(e) => {
+                setCupomDigitado(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))
+                setErroCupom(null)
+              }}
+              className="flex-1 min-w-0 border border-line rounded-lg px-3 py-2
+                         text-[16px] md:text-[13px] uppercase" />
+            <button type="submit" disabled={!cupomDigitado.trim() || aplicando}
+              className="border border-brand text-brand rounded-lg px-4 py-2 text-[13px]
+                         font-semibold disabled:opacity-40">
+              {t.cupomAplicar}
+            </button>
+          </form>
+        )}
+        {erroCupom && <p role="alert" className="text-[12px] text-late-text">{erroCupom}</p>}
+      </section>
+
       {erroPreco && <Aviso tom="danger">{erroPreco}</Aviso>}
 
       {preco && (
@@ -213,6 +284,11 @@ export function PassoRevisao({
           {linhasAddon.filter((l) => l.taxable).map((l, i) => (
             <Linha key={`t${i}`} rotulo={nomeAddon(l)} valor={money(l.unit_price_cents * l.qty)} />
           ))}
+
+          {(preco.discount_cents ?? 0) > 0 && (
+            <Linha rotulo={`${t.cupomLinha} ${preco.coupon_code ?? cupom}`} nota={t.cupomNota}
+              valor={`−${money(preco.discount_cents ?? 0)}`} />
+          )}
 
           <div className="border-t border-line-soft my-1" />
           <Linha rotulo={t.subtotal} valor={money(preco.taxable_cents)} />

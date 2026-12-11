@@ -116,6 +116,11 @@ export type Preco = {
   delivery_cents: number
   non_taxable_cents: number
   total_cents: number
+  /** cupom (migration 20261210140000): o desconto sai das refeições antes do
+   *  tax, então `taxable_cents` já vem líquido e o bruto vem à parte */
+  discount_cents?: number
+  coupon_code?: string | null
+  taxable_bruto_cents?: number
   // contagens que o servidor derivou dos itens — o front não soma nada (§2),
   // só mostra o que voltou
   meals_qty: number
@@ -145,6 +150,8 @@ export const ERRO = {
    *  nome de função e UUID — a tela troca o texto pelo código. */
   catalogoIncompleto: 'LB424',
   muitasTentativas: 'LB429',
+  /** cupom que não existe ou foi desligado */
+  cupomInvalido: 'LB425',
 } as const
 
 export type CodigoErro = (typeof ERRO)[keyof typeof ERRO] | 'desconhecido'
@@ -178,6 +185,7 @@ export const precificarLink = (p: {
   /** entra no cálculo: pick-up não cobra delivery (§6.6) */
   fulfillment: 'delivery' | 'pickup'
   items: ItemPedido[]
+  coupon_code?: string
 }) => rpc<Preco>('fn_link_precificar', { p })
 
 export const criarPedidoLink = (p: {
@@ -196,6 +204,7 @@ export const criarPedidoLink = (p: {
   plan_id?: string | null
   size_id?: string | null
   items: ItemPedido[]
+  coupon_code?: string
 }) =>
   rpc<{
     code: string

@@ -106,11 +106,15 @@ test.describe('produção', () => {
       expect(texto.charCodeAt(0)).toBe(0xfeff)
     })
 
-  test('kitchen notes aparecem no topo da folha', async ({ page }) => {
+  // notas do escritório (11/12/2026): na tela de quem monta o pedido, mas
+  // fora do papel — a folha da bancada não precisa delas
+  test('kitchen notes ficam na tela do escritório e fora da impressão', async ({ page }) => {
     await login(page, email!, senha!)
     await page.goto('/producao')
     await expect(page.getByText('KITCHEN NOTES')).toBeVisible({ timeout: 20_000 })
     await expect(page.getByText('Sem cebola em nenhum prato')).toBeVisible()
+    await page.emulateMedia({ media: 'print' })
+    await expect(page.getByText('KITCHEN NOTES')).toBeHidden()
   })
 
   test('adicionais não entram na folha — saem do estoque (§5.4)', async ({ page }) => {
@@ -148,15 +152,18 @@ test.describe('produção', () => {
       }
     })
 
-    test('vê a contagem e as restrições, sem valores', async ({ page }) => {
+    test('vê a contagem, sem valores e sem as notas do escritório', async ({ page }) => {
       await login(page, emailCozinha!, senhaCozinha!)
       // esperar a folha carregar antes de ler o texto, senão o assert pega
       // "Carregando a semana…" e falha sem haver bug
-      await expect(page.getByText('KITCHEN NOTES')).toBeVisible({ timeout: 20_000 })
+      await expect(page.getByRole('button', { name: 'Imprimir folha' })).toBeVisible({ timeout: 20_000 })
+      await expect(page.locator('.skeleton')).toHaveCount(0, { timeout: 20_000 })
+      await expect(page.getByText(`Prato ${marca}`).first()).toBeVisible({ timeout: 20_000 })
       const texto = await page.locator('main').innerText()
 
       expect(texto).toContain('PRODUÇÃO')
-      expect(texto).toContain('Sem cebola em nenhum prato')
+      // as restrições são do escritório (11/12/2026), não da bancada
+      expect(texto).not.toContain('KITCHEN NOTES')
       // sem valor nenhum na tela
       expect(texto, 'a Cozinha não pode ver preço').not.toMatch(/\$\d/)
     })

@@ -217,6 +217,7 @@ export async function criarFixturePedido(marca: string) {
  *  Esta função é o que o afterAll chama quando não há fixture para limpar. */
 export async function limparPorMarca(marca: string) {
   await limparPratos(marca)
+  await limparCupomTeste(marca)
   const r = await rest(`plans?select=id&name_pt=like.${encodeURIComponent(`%${marca}%`)}`)
   const planos = r ? ((await r.json()) as { id: string }[]) : []
   for (const p of planos) {
@@ -272,6 +273,11 @@ export async function limparSobrasDeTeste() {
     `dishes?select=name_pt&name_pt=match.${encodeURIComponent('^(Prato|Bkf) [0-9]{6}$')}`)) {
     const m = seis(d.name_pt); if (m) marcas.add(m)
   }
+  // cupom de teste ATIVO é desconto que qualquer um que adivinhe usa no link
+  for (const c of await ler(
+    `coupons?select=code&active=is.true&code=match.${encodeURIComponent('^ZZT[0-9]{6}$')}`)) {
+    const m = seis(c.code); if (m) marcas.add(m)
+  }
 
   for (const m of marcas) {
     console.warn(`[e2e] limpando sobra de rodada interrompida: marca ${m}`)
@@ -307,9 +313,17 @@ export async function criarPedidoDireto(
   breakfasts: number,
   kitchenNotes?: string,
   deliveryNotes?: string,
+  /** lança o breakfast ANTES da refeição — para provar que a folha ordena
+   *  pelo menu, e não pela ordem de entrada no pedido */
+  breakfastPrimeiro = false,
 ) {
   const c = await conectar()
   if (!c) return
+  const itens = [
+    { type: 'dish', dish_id: fx.pratoId, qty: refeicoes },
+    { type: 'dish', dish_id: fx.bkfId, qty: breakfasts },
+  ]
+  if (breakfastPrimeiro) itens.reverse()
   if (kitchenNotes || deliveryNotes) {
     await rest(`customers?id=eq.${fx.clienteId}`, {
       method: 'PATCH',
@@ -327,10 +341,7 @@ export async function criarPedidoDireto(
       p: {
         customer_id: fx.clienteId, week_id: fx.weekId, kind: 'plan',
         plan_id: fx.planoId, size_id: fx.sizeId, fulfillment: 'delivery',
-        items: [
-          { type: 'dish', dish_id: fx.pratoId, qty: refeicoes },
-          { type: 'dish', dish_id: fx.bkfId, qty: breakfasts },
-        ],
+        items: itens,
       },
     }),
   })
@@ -405,6 +416,32 @@ export async function limparPedidosECliente(telefone: string) {
                { method: 'DELETE', headers: { Prefer: 'return=minimal' } })
   }
   await limparClientes([telefone])
+}
+
+/** Cupom de teste: código `ZZT` + marca, que nenhuma campanha usa. */
+export const codigoCupomTeste = (marca: string) => `ZZT${marca}`
+
+export async function criarCupomTeste(marca: string, percentOff: number) {
+  const r = await rest('coupons', {
+    method: 'POST',
+    body: JSON.stringify({
+      code: codigoCupomTeste(marca), percent_off: percentOff,
+      description: 'e2e', active: true,
+    }),
+  })
+  if (r && !r.ok) throw new Error(`criarCupomTeste: ${r.status} ${await r.text()}`)
+}
+
+/** Apaga o cupom; se um pedido que não saiu ainda o prende pela FK, o
+ *  DELETE falha calado e o cupom ao menos deixa de valer. */
+export async function limparCupomTeste(marca: string) {
+  const code = encodeURIComponent(codigoCupomTeste(marca))
+  await rest(`coupons?code=eq.${code}`,
+             { method: 'DELETE', headers: { Prefer: 'return=minimal' } })
+  await rest(`coupons?code=eq.${code}`, {
+    method: 'PATCH', body: JSON.stringify({ active: false }),
+    headers: { Prefer: 'return=minimal' },
+  })
 }
 
 /** Adicional sem tax e sem delivery, como Suco e Detox (§5.4). Serve ao teste
@@ -556,6 +593,39 @@ export async function lerItensProducao(): Promise<number> {
   return linhas.reduce((s, l) => s + Number(l.qty ?? 0), 0)
 }
 
+/** Quantas etiquetas de marmita a semana corrente rende, pela regra da tela:
+ *  uma por marmita, menos o breakfast sem nutrição cadastrada (11/12/2026).
+ *  Linha de base do teste — a semana tem pedidos de verdade. */
+export async function lerEtiquetasMarmitas(): Promise<number> {
+  const c = await conectar()
+  if (!c) return 0
+  const h = { apikey: c.key, Authorization: `Bearer ${c.token}`, 'Content-Type': 'application/json' }
+  const w = await fetch(`${c.url}/rest/v1/rpc/fn_semana_atual`, { method: 'POST', headers: h, body: '{}' })
+  const weekId = (await w.json()) as string
+  const r = await fetch(`${c.url}/rest/v1/rpc/fn_etiquetas_marmitas`,
+    { method: 'POST', headers: h, body: JSON.stringify({ p_week: weekId }) })
+  if (!r.ok) throw new Error(`lerEtiquetasMarmitas: ${r.status} ${await r.text()}`)
+  const linhas = (await r.json()) as {
+    category: string | null; qty: number
+    calories: unknown; protein_g: unknown; carbs_g: unknown; fat_g: unknown
+  }[]
+  const vazio = (v: unknown) => v === null || v === undefined || v === ''
+  return linhas
+    .filter((l) => !(l.category === 'breakfast'
+      && [l.calories, l.protein_g, l.carbs_g, l.fat_g].every(vazio)))
+    .reduce((s, l) => s + Number(l.qty ?? 0), 0)
+}
+
+/** Nutrição de um prato de teste. Sai junto com o prato (`on delete cascade`). */
+export async function criarNutricaoTeste(dishId: string, sizeId: string, calories: number) {
+  const r = await rest('dish_nutrition', {
+    method: 'POST',
+    body: JSON.stringify({ dish_id: dishId, size_id: sizeId, calories }),
+    headers: { Prefer: 'return=minimal' },
+  })
+  if (r && !r.ok) throw new Error(`criarNutricaoTeste: ${r.status} ${await r.text()}`)
+}
+
 /** Zera o rate limit do link para um número.
  *
  *  O spec do link roda seis identificações com o mesmo telefone, que é
@@ -658,4 +728,12 @@ export async function marcarPago(orderId: string) {
   })
   const linhas = r ? ((await r.json()) as unknown[]) : []
   if (linhas.length !== 1) throw new Error(`marcarPago: ${linhas.length} linhas atualizadas`)
+}
+
+/** A semana que o link mostra agora, pela mesma função do anon. `aberto`
+ *  falso = passou do cutoff, e o link só mostra "encerrado". */
+export async function lerSemanaLink(): Promise<{ iso_code: string; aberto: boolean } | null> {
+  const r = await rest('rpc/fn_link_semana', { method: 'POST', body: '{}' })
+  if (!r?.ok) throw new Error(`fn_link_semana: ${r?.status} ${await r?.text()}`)
+  return r.json()
 }

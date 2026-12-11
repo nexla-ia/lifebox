@@ -69,8 +69,8 @@ begin
     values ('TESTE RLS','TEST RLS',10,5) returning id into v_p;
   insert into plan_prices (plan_id, size_id, base_price_cents)
     values (v_p, v_s, 12860);
-  insert into dishes (name_pt, name_en, category)
-    values ('Prato RLS','RLS Dish','classico') returning id into v_d;
+  insert into dishes (name_pt, name_en, category, protein_tag)
+    values ('Prato RLS','RLS Dish','classico','frango') returning id into v_d;
 
   insert into customers (first_name, last_name, phone_e164, street_address, city, kitchen_notes)
     values ('Cliente','Teste','+15550009999','Rua Teste 1','Boston','Sem cebola')
@@ -123,6 +123,12 @@ begin
                       where dish_name_pt = 'Prato RLS'),    11, 've a producao');
   perform assert_eq((select count(*)::int from v_kitchen_notes
                       where kitchen_notes = 'Sem cebola'),   1, 've as kitchen notes');
+  -- a cor da proteína chega pela folha; a tabela ela não precisa ler
+  perform assert_eq((select protein_color from v_production
+                      where dish_name_pt = 'Prato RLS' limit 1),
+                    '#FFF2CC'::text,  -- a do seed da migration; daqui ela não lê a tabela
+                    've a cor da proteina na folha');
+  perform assert_eq((select count(*)::int from proteins), 0, 'nao le proteins direto');
 
   -- etiquetas: quem imprime é a Cozinha, e `dish_nutrition` ela não lê direto
   perform assert_eq((select count(*)::int from dish_nutrition), 0,

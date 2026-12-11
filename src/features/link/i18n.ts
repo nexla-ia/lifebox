@@ -110,6 +110,14 @@ export const T = {
       'This plan has no price set for an extra meal yet, so we cannot go over '
       + 'what it includes. Remove one item, or message us on WhatsApp.',
     subtotal: 'Subtotal',
+    cupomTitulo: 'Discount coupon',
+    cupomCampo: 'Coupon code',
+    cupomAplicar: 'Apply',
+    cupomAplicado: 'applied',
+    cupomTirar: 'Remove coupon',
+    cupomInvalido: 'This coupon does not exist or is no longer valid.',
+    cupomLinha: 'Coupon',
+    cupomNota: 'on meals, before tax',
     unidades: 'units',
 
     // passo 3 · telas 6b, 6d
@@ -259,6 +267,14 @@ export const T = {
       'Este plano ainda não tem preço de refeição extra, então não dá para '
       + 'passar do que ele inclui. Tire um item, ou fale com a gente no WhatsApp.',
     subtotal: 'Subtotal',
+    cupomTitulo: 'Cupom de desconto',
+    cupomCampo: 'Código do cupom',
+    cupomAplicar: 'Aplicar',
+    cupomAplicado: 'aplicado',
+    cupomTirar: 'Tirar cupom',
+    cupomInvalido: 'Este cupom não existe ou não está mais valendo.',
+    cupomLinha: 'Cupom',
+    cupomNota: 'nas refeições, antes do tax',
     unidades: 'unidades',
 
     todos: 'Todos',

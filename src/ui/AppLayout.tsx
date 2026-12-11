@@ -55,7 +55,7 @@ export function AppLayout() {
   )
 
   return (
-    <div className="md:flex min-h-screen bg-cream">
+    <div className="md:flex min-h-screen bg-cream print:bg-white">
       {/* Barra de cima só no celular. `sticky`, não `fixed`: fixed exigiria
           padding no conteúdo para não ficar por baixo, e esse padding sobra
           no computador se alguém esquecer o breakpoint. */}

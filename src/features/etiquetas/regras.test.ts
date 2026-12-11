@@ -89,9 +89,19 @@ describe('etiquetas das marmitas', () => {
     expect(etiquetasMarmitas([linha({ qty: 3 })])).toHaveLength(3)
   })
 
+  it('breakfast sem nutrição cadastrada não leva etiqueta; refeição leva', () => {
+    const sem = { calories: null, protein_g: null, carbs_g: null, fat_g: null }
+    const e = etiquetasMarmitas([
+      linha({ category: 'breakfast', dish_name: 'Bolo', qty: 2, ...sem }),
+      linha({ category: 'breakfast', dish_name: 'Omelete', qty: 1, calories: 300 }),
+      linha({ category: 'brasileiro', dish_name: 'Feijão', qty: 1, ...sem }),
+    ])
+    expect(e.map((x) => x.prato)).toEqual(['Feijão', 'Omelete'])
+  })
+
   it('breakfast não leva instrução de aquecer; clássico e brasileiro levam', () => {
     const e = etiquetasMarmitas([
-      linha({ category: 'breakfast', dish_name: 'B' }),
+      linha({ category: 'breakfast', dish_name: 'B', calories: 250 }),
       linha({ category: 'brasileiro', dish_name: 'R' }),
       linha({ category: 'classico', dish_name: 'C' }),
     ])

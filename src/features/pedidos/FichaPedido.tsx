@@ -7,6 +7,7 @@ import {
   type DadosPedido, type ItemPedido, type Precificacao, type Rascunho,
 } from './api'
 import { editarPedido, type DetalhePedido } from './semanaApi'
+import { dataDoDia } from '../../lib/datas'
 
 /* Ficha do pedido. Ref: protótipo 2a, 2b, 2c, 2d e 9b.
  *
@@ -64,6 +65,10 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado, edica
   const [qtds, setQtds] = useState<Record<string, number>>(inicial?.pratos ?? {})
   const [addonQtds, setAddonQtds] = useState<Record<string, number>>(inicial?.adicionais ?? {})
   const [formaId, setFormaId] = useState(edicao?.payment_method_id ?? '')
+  // o que está digitado e o que foi APLICADO: aplicar a cada tecla faria a
+  // prévia piscar "cupom não existe" enquanto a pessoa ainda escreve
+  const [cupomDigitado, setCupomDigitado] = useState(edicao?.coupon_code ?? '')
+  const [cupom, setCupom] = useState(edicao?.coupon_code ?? '')
   // parceiro já vem marcado (§6.3); a equipe ainda pode desmarcar num pedido
   const [parceria, setParceria] = useState(
     () => edicao?.is_partnership
@@ -118,7 +123,8 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado, edica
     breakfast_size_id: sizeId || undefined,
     fulfillment,
     items,
-  }), [kind, planId, sizeId, fulfillment, items])
+    coupon_code: cupom || undefined,
+  }), [kind, planId, sizeId, fulfillment, items, cupom])
 
   // debounce: cada clique no ± não precisa virar uma ida ao servidor
   useEffect(() => {
@@ -199,8 +205,8 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado, edica
         <span className="bg-surface border border-line rounded-lg px-3 py-1 text-[12.5px] text-ink-2">
           <strong className="text-brand">{dados.semana.iso_code.replace(/^\d+-/, '')}</strong>
           {' · '}
-          {new Date(dados.semana.starts_on).toLocaleDateString('pt-BR')} a{' '}
-          {new Date(dados.semana.ends_on).toLocaleDateString('pt-BR')}
+          {dataDoDia(dados.semana.starts_on)} a{' '}
+          {dataDoDia(dados.semana.ends_on)}
         </span>
         {dados.passouCutoff && (
           <span className="bg-late text-white rounded-full px-2.5 py-0.5 text-[10.5px] font-bold">
@@ -472,6 +478,31 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado, edica
         <div className="flex flex-col gap-4 lg:sticky lg:top-4">
           <Resumo preco={preco} erro={erroPreco} parceria={parceria} tamanhos={dados.tamanhos} />
 
+          {/* cupom de desconto (10/12/2026): desconta das refeições, antes do tax */}
+          <Cartao titulo="Cupom de desconto">
+            <form className="flex gap-2" onSubmit={(e) => {
+              e.preventDefault(); setCupom(cupomDigitado.trim().toUpperCase())
+            }}>
+              <input value={cupomDigitado} aria-label="Código do cupom"
+                onChange={(e) => setCupomDigitado(e.target.value.toUpperCase())}
+                placeholder="Código do cupom"
+                className="flex-1 min-w-0 border border-line-strong rounded-lg px-3 py-2 text-[13px] uppercase bg-surface-alt outline-none focus:border-brand" />
+              <button type="submit" disabled={!cupomDigitado.trim() || cupomDigitado.trim() === cupom}
+                className="border border-brand text-brand rounded-lg px-3 py-2 text-[12px] font-semibold disabled:opacity-40">
+                Aplicar
+              </button>
+            </form>
+            {cupom && (
+              <div className="flex items-center gap-2 mt-2 text-[12px]">
+                <span className={erroPreco ? 'text-danger' : 'text-ok'}>
+                  {erroPreco ? `✕ ${cupom}` : `✓ ${cupom} aplicado`}
+                </span>
+                <button type="button" onClick={() => { setCupom(''); setCupomDigitado('') }}
+                  className="text-ink-3 hover:underline acao-toque">tirar</button>
+              </div>
+            )}
+          </Cartao>
+
           <Cartao titulo="Entrega e pagamento">
             <div className="flex gap-1.5 mb-3">
               {([['delivery', '🚚 Entrega'], ['pickup', '🏠 Pick-up']] as const).map(([v, r]) => (
@@ -606,6 +637,9 @@ function Resumo({
                      tom={l.item_type === 'extra' ? 'warn' : l.taxable ? undefined : 'accent'} />
             ))}
           <div className="border-t border-line-soft mt-2 pt-2">
+            {(preco.discount_cents ?? 0) > 0 && (
+              <Linha rotulo={`Cupom ${preco.coupon_code}`} valor={-(preco.discount_cents ?? 0)} tom="accent" />
+            )}
             <Linha rotulo="Tributável" valor={preco.taxable_cents} forte />
             <Linha rotulo={`Tax ${(preco.tax_rate * 100).toFixed(0)}%`} valor={preco.tax_cents} />
             <Linha rotulo="Delivery" valor={preco.delivery_cents} />

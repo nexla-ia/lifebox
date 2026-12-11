@@ -15,8 +15,6 @@ const CATEGORIAS: { id: DishCategory; rotulo: string }[] = [
   { id: 'breakfast', rotulo: 'Breakfast' },
 ]
 
-const PROTEINAS = ['frango', 'carne', 'peru', 'porco', 'seafood', 'ovos', 'vegetariano']
-
 type Macros = { cal: string; prot: string; carb: string; gord: string }
 const VAZIO: Macros = { cal: '', prot: '', carb: '', gord: '' }
 
@@ -218,7 +216,11 @@ export function FormPrato({ dados, prato, menuId, menuNome, onCancelar, onSalvo 
           <span className={rotulo}>Proteína</span>
           <select className={campo} value={proteina} onChange={(e) => setProteina(e.target.value)}>
             <option value="">—</option>
-            {PROTEINAS.map((p) => <option key={p} value={p}>{p}</option>)}
+            {/* a lista é cadastro (Catálogo › Proteínas), com a cor que a
+                linha do prato ganha na folha da cozinha */}
+            {dados.proteinas
+              .filter((p) => p.active || p.code === proteina)
+              .map((p) => <option key={p.code} value={p.code}>{p.label_pt}</option>)}
           </select>
         </label>
       </div>

@@ -14,6 +14,8 @@ import {
 const email = process.env.E2E_EMAIL
 const senha = process.env.E2E_SENHA
 const marca = Date.now().toString().slice(-6)
+const money = (c: number) =>
+  (c / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
 const cliente = `Cliente ${marca}`
 
 let fx: Awaited<ReturnType<typeof criarFixturePedido>> = null
@@ -95,17 +97,23 @@ test.describe('editar pedido lançado e alterar o valor', () => {
     const antes = await lerPedido(pedido.id)
 
     await entrar(page, `/semana?pedido=${pedido.id}`)
-    await page.getByRole('button', { name: 'Alterar valor', exact: true }).click()
-    await page.getByLabel('Novo total ($)').fill('100.00')
-    await page.getByLabel('Motivo').fill(`cupom zzt-${marca}`)
-    await page.getByRole('button', { name: 'Salvar $100.00' }).click()
+    await page.getByRole('button', { name: 'Dar desconto / alterar valor', exact: true }).click()
+    // abre em Desconto %: sai do CALCULADO, centavo meio sobe
+    const esperado = antes!.total_cents - Math.round(antes!.total_cents * 10 / 100)
+    await page.getByLabel('Desconto (%)').fill('10')
+    const salvar = page.getByRole('button', { name: `Salvar ${money(esperado)}` })
+    // sem motivo não salva: desconto sem explicação a equipe não sabe ler depois
+    await expect(salvar).toBeDisabled()
+    await page.getByLabel('Motivo').fill(`indicação zzt-${marca}`)
+    await salvar.click()
 
     const nota = page.getByRole('note').filter({ hasText: 'Valor alterado à mão' })
     await expect(nota).toBeVisible({ timeout: 20_000 })
-    await expect(nota).toContainText(`cupom zzt-${marca}`)
+    await expect(nota).toContainText(`10% de desconto`)
+    await expect(nota).toContainText(`indicação zzt-${marca}`)
 
     let o = await lerPedido(pedido.id)
-    expect(o!.total_cents).toBe(10000)
+    expect(o!.total_cents).toBe(esperado)
     expect(o!.commercial_value_cents).toBe(antes!.total_cents)
     expect(o!.total_override_at).not.toBeNull()
 
@@ -151,6 +159,6 @@ test.describe('Operação: edita itens, não altera valor', () => {
     await page.waitForURL(/semana/, { timeout: 20_000 })
     await page.goto(`/semana?pedido=${pedido.id}`)
     await expect(page.getByRole('button', { name: '✎ Editar itens' })).toBeVisible({ timeout: 20_000 })
-    await expect(page.getByRole('button', { name: 'Alterar valor', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Dar desconto / alterar valor', exact: true })).toHaveCount(0)
   })
 })

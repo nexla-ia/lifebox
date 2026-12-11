@@ -110,6 +110,10 @@ export type Precificacao = {
   meals_extra: number
   breakfasts_extra: number
   tax_rate: number
+  /** cupom aplicado (fn_aplicar_cupom): o desconto já saiu do tributável */
+  discount_cents?: number
+  coupon_code?: string
+  taxable_bruto_cents?: number
 }
 
 export type Rascunho = {
@@ -119,6 +123,8 @@ export type Rascunho = {
   breakfast_size_id?: string
   fulfillment: 'delivery' | 'pickup'
   items: ItemPedido[]
+  /** só o CÓDIGO vai: o desconto é calculado no servidor (§2) */
+  coupon_code?: string
 }
 
 /** Prévia do preço. §2: o front manda itens e recebe o total, nunca o envia. */
