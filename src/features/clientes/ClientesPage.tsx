@@ -8,6 +8,7 @@ import {
   fetchClientes, fetchClientesSumindo, type Cliente, type StatusCliente,
 } from './api'
 import { FormCliente } from './FormCliente'
+import { SeletorRota } from './SeletorRota'
 import { FichaCliente } from './FichaCliente'
 import { SeloLead, SeloStatus } from './selos'
 import { filtrarClientes } from './filtro'
@@ -84,6 +85,7 @@ export function ClientesPage() {
           dados={data}
           onVoltar={() => setVista({ tela: 'lista' })}
           onEditar={() => setVista({ tela: 'form', cliente })}
+          onMudou={reload}
         />
       </div>
     )
@@ -211,7 +213,9 @@ export function ClientesPage() {
                     {c.zip_code && <span className="text-ink-muted tnum"> · {c.zip_code}</span>}
                   </td>
                   <td className="px-3 text-ink-2">
-                    {data.rotas.find((r) => r.id === c.route_id)?.name ?? '—'}
+                    <SeletorRota customerId={c.id} routeId={c.route_id} rotas={data.rotas}
+                      nome={`${c.first_name} ${c.last_name ?? ''}`.trim()}
+                      onMudou={reload} onErro={(m) => window.alert(m)} />
                   </td>
                   <td className="px-3"><SeloStatus status={c.status} /></td>
                   <td className="px-3 text-right whitespace-nowrap">

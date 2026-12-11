@@ -517,13 +517,9 @@ desconto que o catálogo não sabe dar. O calculado fica em
 motivo) e a ficha e o cartão dizem "valor alterado". Editar os itens desfaz
 o valor à mão — ele valia para o pedido de antes — e a tela avisa.
 
-Desde 11/12/2026 a ficha dá três jeitos de chegar no total — **Desconto %,
-Desconto $ e Novo total** (`pedidos/desconto.ts`) — e o servidor continua
-recebendo só o total. O desconto sai sempre do CALCULADO, nunca de um total
-já alterado (10% duas vezes não vira 19%), e vai escrito no começo do motivo
-("10% de desconto ($14.76) · indicação"), que é o que a ficha mostra. O
-**motivo é obrigatório** quando o total muda, na tela e na função (LB400):
-"a gente só precisa saber do que se trata aquele desconto".
+Valor à mão é exceção: o **motivo é obrigatório** quando o total muda, na
+tela e na função (LB400). Desconto do dia a dia não passa por aqui — passa
+pela lista de descontos (abaixo), que diz QUAL desconto foi dado.
 
 **Cupom de desconto** (`coupons`, migration 20261210140000, pedido da
 cliente, 10/12/2026): percentual ou valor fixo, ligado/desligado, cadastro
@@ -537,6 +533,19 @@ a revisão mostra o que o pedido grava. O pedido guarda `coupon_code` e
 `discount_cents` em snapshot; desligar o cupom não mexe no que foi vendido.
 Código errado ou desligado é **LB425**. Editar pedido sem código tira o
 desconto — a ficha abre com o código do pedido preenchido.
+
+**Descontos da equipe são o mesmo cadastro** (migration 20261211180000,
+pedido da cliente, 11/12/2026: "em vez de alterar o valor, escolher o desconto
+e escrever o porquê"). Catálogo › Descontos: nome, % ou $, e
+`link_enabled` — vale também como cupom no link, ou só a equipe aplica (o
+padrão de quem nasce agora: desconto interno divulgado por engano é dinheiro
+saindo calado). A ficha do pedido escolhe da LISTA e pede o motivo, que vai
+para `orders.discount_reason`; desconto interno sem motivo é LB400
+(`fn_motivo_desconto`). A trava do link mora em `fn_aplicar_cupom`: interno
+pedido por quem não é da equipe responde como código inexistente (LB425) —
+o link chega como anon, e assim nenhuma função do link precisou mudar.
+"Dar desconto" na ficha abre a edição do pedido, onde está a lista; o
+"Desconto %/$" à mão de 11/12 saiu, ficou só "Alterar valor à mão".
 
 **Observação do pedido** (`orders.notes`) não é nota do cadastro: as do
 cliente valem toda semana, esta só para o pedido (quais sucos do kit). Vai
@@ -1105,6 +1114,23 @@ reconhecido pelo tamanho, 12 ou 13 dígitos, que os EUA não têm.
 
 Ao apagar cliente pela API REST nos testes, **encode o telefone**: o `+` vira
 espaço numa query string e o filtro não casa.
+
+## Rota e notas do cliente
+
+**Rota se troca na própria linha** (`SeletorRota`, `fn_definir_rota`, migration
+20261211160000, relato da cliente, 11/12/2026: "trocar cliente de rota
+acontece direto"). Era editável só dentro de Editar, no meio do cadastro
+inteiro; a planilha dela troca num menu na linha. O menu está na lista de
+Clientes, na ficha e na folha do DRIVER da Montagem. É função, não UPDATE,
+porque `delivery_seq` vale dentro da rota: quem muda leva o número da rota
+velha e cairia no meio do trajeto organizado da nova. A função zera a
+posição nas semanas que não terminaram — nulo vai para o fim.
+
+**As notas do cadastro se editam na ficha** (mesmo dia: "não achamos como pôr
+delivery notes depois que o cliente já tem cadastro"). A ficha só mostrava o
+bloco quando a nota existia, então nota vazia não tinha onde clicar. Hoje as
+três — entrega, kitchen e internas/montagem — aparecem sempre, com
+"＋ Adicionar" ou "Editar", e o UPDATE confere a linha que voltou.
 
 ## ZIP codes
 

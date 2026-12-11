@@ -26,7 +26,16 @@ export type DadosPedido = {
   variantes: AddonVariant[]
   formas: FormaPagamento[]
   clientes: Cliente[]
+  /** descontos ligados (Catálogo › Descontos), para escolher na lista */
+  descontos: Desconto[]
   passouCutoff: boolean
+}
+
+export type Desconto = {
+  id: string; code: string; description: string | null
+  percent_off: number | null; amount_off_cents: number | null
+  /** falso = desconto só da equipe, e aí o motivo é obrigatório */
+  link_enabled: boolean
 }
 
 /** Garante a semana corrente e traz tudo que a ficha precisa. */
@@ -43,7 +52,7 @@ export async function fetchDadosPedido(weekId?: string) {
   if (eSemana) return { data: null, error: { message: eSemana.message } }
   const s = semana as Semana
 
-  const [pratos, planos, precos, unitarios, tamanhos, addons, variantes, formas, clientes] =
+  const [pratos, planos, precos, unitarios, tamanhos, addons, variantes, formas, clientes, descontos] =
     await Promise.all([
       // só os pratos ativos no menu da semana (§4)
       s.menu_id
@@ -59,9 +68,12 @@ export async function fetchDadosPedido(weekId?: string) {
       supabase.from('addon_variants').select('*').eq('active', true).order('position'),
       supabase.from('payment_methods').select('id, name_pt, active').eq('active', true).order('position'),
       supabase.from('customers').select('*').order('first_name'),
+      supabase.from('coupons')
+        .select('id, code, description, percent_off, amount_off_cents, link_enabled')
+        .eq('active', true).order('description'),
     ])
 
-  const falha = [planos, precos, unitarios, tamanhos, addons, variantes, formas, clientes]
+  const falha = [planos, precos, unitarios, tamanhos, addons, variantes, formas, clientes, descontos]
     .find((r) => r.error)
   if (falha?.error) return { data: null, error: { message: falha.error.message } }
 
@@ -80,6 +92,7 @@ export async function fetchDadosPedido(weekId?: string) {
       variantes: (variantes.data ?? []) as AddonVariant[],
       formas: (formas.data ?? []) as FormaPagamento[],
       clientes: (clientes.data ?? []) as Cliente[],
+      descontos: (descontos.data ?? []) as Desconto[],
       passouCutoff: new Date(s.cutoff_at) < new Date(),
     } satisfies DadosPedido,
   }
@@ -142,6 +155,8 @@ export async function criarPedido(p: Rascunho & {
   bag_qty?: number
   /** observação DESTE pedido (orders.notes), aparece na Montagem */
   notes?: string
+  /** por que o desconto foi dado — obrigatório no desconto da equipe */
+  discount_reason?: string
 }) {
   const { data, error } = await supabase.rpc('fn_create_order', { p })
   if (error) return { data: null, error: { message: error.message } }

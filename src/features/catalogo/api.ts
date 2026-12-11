@@ -140,11 +140,13 @@ export type Cupom = {
   percent_off: number | null
   amount_off_cents: number | null
   active: boolean
+  /** vale como cupom digitado no link; falso = desconto só da equipe */
+  link_enabled: boolean
 }
 
 export async function fetchCupons() {
   const { data, error } = await supabase.from('coupons')
-    .select('id, code, description, percent_off, amount_off_cents, active')
+    .select('id, code, description, percent_off, amount_off_cents, active, link_enabled')
     .order('active', { ascending: false }).order('code')
   if (error) return { data: null, error: { message: error.message } }
   return { data: (data ?? []) as Cupom[], error: null }
@@ -156,6 +158,7 @@ export async function salvarCupom(c: Omit<Cupom, 'id'> & { id?: string }) {
   const corpo = {
     code: c.code, description: c.description, active: c.active,
     percent_off: c.percent_off, amount_off_cents: c.amount_off_cents,
+    link_enabled: c.link_enabled,
   }
   const q = c.id
     ? supabase.from('coupons').update(corpo).eq('id', c.id).select('id')
@@ -163,9 +166,9 @@ export async function salvarCupom(c: Omit<Cupom, 'id'> & { id?: string }) {
   const { data, error } = await q
   if (error) {
     // código repetido cai no índice único; a mensagem do banco não diz isso
-    if (error.code === '23505') return { error: { message: `Já existe um cupom ${c.code}.` } }
+    if (error.code === '23505') return { error: { message: `Já existe um desconto com o código ${c.code}.` } }
     return { error: { message: error.message } }
   }
-  if (!data || data.length === 0) return { error: { message: 'Sem permissão para salvar cupom.' } }
+  if (!data || data.length === 0) return { error: { message: 'Sem permissão para salvar desconto.' } }
   return { error: null }
 }

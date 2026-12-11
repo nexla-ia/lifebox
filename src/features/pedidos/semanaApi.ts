@@ -252,6 +252,9 @@ export type DetalhePedido = {
   total_override_reason: string | null
   edited_at: string | null
   coupon_code: string | null
+  discount_reason: string | null
+  /** nome do desconto no cadastro (o código fica em coupon_code) */
+  desconto_nome: string | null
   discount_cents: number
   cliente: string
   telefone: string
@@ -281,8 +284,9 @@ export async function fetchDetalhePedido(
       paid_amount_cents, payment_status, confirmed_by_kind, confirmed_at,
       created_at, phone_e164, canceled_at, cancel_reason, customer_id, week_id, notes,
       plan_id, size_id, breakfast_size_id, payment_method_id, commercial_value_cents,
-      total_override_at, total_override_reason, edited_at, coupon_code, discount_cents,
+      total_override_at, total_override_reason, edited_at, coupon_code, discount_cents, discount_reason,
       customers ( first_name, last_name, phone_e164 ),
+      coupons ( description ),
       weeks ( iso_code ),
       plans ( name_pt ),
       sizes!orders_size_id_fkey ( name ),
@@ -322,6 +326,7 @@ export async function fetchDetalhePedido(
     plano: o.plans?.name_pt ?? null,
     tamanho: o.sizes?.name ?? null,
     forma: o.payment_methods?.name_pt ?? null,
+    desconto_nome: o.coupons?.description ?? null,
     itens: (o.order_items ?? [])
       .map(({ sizes: s, ...i }: Record<string, any>) => ({
         ...i,
@@ -443,7 +448,9 @@ export function paraCSV(linhas: LinhaPedido[]): string {
 
 /** Edita um pedido já lançado: os itens vão ao servidor, que reprecifica
  *  (§2) e mantém o código. Pedido pago que sobe de valor vira `parcial`. */
-export async function editarPedido(orderId: string, p: Rascunho & { payment_method_id?: string | null }) {
+export async function editarPedido(orderId: string, p: Rascunho & {
+  payment_method_id?: string | null; discount_reason?: string
+}) {
   const { data, error } = await supabase.rpc('fn_editar_pedido', { p_order: orderId, p })
   if (error) return { data: null, error: { message: error.message } }
   return {

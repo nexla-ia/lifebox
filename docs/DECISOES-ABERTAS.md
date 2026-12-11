@@ -740,18 +740,21 @@ Pedidos da cliente, 11/12/2026:
   13/12). Corrigido.
 - **Convite de usuário:** o sistema não manda e-mail. A tela agora diz isso e
   tem um botão para mandar o link pelo WhatsApp.
-- **Desconto na ficha do pedido:** "Dar desconto / alterar valor" com
-  Desconto %, Desconto $ ou Novo total. O motivo é obrigatório e o tipo de
-  desconto fica escrito junto ("10% de desconto ($14.76) · indicação").
+- **Descontos cadastrados:** em Catálogo › Descontos o Administrador cria os
+  descontos (nome, % ou $). Cada um é só da equipe ou vale também como cupom
+  no link. Na ficha do pedido, "🏷️ Dar desconto" abre a lista: escolhe o
+  desconto e escreve o motivo (obrigatório). O pedido mostra qual desconto
+  foi dado e por quê. "Alterar valor à mão" continua, só para o caso que
+  nenhum desconto cobre, também com motivo.
 - **Apagar em Aguardando seleção** (e "Tirar desta semana" no Follow-up): tira
   a pessoa da lista DESTA semana sem mexer no cadastro. Se ela pedir pelo
   link depois, volta ao quadro com o pedido.
 
 > **Dois pontos para vocês:**
-> 1. O **desconto em %** da ficha sai do **total do pedido** (com tax e
->    entrega), que é o número que aparece na tela. O **cupom** do link sai só
->    das refeições, antes do tax. Se preferirem que os dois funcionem igual,
->    é só dizer qual dos dois jeitos.
+> 1. Os **descontos** saem das **refeições, antes do tax** — delivery e
+>    sucos ficam cheios, igual ao cupom. Ficaram em Catálogo, junto dos
+>    preços (só o Administrador cria). Se preferirem em Configurações, é só
+>    mudar de lugar.
 > 2. Os **pedidos W50-0001 e W50-0002** (os pratos do menu da semana passada
 >    que apareciam na Produção) foram apagados por alguém da equipe hoje às
 >    9h07 e 9h09. Se eram pedidos de verdade, dá para recuperar o conteúdo

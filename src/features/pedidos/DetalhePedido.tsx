@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { useAuth } from '../../lib/auth'
 import { apenasDecimal } from '../../lib/numero'
-import { moneyInput } from '../../lib/precos'
+import { moneyInput, parseMoney } from '../../lib/precos'
 import { money } from '../../lib/supabase'
 import { formatarTelefone, linkWhatsApp } from '../../lib/telefone'
 import { useQuery } from '../../lib/useQuery'
 import { ErrorState, Loading } from '../../ui/states'
 import { blocosDePratos } from './resumo'
-import { motivoFinal, rotuloDesconto, separarMotivo, totalComDesconto, type ModoValor } from './desconto'
 import {
   apagarPedido, cancelarSemPagamento, definirParceria, definirValorPedido, fetchDetalhePedido,
   mudarPagamento, salvarObservacao, type ComprovanteFicha, type DetalhePedido as Ficha,
@@ -297,7 +296,7 @@ export function DetalhePedido({ orderId, onVoltar, onEditar, avisoInicial }: {
                    valor={i.unit_price_cents * i.qty} />
           ))}
           {p.discount_cents > 0 && (
-            <Linha rotulo={`Cupom ${p.coupon_code ?? ''}`} valor={-p.discount_cents} />
+            <Linha rotulo={`Desconto · ${p.desconto_nome ?? p.coupon_code ?? ''}`} valor={-p.discount_cents} />
           )}
           <Linha rotulo="Tributável" valor={p.taxable_cents} forte />
           <Linha rotulo="Tax" valor={p.tax_cents} />
@@ -338,8 +337,28 @@ export function DetalhePedido({ orderId, onVoltar, onEditar, avisoInicial }: {
           </div>
         )}
 
-        {profile?.role === 'admin' && !p.canceled_at && !p.is_partnership && (
-          <AlterarValor key={`${p.id}:${p.total_cents}`} p={p} onSalvo={(m) => { setAviso(m); reload() }} />
+        {/* O desconto fica À VISTA, com o porquê (pedido da cliente,
+            11/12/2026: "fica mais fácil entender que desconto foi dado") */}
+        {p.discount_cents > 0 && (
+          <div role="note" className="mt-3 bg-leaf-bg border border-leaf-line text-brand rounded-lg px-3 py-2 text-[12px] leading-relaxed">
+            🏷️ <strong>{p.desconto_nome ?? p.coupon_code}</strong>: {money(p.discount_cents)} de desconto
+            {p.discount_reason && <> · {p.discount_reason}</>}
+          </div>
+        )}
+
+        {!p.canceled_at && !p.is_partnership && (
+          <div className="mt-3 flex gap-3 flex-wrap items-center">
+            {/* o desconto se escolhe na ficha do pedido, da lista cadastrada */}
+            {onEditar && (
+              <button onClick={() => onEditar(p)}
+                className="text-[12px] text-brand-mid hover:underline acao-toque font-semibold">
+                🏷️ {p.discount_cents > 0 ? 'Trocar desconto' : 'Dar desconto'}
+              </button>
+            )}
+            {profile?.role === 'admin' && (
+              <AlterarValor key={`${p.id}:${p.total_cents}`} p={p} onSalvo={(m) => { setAviso(m); reload() }} />
+            )}
+          </div>
         )}
       </section>
 
@@ -538,15 +557,15 @@ function Comprovante({ c }: { c: ComprovanteFicha }) {
   )
 }
 
-/** Alterar o total à mão — desconto que o catálogo não sabe dar. Só o
- *  Administrador (§3: é quem edita preço); o servidor confere de novo.
- *  Três jeitos de chegar no total (desconto.ts), e o motivo é obrigatório:
- *  um total diferente sem explicação é o que a equipe não sabe ler depois. */
+/** Alterar o total à mão — o caso que nenhum desconto cadastrado cobre. Só
+ *  o Administrador (§3: é quem edita preço); o servidor confere de novo e
+ *  exige o motivo. Desconto do dia a dia é "Dar desconto", da lista
+ *  (Catálogo › Descontos): a cliente pediu isso no lugar de mexer no valor
+ *  (11/12/2026), porque o nome do desconto diz o que foi dado. */
 function AlterarValor({ p, onSalvo }: { p: Ficha; onSalvo: (mensagem: string) => void }) {
   const [aberto, setAberto] = useState(false)
-  const [modo, setModo] = useState<ModoValor>('pct')
-  const [entrada, setEntrada] = useState('')
-  const [motivo, setMotivo] = useState(separarMotivo(p.total_override_reason))
+  const [valor, setValor] = useState(moneyInput(p.total_cents))
+  const [motivo, setMotivo] = useState(p.total_override_reason ?? '')
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const calc = p.commercial_value_cents
@@ -565,10 +584,10 @@ function AlterarValor({ p, onSalvo }: { p: Ficha; onSalvo: (mensagem: string) =>
 
   if (!aberto) {
     return (
-      <div className="mt-3 flex gap-3 flex-wrap">
+      <>
         <button onClick={() => setAberto(true)}
-          className="text-[12px] text-brand-mid hover:underline acao-toque">
-          Dar desconto / alterar valor
+          className="text-[12px] text-ink-3 hover:underline acao-toque">
+          Alterar valor à mão
         </button>
         {p.total_override_at && (
           <button disabled={ocupado} onClick={() => gravar(null, '')}
@@ -576,60 +595,35 @@ function AlterarValor({ p, onSalvo }: { p: Ficha; onSalvo: (mensagem: string) =>
             Voltar ao calculado ({money(calc)})
           </button>
         )}
-      </div>
+      </>
     )
   }
 
-  const cents = totalComDesconto(calc, modo, entrada)
-  const rotulo = rotuloDesconto(calc, modo, entrada)
-  const muda = cents !== null && cents !== calc
-  const semMotivo = muda && !motivo.trim()
-  const MODOS: { id: ModoValor; rotulo: string; campo: string }[] = [
-    { id: 'pct', rotulo: 'Desconto %', campo: 'Desconto (%)' },
-    { id: 'fixo', rotulo: 'Desconto $', campo: 'Desconto ($)' },
-    { id: 'total', rotulo: 'Novo total', campo: 'Novo total ($)' },
-  ]
-  const atual = MODOS.find((m) => m.id === modo)!
-
+  const cents = parseMoney(valor)
+  const semMotivo = cents !== null && cents !== calc && !motivo.trim()
   return (
-    <div className="mt-3 border border-line rounded-lg p-3 flex flex-col gap-2">
-      <div role="group" aria-label="Como alterar" className="flex gap-1.5 flex-wrap">
-        {MODOS.map((m) => (
-          <button key={m.id} aria-pressed={modo === m.id}
-            onClick={() => { setModo(m.id); setEntrada(m.id === 'total' ? moneyInput(p.total_cents) : '') }}
-            className={`rounded-full border px-3 py-1 text-[11.5px] font-semibold ${modo === m.id
-              ? 'bg-brand text-cream border-brand' : 'bg-surface text-ink-2 border-line-strong hover:border-brand'}`}>
-            {m.rotulo}
-          </button>
-        ))}
-      </div>
+    <div className="basis-full border border-line rounded-lg p-3 flex flex-col gap-2">
       <div className="flex gap-2 flex-wrap items-end">
         <label className="flex flex-col gap-1">
-          <span className="text-[11.5px] font-semibold text-ink-2">{atual.campo}</span>
-          <input value={entrada} inputMode="decimal" autoFocus aria-label={atual.campo}
-            onChange={(e) => setEntrada(apenasDecimal(e.target.value))}
+          <span className="text-[11.5px] font-semibold text-ink-2">Novo total ($)</span>
+          <input value={valor} inputMode="decimal" autoFocus aria-label="Novo total ($)"
+            onChange={(e) => setValor(apenasDecimal(e.target.value))}
             className="w-28 border border-line-strong rounded-lg px-3 py-1.5 text-[13px] tnum bg-surface-alt outline-none focus:border-brand" />
         </label>
         <label className="flex flex-col gap-1 flex-1 min-w-[180px]">
           <span className="text-[11.5px] font-semibold text-ink-2">Motivo (obrigatório)</span>
           <input value={motivo} onChange={(e) => setMotivo(e.target.value)} aria-label="Motivo"
-            placeholder="Ex.: indicação, cliente antiga, prato que faltou"
+            placeholder="Ex.: acerto combinado com a cliente"
             className="border border-line-strong rounded-lg px-3 py-1.5 text-[13px] bg-surface-alt outline-none focus:border-brand" />
         </label>
       </div>
-      <p className="text-[11.5px] text-ink-2 tnum">
-        Calculado pelo sistema: {money(calc)}
-        {cents !== null && modo !== 'total' && <> · {rotulo} · <b>novo total {money(cents)}</b></>}
-      </p>
       <p className="text-[11px] text-ink-muted">
-        O desconto sai sempre do valor calculado. O pedido fica marcado como alterado,
-        com o motivo, para todo mundo saber do que se trata.
+        Calculado pelo sistema: {money(calc)}. Para desconto, prefira "Dar desconto" — o nome
+        do desconto diz o que foi dado. Aqui é para o caso que nenhum desconto cadastrado cobre.
       </p>
       {erro && <p role="alert" className="text-[12px] text-danger">{erro}</p>}
-      {semMotivo && <p className="text-[11.5px] text-warn">Escreva o motivo para salvar.</p>}
       <div className="flex gap-2">
-        <button disabled={ocupado || cents === null || semMotivo}
-          onClick={() => gravar(cents, motivoFinal(rotulo, motivo))}
+        <button disabled={ocupado || cents === null || semMotivo} onClick={() => gravar(cents, motivo.trim())}
           className="bg-brand hover:bg-brand-hover disabled:opacity-50 text-cream rounded-md px-3 py-1.5 text-[12px] font-semibold">
           {ocupado ? 'Salvando…' : cents === null ? 'Salvar valor' : `Salvar ${money(cents)}`}
         </button>

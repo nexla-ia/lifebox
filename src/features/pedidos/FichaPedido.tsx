@@ -65,10 +65,11 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado, edica
   const [qtds, setQtds] = useState<Record<string, number>>(inicial?.pratos ?? {})
   const [addonQtds, setAddonQtds] = useState<Record<string, number>>(inicial?.adicionais ?? {})
   const [formaId, setFormaId] = useState(edicao?.payment_method_id ?? '')
-  // o que está digitado e o que foi APLICADO: aplicar a cada tecla faria a
-  // prévia piscar "cupom não existe" enquanto a pessoa ainda escreve
-  const [cupomDigitado, setCupomDigitado] = useState(edicao?.coupon_code ?? '')
+  // desconto escolhido da lista (Catálogo › Descontos) e o porquê — pedido
+  // da cliente, 11/12/2026: "em vez de alterar o valor, escolher o desconto e
+  // escrever o motivo". O servidor calcula; daqui vai só o código.
   const [cupom, setCupom] = useState(edicao?.coupon_code ?? '')
+  const [motivoDesconto, setMotivoDesconto] = useState(edicao?.discount_reason ?? '')
   // parceiro já vem marcado (§6.3); a equipe ainda pode desmarcar num pedido
   const [parceria, setParceria] = useState(
     () => edicao?.is_partnership
@@ -161,8 +162,13 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado, edica
     setQtds({})
   }
 
+  const descontoEscolhido = dados.descontos.find((d) => d.code === cupom) ?? null
+  // desconto da equipe exige o porquê; o cupom do link se explica pelo código
+  const faltaMotivo = !!cupom && !(descontoEscolhido?.link_enabled) && !motivoDesconto.trim()
+
   async function salvar() {
     setErro(null)
+    if (faltaMotivo) { setErro('Escreva o motivo do desconto.'); return }
     if (!clienteId) { setErro('Escolha o cliente.'); return }
     if (kind === 'plan' && !planId) { setErro('Escolha o plano.'); return }
     if (items.length === 0) { setErro('O pedido está vazio.'); return }
@@ -171,6 +177,7 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado, edica
       setSalvando(true)
       const { data, error } = await editarPedido(edicao.id, {
         ...rascunho, payment_method_id: formaId || null,
+        discount_reason: cupom ? motivoDesconto.trim() || undefined : undefined,
       })
       setSalvando(false)
       if (error) { setErro(error.message); return }
@@ -190,6 +197,7 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado, edica
       payment_method_id: formaId || undefined,
       is_partnership: parceria,
       notes: observacao.trim() || undefined,
+      discount_reason: cupom ? motivoDesconto.trim() || undefined : undefined,
     })
     setSalvando(false)
     if (error) { setErro(error.message); return }
@@ -478,28 +486,41 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado, edica
         <div className="flex flex-col gap-4 lg:sticky lg:top-4">
           <Resumo preco={preco} erro={erroPreco} parceria={parceria} tamanhos={dados.tamanhos} />
 
-          {/* cupom de desconto (10/12/2026): desconta das refeições, antes do tax */}
-          <Cartao titulo="Cupom de desconto">
-            <form className="flex gap-2" onSubmit={(e) => {
-              e.preventDefault(); setCupom(cupomDigitado.trim().toUpperCase())
-            }}>
-              <input value={cupomDigitado} aria-label="Código do cupom"
-                onChange={(e) => setCupomDigitado(e.target.value.toUpperCase())}
-                placeholder="Código do cupom"
-                className="flex-1 min-w-0 border border-line-strong rounded-lg px-3 py-2 text-[13px] uppercase bg-surface-alt outline-none focus:border-brand" />
-              <button type="submit" disabled={!cupomDigitado.trim() || cupomDigitado.trim() === cupom}
-                className="border border-brand text-brand rounded-lg px-3 py-2 text-[12px] font-semibold disabled:opacity-40">
-                Aplicar
-              </button>
-            </form>
+          {/* desconto (cupom 10/12/2026; lista + motivo 11/12/2026): desconta
+              das refeições, antes do tax */}
+          <Cartao titulo="Desconto">
+            <select value={cupom} aria-label="Desconto"
+              onChange={(e) => setCupom(e.target.value)}
+              className="w-full border border-line-strong rounded-lg px-3 py-2 text-[13px] bg-surface-alt outline-none focus:border-brand">
+              <option value="">Sem desconto</option>
+              {dados.descontos.map((d) => (
+                <option key={d.id} value={d.code}>
+                  {d.description || d.code} · {d.percent_off !== null
+                    ? `${Number(d.percent_off)}%` : money(d.amount_off_cents ?? 0)}
+                  {d.link_enabled ? ` (cupom ${d.code})` : ''}
+                </option>
+              ))}
+              {/* pedido editado cujo desconto foi desligado depois */}
+              {cupom && !descontoEscolhido && <option value={cupom}>{cupom} (desligado)</option>}
+            </select>
             {cupom && (
-              <div className="flex items-center gap-2 mt-2 text-[12px]">
-                <span className={erroPreco ? 'text-danger' : 'text-ok'}>
-                  {erroPreco ? `✕ ${cupom}` : `✓ ${cupom} aplicado`}
+              <label className="flex flex-col gap-1 mt-2">
+                <span className="text-[11.5px] font-semibold text-ink-2">
+                  Motivo {descontoEscolhido?.link_enabled
+                    ? <span className="font-normal text-ink-muted">(opcional no cupom do link)</span>
+                    : <span className="font-normal text-ink-muted">(obrigatório)</span>}
                 </span>
-                <button type="button" onClick={() => { setCupom(''); setCupomDigitado('') }}
-                  className="text-ink-3 hover:underline acao-toque">tirar</button>
-              </div>
+                <input value={motivoDesconto} aria-label="Motivo do desconto"
+                  onChange={(e) => setMotivoDesconto(e.target.value)}
+                  placeholder="Ex.: indicou a vizinha, prato que faltou semana passada"
+                  className="border border-line-strong rounded-lg px-3 py-2 text-[13px] bg-surface-alt outline-none focus:border-brand" />
+              </label>
+            )}
+            {cupom && erroPreco && <p className="text-[12px] text-danger mt-1.5">✕ {erroPreco}</p>}
+            {dados.descontos.length === 0 && (
+              <p className="text-[11.5px] text-ink-muted mt-1.5">
+                Nenhum desconto cadastrado. O Administrador cria em Catálogo › Descontos.
+              </p>
             )}
           </Cartao>
 
@@ -638,7 +659,7 @@ function Resumo({
             ))}
           <div className="border-t border-line-soft mt-2 pt-2">
             {(preco.discount_cents ?? 0) > 0 && (
-              <Linha rotulo={`Cupom ${preco.coupon_code}`} valor={-(preco.discount_cents ?? 0)} tom="accent" />
+              <Linha rotulo={`Desconto ${preco.coupon_code}`} valor={-(preco.discount_cents ?? 0)} tom="accent" />
             )}
             <Linha rotulo="Tributável" valor={preco.taxable_cents} forte />
             <Linha rotulo={`Tax ${(preco.tax_rate * 100).toFixed(0)}%`} valor={preco.tax_cents} />

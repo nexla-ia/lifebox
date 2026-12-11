@@ -4,9 +4,10 @@ import { formatarTelefone, linkWhatsApp } from '../../lib/telefone'
 import { useQuery } from '../../lib/useQuery'
 import { ErrorState, Loading } from '../../ui/states'
 import {
-  definirStatusSemana, fetchHistorico, fetchSemanasDoCliente,
-  type Cliente, type DadosClientes, type SemanaDoCliente,
+  definirStatusSemana, fetchHistorico, fetchSemanasDoCliente, salvarNotaCliente,
+  type CampoNota, type Cliente, type DadosClientes, type SemanaDoCliente,
 } from './api'
+import { SeletorRota } from './SeletorRota'
 import { SeloStatus, SeloLead } from './selos'
 
 /* Ficha do cliente. Ref: protótipo 4b.
@@ -16,13 +17,16 @@ import { SeloStatus, SeloLead } from './selos'
  * que a pessoa pausou aparece na lista mesmo sem pedido. */
 
 export function FichaCliente({
-  cliente, dados, onVoltar, onEditar,
+  cliente, dados, onVoltar, onEditar, onMudou,
 }: {
   cliente: Cliente
   dados: DadosClientes
   onVoltar: () => void
   onEditar: () => void
+  /** recarrega o cadastro depois de trocar rota ou nota aqui mesmo */
+  onMudou: () => void
 }) {
+  const [erro, setErro] = useState<string | null>(null)
   const { data: historico, loading, error, reload } =
     useQuery(() => fetchHistorico(cliente.id), [cliente.id])
 
@@ -64,6 +68,12 @@ export function FichaCliente({
         </a>
       </header>
 
+      {erro && (
+        <div role="alert" className="bg-danger-bg border border-danger-line text-danger rounded-xl px-4 py-3 text-[12.5px]">
+          {erro}
+        </div>
+      )}
+
       <div className="grid lg:grid-cols-[1.4fr_1fr] gap-4 items-start">
         <div className="flex flex-col gap-4">
           <Bloco titulo="Cadastro">
@@ -73,7 +83,14 @@ export function FichaCliente({
               <Campo rotulo="Endereço" valor={cliente.street_address} />
               <Campo rotulo="Cidade" valor={cliente.city ? `${cliente.city}, ${cliente.state ?? 'MA'}` : null} />
               <Campo rotulo="ZIP Code" valor={cliente.zip_code} tnum />
-              <Campo rotulo="Rota" valor={rota} dica="editável, não é estritamente geográfica" />
+              <div>
+                <dt className="text-[10.5px] font-semibold text-ink-muted">Rota</dt>
+                <dd className="mt-0.5">
+                  <SeletorRota customerId={cliente.id} routeId={cliente.route_id} rotas={dados.rotas}
+                    nome={`${cliente.first_name} ${cliente.last_name ?? ''}`.trim()}
+                    onMudou={onMudou} onErro={setErro} />
+                </dd>
+              </div>
               <Campo rotulo="Origem" valor={origem} />
               <Campo
                 rotulo="Recebimento"
@@ -81,25 +98,20 @@ export function FichaCliente({
               />
             </dl>
 
-            {cliente.delivery_notes && (
-              <div className="mt-3 bg-surface-alt border border-line-soft rounded-lg px-3 py-2">
-                <div className="text-[10.5px] font-semibold text-ink-muted">🚚 Instruções de entrega</div>
-                <p className="text-[12.5px] text-ink mt-0.5">{cliente.delivery_notes}</p>
-              </div>
-            )}
+            <div className="mt-3 bg-surface-alt border border-line-soft rounded-lg px-3 py-2">
+              <NotaCliente cliente={cliente} campo="delivery_notes" onMudou={onMudou}
+                titulo="🚚 Instruções de entrega" dica="saem na folha do driver"
+                tituloCls="text-[10.5px] font-semibold text-ink-muted" textoCls="text-[12.5px] text-ink" />
+            </div>
           </Bloco>
 
-          {cliente.kitchen_notes && (
-            <div className="bg-surface border-2 border-warn-strong rounded-xl px-4 py-3">
-              <div className="text-[11px] font-bold uppercase tracking-wide text-warn">
-                🔪 Kitchen Notes
-                <span className="font-normal normal-case tracking-normal text-ink-muted">
-                  {' '}· vão direto para a folha da cozinha
-                </span>
-              </div>
-              <p className="text-[14px] font-semibold text-ink mt-1">{cliente.kitchen_notes}</p>
-            </div>
-          )}
+          <div className={`bg-surface rounded-xl px-4 py-3 ${cliente.kitchen_notes
+            ? 'border-2 border-warn-strong' : 'border border-line'}`}>
+            <NotaCliente cliente={cliente} campo="kitchen_notes" onMudou={onMudou}
+              titulo="🔪 Kitchen Notes" dica="restrições e o que a pessoa não come — ficam no escritório"
+              tituloCls="text-[11px] font-bold uppercase tracking-wide text-warn"
+              textoCls="text-[14px] font-semibold text-ink" />
+          </div>
 
           <Bloco titulo="Histórico por semana" nota="Skip e Cancelamento pertencem à semana, não ao cliente">
             {loading ? <Loading shape="rows" label="Carregando histórico…" />
@@ -163,11 +175,11 @@ export function FichaCliente({
             </p>
           </Bloco>
 
-          {cliente.office_notes && (
-            <Bloco titulo="Observações internas">
-              <p className="text-[12.5px] text-ink leading-relaxed">{cliente.office_notes}</p>
-            </Bloco>
-          )}
+          <div className="bg-surface border border-line rounded-xl px-4 py-3">
+            <NotaCliente cliente={cliente} campo="office_notes" onMudou={onMudou}
+              titulo="Observações internas / montagem" dica="saem nas notas do pedido na Montagem"
+              tituloCls="text-[13px] font-bold text-brand" textoCls="text-[12.5px] text-ink leading-relaxed" />
+          </div>
         </div>
       </div>
     </div>
@@ -325,3 +337,64 @@ const rotuloPagamento = (s: string) =>
     parcial: 'Parcial',
     recusado: 'Recusado',
   })[s] ?? '—'
+
+/** Nota do cadastro editável na própria ficha (relato da cliente, 11/12/2026:
+ *  "não encontramos como pôr delivery notes depois que o cliente já tem
+ *  cadastro"). Existia só dentro de Editar, e a ficha nem mostrava o bloco
+ *  quando a nota estava vazia — não havia onde clicar. */
+function NotaCliente({ cliente, campo, titulo, dica, tituloCls, textoCls, onMudou }: {
+  cliente: Cliente; campo: CampoNota; titulo: string; dica: string
+  tituloCls: string; textoCls: string; onMudou: () => void
+}) {
+  const atual = cliente[campo] ?? ''
+  const [editando, setEditando] = useState(false)
+  const [texto, setTexto] = useState(atual)
+  const [gravando, setGravando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+
+  async function salvar() {
+    setGravando(true)
+    setErro(null)
+    const r = await salvarNotaCliente(cliente.id, campo, texto)
+    setGravando(false)
+    if (r.error) { setErro(r.error); return }
+    setEditando(false)
+    onMudou()
+  }
+
+  return (
+    <div>
+      <div className="flex items-baseline gap-2 flex-wrap">
+        <span className={tituloCls}>{titulo}</span>
+        <span className="text-[10.5px] text-ink-muted font-normal normal-case tracking-normal">· {dica}</span>
+        <span className="flex-1" />
+        {!editando && (
+          <button type="button" onClick={() => { setTexto(atual); setEditando(true) }}
+            aria-label={`${atual ? 'Editar' : 'Adicionar'} ${titulo.replace(/^\W+\s*/, '')}`}
+            className="text-[11.5px] text-brand-mid hover:underline acao-toque">
+            {atual ? 'Editar' : '＋ Adicionar'}
+          </button>
+        )}
+      </div>
+      {editando ? (
+        <div className="mt-1.5 flex flex-col gap-1.5">
+          <textarea value={texto} autoFocus rows={3} onChange={(e) => setTexto(e.target.value)}
+            aria-label={titulo.replace(/^\W+\s*/, '')}
+            className="w-full border border-line-strong rounded-lg px-3 py-2 text-[13px] bg-surface outline-none focus:border-brand" />
+          {erro && <p role="alert" className="text-[12px] text-danger">{erro}</p>}
+          <div className="flex gap-2">
+            <button type="button" disabled={gravando} onClick={salvar}
+              className="bg-brand hover:bg-brand-hover disabled:opacity-60 text-cream rounded-md px-3 py-1.5 text-[12px] font-semibold">
+              {gravando ? 'Salvando…' : 'Salvar'}
+            </button>
+            <button type="button" onClick={() => setEditando(false)} className="text-[12px] text-ink-3">Cancelar</button>
+          </div>
+        </div>
+      ) : atual ? (
+        <p className={`${textoCls} mt-1 whitespace-pre-line`}>{atual}</p>
+      ) : (
+        <p className="text-[12px] text-ink-muted mt-1">Nenhuma.</p>
+      )}
+    </div>
+  )
+}

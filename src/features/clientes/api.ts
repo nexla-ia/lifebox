@@ -202,3 +202,20 @@ export const definirStatusSemana = (
  *  volta, e se ela pedir pelo link volta ao quadro com o pedido. */
 export const dispensarDaSemana = (customerId: string, weekId: string) =>
   supabase.rpc('fn_dispensar_da_semana', { p_customer: customerId, p_week: weekId })
+
+/** Troca a rota do cliente numa chamada (fn_definir_rota): a parada desta
+ *  semana vai para o FIM da rota nova, em vez de cair no meio do trajeto. */
+export const definirRota = (customerId: string, routeId: string | null) =>
+  supabase.rpc('fn_definir_rota', { p_customer: customerId, p_route: routeId })
+
+export type CampoNota = 'delivery_notes' | 'kitchen_notes' | 'office_notes'
+
+/** Grava UMA nota do cadastro, direto da ficha. Confere a linha que voltou:
+ *  RLS que barra UPDATE devolve zero linhas, sem erro. */
+export async function salvarNotaCliente(customerId: string, campo: CampoNota, texto: string) {
+  const { data, error } = await supabase.from('customers')
+    .update({ [campo]: texto.trim() || null }).eq('id', customerId).select('id')
+  if (error) return { error: error.message }
+  if (!data?.length) return { error: 'Não foi possível salvar: sem permissão para editar este cliente.' }
+  return { error: null }
+}

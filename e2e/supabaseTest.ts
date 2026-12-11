@@ -426,7 +426,8 @@ export async function criarCupomTeste(marca: string, percentOff: number) {
     method: 'POST',
     body: JSON.stringify({
       code: codigoCupomTeste(marca), percent_off: percentOff,
-      description: 'e2e', active: true,
+      // cupom DO LINK: desde 11/12/2026 o desconto nasce só da equipe
+      description: 'e2e', active: true, link_enabled: true,
     }),
   })
   if (r && !r.ok) throw new Error(`criarCupomTeste: ${r.status} ${await r.text()}`)
@@ -709,11 +710,13 @@ export async function pedidosDoCliente(clienteId: string): Promise<{ id: string;
  *  ação de tela, não só a mensagem que ela mostrou. */
 export async function lerPedido(orderId: string) {
   const r = await rest(`orders?select=id,code,total_cents,commercial_value_cents,payment_status,`
-    + `paid_amount_cents,total_override_at,total_override_reason,edited_at&id=eq.${orderId}`)
+    + `paid_amount_cents,total_override_at,total_override_reason,edited_at,`
+    + `coupon_code,discount_cents,discount_reason&id=eq.${orderId}`)
   const [o] = r ? ((await r.json()) as {
     id: string; code: string; total_cents: number; commercial_value_cents: number
     payment_status: string; paid_amount_cents: number
     total_override_at: string | null; total_override_reason: string | null; edited_at: string | null
+    coupon_code: string | null; discount_cents: number; discount_reason: string | null
   }[]) : []
   return o ?? null
 }
@@ -736,4 +739,15 @@ export async function lerSemanaLink(): Promise<{ iso_code: string; aberto: boole
   const r = await rest('rpc/fn_link_semana', { method: 'POST', body: '{}' })
   if (!r?.ok) throw new Error(`fn_link_semana: ${r?.status} ${await r?.text()}`)
   return r.json()
+}
+
+/** O cadastro como está no banco — para conferir o EFEITO de uma edição. */
+export async function lerCliente(id: string) {
+  const r = await rest(`customers?id=eq.${id}&select=route_id,delivery_notes,kitchen_notes,office_notes`)
+  if (!r?.ok) throw new Error(`customers: ${r?.status}`)
+  const [c] = (await r.json()) as {
+    route_id: string | null; delivery_notes: string | null
+    kitchen_notes: string | null; office_notes: string | null
+  }[]
+  return c ?? null
 }

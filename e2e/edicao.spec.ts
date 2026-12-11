@@ -14,8 +14,6 @@ import {
 const email = process.env.E2E_EMAIL
 const senha = process.env.E2E_SENHA
 const marca = Date.now().toString().slice(-6)
-const money = (c: number) =>
-  (c / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
 const cliente = `Cliente ${marca}`
 
 let fx: Awaited<ReturnType<typeof criarFixturePedido>> = null
@@ -97,23 +95,20 @@ test.describe('editar pedido lançado e alterar o valor', () => {
     const antes = await lerPedido(pedido.id)
 
     await entrar(page, `/semana?pedido=${pedido.id}`)
-    await page.getByRole('button', { name: 'Dar desconto / alterar valor', exact: true }).click()
-    // abre em Desconto %: sai do CALCULADO, centavo meio sobe
-    const esperado = antes!.total_cents - Math.round(antes!.total_cents * 10 / 100)
-    await page.getByLabel('Desconto (%)').fill('10')
-    const salvar = page.getByRole('button', { name: `Salvar ${money(esperado)}` })
-    // sem motivo não salva: desconto sem explicação a equipe não sabe ler depois
+    await page.getByRole('button', { name: 'Alterar valor à mão', exact: true }).click()
+    await page.getByLabel('Novo total ($)').fill('100.00')
+    const salvar = page.getByRole('button', { name: 'Salvar $100.00' })
+    // sem motivo não salva: valor diferente sem explicação ninguém lê depois
     await expect(salvar).toBeDisabled()
-    await page.getByLabel('Motivo').fill(`indicação zzt-${marca}`)
+    await page.getByLabel('Motivo', { exact: true }).fill(`acerto zzt-${marca}`)
     await salvar.click()
 
     const nota = page.getByRole('note').filter({ hasText: 'Valor alterado à mão' })
     await expect(nota).toBeVisible({ timeout: 20_000 })
-    await expect(nota).toContainText(`10% de desconto`)
-    await expect(nota).toContainText(`indicação zzt-${marca}`)
+    await expect(nota).toContainText(`acerto zzt-${marca}`)
 
     let o = await lerPedido(pedido.id)
-    expect(o!.total_cents).toBe(esperado)
+    expect(o!.total_cents).toBe(10000)
     expect(o!.commercial_value_cents).toBe(antes!.total_cents)
     expect(o!.total_override_at).not.toBeNull()
 
@@ -128,6 +123,60 @@ test.describe('editar pedido lançado e alterar o valor', () => {
     await expect(nota).toHaveCount(0, { timeout: 20_000 })
     o = await lerPedido(pedido.id)
     expect(o!.total_cents).toBe(antes!.total_cents)
+    expect(o!.total_override_at).toBeNull()
+  })
+})
+
+/** Desconto cadastrado, escolhido da lista, com o porquê (pedido da cliente,
+ *  11/12/2026: "em vez de alterar o valor"). Cria pela tela de Catálogo — é
+ *  o caminho dela — com nome de teste, que o afterAll apaga pelo código. */
+test.describe('desconto da lista, com motivo', () => {
+  test.describe.configure({ mode: 'serial' })
+  test.skip(!email || !senha, 'defina E2E_EMAIL e E2E_SENHA para rodar')
+  const marcaD = (Number(marca) + 2).toString().padStart(6, '0').slice(-6)
+  const nome = `Zzt ${marcaD}`
+  let fxD: Awaited<ReturnType<typeof criarFixturePedido>> = null
+
+  test.beforeAll(async () => {
+    fxD = await criarFixturePedido(marcaD)
+    await criarPedidoDireto(fxD!, 10, 5)
+  })
+  test.afterAll(async () => {
+    // pedidos antes do desconto: orders.coupon_id prende o cadastro pela FK
+    if (fxD) await limparFixturePedido(marcaD, fxD.telefone)
+    else await limparPorMarca(marcaD)
+  })
+
+  test('cadastra o desconto, aplica pela ficha e o motivo é obrigatório', async ({ page }) => {
+    await entrar(page, '/catalogo')
+    await page.getByRole('button', { name: '＋ Novo desconto' }).click()
+    await page.getByLabel('Nome do desconto').fill(nome)
+    await page.getByLabel('Percentual de desconto').fill('10')
+    await page.getByRole('button', { name: 'Salvar desconto' }).click()
+    const linha = page.locator('li').filter({ hasText: nome })
+    await expect(linha).toContainText('só a equipe aplica', { timeout: 20_000 })
+
+    const [pedido] = await pedidosDoCliente(fxD!.clienteId)
+    await page.goto(`/semana?pedido=${pedido.id}`)
+    await page.getByRole('button', { name: '🏷️ Dar desconto' }).click()
+    await expect(page.getByRole('heading', { name: /^Editar pedido W\d+-\d+$/ })).toBeVisible({ timeout: 20_000 })
+    await page.getByLabel('Desconto', { exact: true }).selectOption(`ZZT${marcaD}`)
+    const salvar = page.getByRole('button', { name: /^Salvar alterações · \$/ })
+    await expect(salvar).toBeEnabled({ timeout: 20_000 })
+    await page.waitForTimeout(800)   // prévia com o desconto
+    await salvar.click()
+    await expect(page.getByText('Escreva o motivo do desconto.')).toBeVisible()
+
+    await page.getByLabel('Motivo do desconto').fill(`indicou a vizinha zzt-${marcaD}`)
+    await salvar.click()
+    const nota = page.getByRole('note').filter({ hasText: nome })
+    await expect(nota).toBeVisible({ timeout: 20_000 })
+    await expect(nota).toContainText(`indicou a vizinha zzt-${marcaD}`)
+
+    const o = await lerPedido(pedido.id)
+    expect(o!.coupon_code).toBe(`ZZT${marcaD}`)
+    expect(o!.discount_cents).toBeGreaterThan(0)
+    expect(o!.discount_reason).toBe(`indicou a vizinha zzt-${marcaD}`)
     expect(o!.total_override_at).toBeNull()
   })
 })
@@ -159,6 +208,6 @@ test.describe('Operação: edita itens, não altera valor', () => {
     await page.waitForURL(/semana/, { timeout: 20_000 })
     await page.goto(`/semana?pedido=${pedido.id}`)
     await expect(page.getByRole('button', { name: '✎ Editar itens' })).toBeVisible({ timeout: 20_000 })
-    await expect(page.getByRole('button', { name: 'Dar desconto / alterar valor', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Alterar valor à mão', exact: true })).toHaveCount(0)
   })
 })

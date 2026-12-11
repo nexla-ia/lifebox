@@ -844,9 +844,11 @@ begin
   select id into v_d    from dishes where name_en = 'Dish ord';
   v_w := fn_ensure_week(fn_hoje_operacional());
   itens := jsonb_build_array(jsonb_build_object('type','dish','dish_id',v_d,'qty',10));
-  insert into coupons (code, percent_off) values ('TESTE10', 10);
-  insert into coupons (code, amount_off_cents) values ('TESTEFIXO', 1500), ('TESTEMUITO', 99999999);
-  insert into coupons (code, percent_off, active) values ('TESTEOFF', 50, false);
+  -- cupons DO LINK (link_enabled): desde 11/12/2026 o desconto nasce interno
+  insert into coupons (code, percent_off, link_enabled) values ('TESTE10', 10, true);
+  insert into coupons (code, amount_off_cents, link_enabled) values
+    ('TESTEFIXO', 1500, true), ('TESTEMUITO', 99999999, true);
+  insert into coupons (code, percent_off, active, link_enabled) values ('TESTEOFF', 50, false, true);
 
   base := fn_price_order('plan', v_plan, v_s, null, 'delivery', itens);
   v_tax := (base->>'tax_rate')::numeric;
@@ -909,5 +911,124 @@ begin
 
   raise notice 'CUPOM OK';
 end $cupom$;
+
+-- ------- trocar de rota (11/12/2026)
+do $rota$
+declare
+  v_op uuid := gen_random_uuid(); v_coz uuid := gen_random_uuid();
+  v_w uuid; v_plan uuid; v_s uuid; v_d uuid; v_c uuid; v_o uuid; v_r1 uuid; v_r2 uuid; r jsonb;
+begin
+  insert into auth.users (id, email) values (v_op, 'rota-op@teste.local'), (v_coz, 'rota-coz@teste.local');
+  update profiles set role = 'operacao', status = 'ativo' where id = v_op;
+  update profiles set role = 'cozinha',  status = 'ativo' where id = v_coz;
+  perform set_config('request.jwt.claim.sub', v_op::text, true);
+
+  select id into v_s    from sizes  where code = 'S';
+  select id into v_plan from plans  where name_en = 'TEST ORD';
+  select id into v_d    from dishes where name_en = 'Dish ord';
+  insert into routes (name, position) values ('Rota Teste A', 90), ('Rota Teste B', 91);
+  select id into v_r1 from routes where name = 'Rota Teste A';
+  select id into v_r2 from routes where name = 'Rota Teste B';
+  insert into customers (first_name, phone_e164, status, route_id)
+    values ('Troca Rota', '+15556719931', 'ativo', v_r1) returning id into v_c;
+  v_w := fn_ensure_week(fn_hoje_operacional());
+  r := fn_create_order(jsonb_build_object('customer_id',v_c,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',
+    jsonb_build_array(jsonb_build_object('type','dish','dish_id',v_d,'qty',10))));
+  v_o := (r->>'order_id')::uuid;
+  update orders set delivery_seq = 3 where id = v_o;
+
+  raise notice 'trocar de rota: muda o cadastro e a parada vai para o FIM da rota nova';
+  r := fn_definir_rota(v_c, v_r2);
+  perform assert_eq((r->>'mudou')::boolean, true, 'mudou');
+  perform assert_eq((select route_id from customers where id = v_c), v_r2, 'rota nova no cadastro');
+  perform assert_eq((select delivery_seq from orders where id = v_o) is null, true,
+                    'posição da rota velha zerada: vai para o fim');
+  perform assert_eq((fn_definir_rota(v_c, v_r2)->>'mudou')::boolean, false, 'mesma rota: nada muda');
+  perform assert_eq((select count(*)::int from audit_log where entity_id = v_c and action = 'rota_trocada'), 1,
+                    'audit_log');
+
+  update routes set active = false where id = v_r1;
+  begin
+    perform fn_definir_rota(v_c, v_r1);
+    raise exception 'FALHOU: aceitou rota desativada';
+  exception when sqlstate 'LB404' then raise notice '  ok  rota desativada recusada';
+  end;
+
+  perform set_config('request.jwt.claim.sub', v_coz::text, true);
+  begin
+    perform fn_definir_rota(v_c, null);
+    raise exception 'FALHOU: Cozinha trocou rota';
+  exception when sqlstate 'LB403' then raise notice '  ok  Cozinha não troca rota';
+  end;
+  perform set_config('request.jwt.claim.sub', '', true);
+
+  raise notice 'TROCAR ROTA OK';
+end $rota$;
+
+-- ------- descontos internos, com motivo (11/12/2026)
+do $desconto$
+declare
+  v_op uuid := gen_random_uuid();
+  v_s uuid; v_plan uuid; v_d uuid; v_w uuid; v_c uuid;
+  itens jsonb; base jsonb; r jsonb; o orders%rowtype;
+begin
+  insert into auth.users (id, email) values (v_op, 'desconto-op@teste.local');
+  update profiles set role = 'operacao', status = 'ativo' where id = v_op;
+  perform set_config('request.jwt.claim.sub', v_op::text, true);
+
+  select id into v_s    from sizes  where code = 'S';
+  select id into v_plan from plans  where name_en = 'TEST ORD';
+  select id into v_d    from dishes where name_en = 'Dish ord';
+  v_w := fn_ensure_week(fn_hoje_operacional());
+  itens := jsonb_build_array(jsonb_build_object('type','dish','dish_id',v_d,'qty',10));
+  insert into coupons (code, description, percent_off) values ('INDICACAOT', 'Indicação', 15);
+  perform assert_eq((select link_enabled from coupons where code = 'INDICACAOT'), false,
+                    'desconto novo nasce interno');
+  insert into customers (first_name, phone_e164, status) values ('Desconto', '+15556729901', 'ativo')
+    returning id into v_c;
+  base := fn_price_order('plan', v_plan, v_s, null, 'delivery', itens);
+
+  raise notice 'desconto interno: a equipe aplica, e o motivo é obrigatório';
+  perform assert_eq((fn_aplicar_cupom(base, 'indicacaot')->>'discount_cents')::int,
+                    round((base->>'taxable_cents')::int * 0.15)::int, 'equipe aplica o interno');
+  begin
+    perform fn_create_order(jsonb_build_object('customer_id',v_c,'week_id',v_w,'kind','plan',
+      'plan_id',v_plan,'size_id',v_s,'items',itens,'coupon_code','INDICACAOT','discount_reason','  '));
+    raise exception 'FALHOU: desconto interno sem motivo';
+  exception when sqlstate 'LB400' then raise notice '  ok  sem motivo, recusado';
+  end;
+  r := fn_create_order(jsonb_build_object('customer_id',v_c,'week_id',v_w,'kind','plan',
+    'plan_id',v_plan,'size_id',v_s,'items',itens,'coupon_code','INDICACAOT',
+    'discount_reason','  indicou a vizinha  '));
+  select * into o from orders where id = (r->>'order_id')::uuid;
+  perform assert_eq(o.discount_reason, 'indicou a vizinha', 'motivo gravado, sem espaço nas pontas');
+  perform assert_eq(o.coupon_code, 'INDICACAOT', 'qual desconto');
+  perform assert_eq(o.discount_cents > 0, true, 'desconto no pedido');
+
+  raise notice 'editar sem desconto tira o motivo junto; com, exige de novo';
+  perform fn_editar_pedido(o.id, jsonb_build_object('kind','plan','plan_id',v_plan,'size_id',v_s,'items',itens));
+  select * into o from orders where id = o.id;
+  perform assert_eq(o.discount_reason is null and o.discount_cents = 0, true, 'sem desconto, sem motivo');
+  begin
+    perform fn_editar_pedido(o.id, jsonb_build_object('kind','plan','plan_id',v_plan,'size_id',v_s,
+      'items',itens,'coupon_code','INDICACAOT'));
+    raise exception 'FALHOU: editou com desconto interno sem motivo';
+  exception when sqlstate 'LB400' then raise notice '  ok  editar também exige';
+  end;
+
+  raise notice 'no link (sem equipe), o desconto interno não existe';
+  perform set_config('request.jwt.claim.sub', '', true);
+  begin
+    perform fn_aplicar_cupom(base, 'INDICACAOT');
+    raise exception 'FALHOU: link usou desconto interno';
+  exception when sqlstate 'LB425' then raise notice '  ok  link recusa, como código errado';
+  end;
+  insert into coupons (code, percent_off, link_enabled) values ('LINKT', 10, true);
+  perform assert_eq((fn_aplicar_cupom(base, 'LINKT')->>'discount_cents')::int > 0, true,
+                    'cupom do link continua valendo no link');
+
+  raise notice 'DESCONTOS OK';
+end $desconto$;
 
 rollback;

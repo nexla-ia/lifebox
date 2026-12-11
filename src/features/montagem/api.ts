@@ -19,6 +19,7 @@ export type PratoMontagem = {
 
 export type ParadaMontagem = {
   order_id: string
+  customer_id: string
   code: string
   cliente: string
   telefone: string
@@ -64,7 +65,7 @@ export async function fetchMontagem(weekId: string) {
   const { data, error } = await supabase
     .from('orders')
     .select(`
-      id, code, bag_qty, assembled_at, ice_packed, post_cutoff, fulfillment,
+      id, customer_id, code, bag_qty, assembled_at, ice_packed, post_cutoff, fulfillment,
       deliver_with_order_id, delivery_seq, notes,
       plans(name_pt), sizes!orders_size_id_fkey(code),
       customers!inner(first_name, last_name, phone_e164, street_address, city,
@@ -85,7 +86,7 @@ export async function fetchMontagem(weekId: string) {
   if (error) return { data: null, error: { message: error.message } }
 
   type Bruto = {
-    id: string; code: string; bag_qty: number; assembled_at: string | null
+    id: string; customer_id: string; code: string; bag_qty: number; assembled_at: string | null
     ice_packed: boolean
     post_cutoff: boolean; fulfillment: 'delivery' | 'pickup'
     deliver_with_order_id: string | null; delivery_seq: number | null
@@ -125,6 +126,7 @@ export async function fetchMontagem(weekId: string) {
       const comp = o.deliver_with_order_id ? porId.get(o.deliver_with_order_id) : null
       return {
         order_id: o.id,
+        customer_id: o.customer_id,
         code: o.code,
         cliente: `${o.customers.first_name} ${o.customers.last_name ?? ''}`.trim(),
         telefone: o.customers.phone_e164,

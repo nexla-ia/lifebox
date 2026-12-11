@@ -10,6 +10,7 @@ import {
   type ParadaMontagem, type PratoMontagem, type SaldoBag,
 } from './api'
 import { dataDoDia } from '../../lib/datas'
+import { SeletorRota } from '../clientes/SeletorRota'
 
 /* Tela 9.9 · Montagem de domingo. Ref: protótipo 11a e 11f.
  *
@@ -179,6 +180,7 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
           <Tabela
             paradas={paradas} visao={visao} pickup={pickup}
             coletarPorCliente={coletarPorCliente}
+            rotas={bags.data?.rotas ?? []}
             onErro={setErro}
             onMudou={() => { setErro(null); reload(); bags.reload() }}
           />
@@ -211,12 +213,13 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
 /* ------------------------------------------------------------------ tabela */
 
 function Tabela({
-  paradas, visao, pickup, coletarPorCliente, onMudou, onErro,
+  paradas, visao, pickup, coletarPorCliente, rotas, onMudou, onErro,
 }: {
   paradas: ParadaMontagem[]
   visao: Visao
   pickup: boolean
   coletarPorCliente: Map<string, SaldoBag>
+  rotas: { id: string; name: string }[]
   onMudou: () => void
   onErro: (m: string) => void
 }) {
@@ -281,6 +284,7 @@ function Tabela({
             <Linha
               key={p.order_id} n={i + 1} p={p} visao={visao} pickup={pickup}
               coletar={coletarPorCliente.get(p.cliente)?.balance ?? 0}
+              rotas={rotas}
               arrastando={arrastando === p.order_id}
               onArrastar={() => setArrastando(p.order_id)}
               onSoltar={() => {
@@ -317,10 +321,11 @@ function corDoPrato(prato: PratoMontagem, misto: boolean) {
 }
 
 function Linha({
-  n, p, visao, pickup, coletar, arrastando,
+  n, p, visao, pickup, coletar, rotas, arrastando,
   onArrastar, onSoltar, onSubir, onDescer, onMudou, onErro,
 }: {
   n: number; p: ParadaMontagem; visao: Visao; pickup: boolean; coletar: number
+  rotas: { id: string; name: string }[]
   arrastando: boolean
   onArrastar: () => void; onSoltar: () => void
   onSubir: () => void; onDescer: () => void
@@ -393,6 +398,10 @@ function Linha({
         <td className="px-3 py-2 text-ink-2 align-top">
           <div>{p.endereco ?? '—'}</div>
           <div className="text-[11px] text-ink-muted">{p.cidade ?? ''}</div>
+          {/* trocar de rota aqui mesmo: a parada vai para o fim da rota nova
+              e some desta aba (pedido da cliente, 11/12/2026) */}
+          <SeletorRota customerId={p.customer_id} routeId={p.rota_id} rotas={rotas}
+            nome={p.cliente} onMudou={onMudou} onErro={onErro} className="mt-1" />
         </td>
       )}
 

@@ -242,16 +242,10 @@ function Agregada({ weekId, ehCozinha, iso }: {
             .join(' · ')}. Reimprima a folha.
         </div>
       )}
-      {/* No papel, uma linha só. A lista prato a prato chegou a ocupar um
-          quarto da página (medido em 11/12/2026) e empurrava a folha para
-          duas; os números impressos JÁ somam esses pedidos, então a lista
-          serve a quem compara com uma folha antiga — e isso se faz na tela. */}
-      {recontagem.length > 0 && (
-        <p className="hidden print:block text-[9pt] font-semibold text-black">
-          ⏰ Esta folha já inclui {recontagem.reduce((n, l) => n + (l.qty_post_cutoff ?? 0), 0)} itens
-          lançados depois do cutoff.
-        </p>
-      )}
+      {/* A recontagem pós-cutoff NÃO vai para o papel, nem em uma linha
+          (pedido da cliente, 11/12/2026: "atrapalha a cozinha"). Os números
+          impressos já somam esses pedidos; comparar com folha antiga é
+          trabalho do escritório, e se faz na tela. */}
 
       {/* UMA FOLHA (pedido da cliente, 11/12/2026). No papel a largura cai
           abaixo do `md`, e os três blocos saíam um embaixo do outro, com as
