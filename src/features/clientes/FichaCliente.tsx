@@ -56,7 +56,7 @@ export function FichaCliente({
           </p>
         </div>
         <SeloStatus status={cliente.status} />
-        <SeloLead tipo={cliente.lead_type} />
+        <SeloLead tipo={cliente.lead_semana ?? cliente.lead_type} />
         <div className="flex-1" />
         <button onClick={onEditar}
           className="bg-surface border border-line-strong hover:border-brand text-ink-2 rounded-lg px-4 py-2 text-[12.5px] font-semibold">

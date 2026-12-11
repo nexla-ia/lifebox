@@ -203,7 +203,7 @@ export function ClientesPage() {
                     <div className="font-semibold text-ink">
                       {c.first_name} {c.last_name ?? ''}
                     </div>
-                    <div className="mt-0.5"><SeloLead tipo={c.lead_type} /></div>
+                    <div className="mt-0.5"><SeloLead tipo={c.lead_semana ?? c.lead_type} /></div>
                   </td>
                   <td className="px-3 text-ink-2 tnum whitespace-nowrap">
                     {formatarTelefone(c.phone_e164)}

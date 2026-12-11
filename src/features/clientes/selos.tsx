@@ -25,14 +25,14 @@ export function SeloLead({ tipo }: { tipo: LeadType }) {
   return tipo === 'new' ? (
     <span
       className="bg-muted-bg border border-line text-ink-3 rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold"
-      title="Primeiro contato"
+      title="Primeiro contato, ou primeiro pedido nesta semana"
     >
       🧲 New Lead
     </span>
   ) : (
     <span
       className="bg-info-bg border border-info-line text-info rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold"
-      title="Já existe na base — nunca volta a ser New Lead"   /* §6.2 */
+      title="Já pediu numa semana anterior, ou veio da base da LifeBox"   /* §6.2 */
     >
       ♻️ Old Lead
     </span>

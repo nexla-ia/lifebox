@@ -1,6 +1,7 @@
 import { supabase } from '../../lib/supabase'
 import type { Plan, Size } from '../../lib/types'
 import type { Rota } from '../config/api'
+import { leadDaSemana } from './lead'
 
 export type LeadType = 'new' | 'old'
 export type StatusCliente = 'ativo' | 'pausado' | 'cancelado' | 'lead'
@@ -30,6 +31,8 @@ export type Cliente = {
    *  Opcional até a migration 20261209100000 chegar ao banco. */
   is_partner?: boolean
   created_at: string
+  /** o selo exibido, derivado dos pedidos (lead.ts); `lead_type` é o cadastro */
+  lead_semana?: LeadType
 }
 
 export type Origem = { id: string; name: string; kind: 'channel' | 'influencer' }
@@ -43,20 +46,36 @@ export type DadosClientes = {
 }
 
 export async function fetchClientes() {
-  const [clientes, rotas, origens, planos, tamanhos] = await Promise.all([
+  const [clientes, rotas, origens, planos, tamanhos, pedidos, semana] = await Promise.all([
     supabase.from('customers').select('*').order('first_name'),
     supabase.from('routes').select('*').eq('active', true).order('position'),
     supabase.from('sources').select('id, name, kind').eq('active', true).order('name'),
     supabase.from('plans').select('*').eq('active', true).order('position'),
     supabase.from('sizes').select('*').eq('active', true).order('position'),
+    // para o selo de Lead (lead.ts): em que semanas cada um tem pedido ativo
+    supabase.from('orders').select('customer_id, weeks(starts_on)').is('canceled_at', null),
+    supabase.rpc('fn_semana_corrente').maybeSingle(),
   ])
-  const falha = [clientes, rotas, origens, planos, tamanhos].find((r) => r.error)
+  const falha = [clientes, rotas, origens, planos, tamanhos, pedidos, semana].find((r) => r.error)
   if (falha?.error) return { data: null, error: { message: falha.error.message } }
+
+  const semanasPorCliente = new Map<string, string[]>()
+  for (const o of (pedidos.data ?? []) as unknown as
+         { customer_id: string; weeks: { starts_on: string } | null }[]) {
+    if (!o.weeks) continue
+    const l = semanasPorCliente.get(o.customer_id) ?? []
+    l.push(o.weeks.starts_on)
+    semanasPorCliente.set(o.customer_id, l)
+  }
+  const inicio = (semana.data as { starts_on: string } | null)?.starts_on ?? null
 
   return {
     error: null,
     data: {
-      clientes: (clientes.data ?? []) as Cliente[],
+      clientes: ((clientes.data ?? []) as Cliente[]).map((c) => ({
+        ...c,
+        lead_semana: leadDaSemana(c.lead_type, semanasPorCliente.get(c.id) ?? [], inicio),
+      })),
       rotas: (rotas.data ?? []) as Rota[],
       origens: (origens.data ?? []) as Origem[],
       planos: (planos.data ?? []) as Plan[],

@@ -1140,6 +1140,14 @@ bloco quando a nota existia, então nota vazia não tinha onde clicar. Hoje as
 três — entrega, kitchen e internas/montagem — aparecem sempre, com
 "＋ Adicionar" ou "Editar", e o UPDATE confere a linha que voltou.
 
+**O selo de Lead segue a semana, não a coluna** (`clientes/lead.ts`, relato
+da cliente, 11/12/2026: "todo mundo que entrou esta semana aparece como Old
+Lead"). O banco vira `lead_type = old` no primeiro pedido (§6.2); para a
+equipe, quem estreou nesta semana é New, e Old só da semana seguinte em
+diante. O selo sai dos pedidos ativos: pedido em semana anterior à corrente
+é Old, só nesta ou adiante é New, sem pedido vale o cadastro. Passa sozinho
+na segunda. A coluna não mudou. DECISOES-ABERTAS item 31.
+
 ## ZIP codes
 
 Duas coisas que NÃO podem se misturar:

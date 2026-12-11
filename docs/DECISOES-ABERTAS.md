@@ -762,6 +762,28 @@ Pedidos da cliente, 11/12/2026:
 
 ---
 
+## 31. New Lead × Old Lead ✅ feito, com um ponto
+
+Relato de 11/12/2026: todo mundo que entrou nesta semana aparecia como
+**Old Lead**. O sistema marcava Old no primeiro pedido, seguindo o
+documento ("Old Lead = a pessoa já existe na base").
+
+Agora o selo segue a semana:
+
+- quem fez o **primeiro pedido nesta semana** aparece como **🧲 New Lead**;
+- na semana seguinte passa sozinho a **♻️ Old Lead**, e se pedir de novo o
+  pedido entra como **Renovação** (isso já era automático);
+- quem nunca pediu fica como está no cadastro: a base que veio da planilha é
+  Old; o contato novo do WhatsApp é New.
+
+> **Um ponto para vocês:** como o sistema começou a valer nesta semana (W50),
+> ele não sabe quem já comprava antes pela planilha. Por isso os 48 pedidos
+> da W50 estão como **Novo Pedido** e as pessoas como **New Lead** — inclusive
+> clientes antigos. A partir da W51 a conta fica certa sozinha: quem pediu na
+> W50 e pedir de novo entra como Renovação.
+
+---
+
 ## Sobre o catálogo
 
 Pratos, planos, preços, adicionais, formas de pagamento e origens **não vêm
