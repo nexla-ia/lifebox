@@ -998,6 +998,14 @@ entrega. A bag é coisa de quem sai com a sacola, e o que vai dentro dela não
 é da conta de quem dirige. A visão e a rota moram na URL, então imprimir a folha de uma
 rota é mandar um link.
 
+**"Exportar para Excel" sai com a semana INTEIRA** (`montagem/exportar.ts`,
+pedido da cliente, 11/12/2026): todas as rotas, coluna Rota na frente, na
+ordem das abas e do trajeto, no recorte da folha aberta — a do driver com
+endereço, ZIP e bag e sem o pedido; a da cozinha com o pedido e sem endereço
+nem telefone. A tela mostra uma rota por vez, mas quem divide o domingo entre
+motoristas precisa de tudo junto, e o filtro do Excel separa. É CSV com BOM
+(`lib/csv.ts`), que o Excel abre direto.
+
 Na folha da cozinha o prato é colorido: **Large alaranjado, Small preto**, e
 num pedido que mistura clássico com brasileiro o **brasileiro sai verde** — os
 dois vão na mesma sacola e é aí que se troca. O verde ganha do tamanho.

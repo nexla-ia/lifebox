@@ -25,6 +25,7 @@ export type ParadaMontagem = {
   telefone: string
   endereco: string | null
   cidade: string | null
+  zip: string | null
   rota: string | null
   rota_id: string | null
   fulfillment: 'delivery' | 'pickup'
@@ -68,7 +69,7 @@ export async function fetchMontagem(weekId: string) {
       id, customer_id, code, bag_qty, assembled_at, ice_packed, post_cutoff, fulfillment,
       deliver_with_order_id, delivery_seq, notes,
       plans(name_pt), sizes!orders_size_id_fkey(code),
-      customers!inner(first_name, last_name, phone_e164, street_address, city,
+      customers!inner(first_name, last_name, phone_e164, street_address, city, zip_code,
                       delivery_notes, office_notes,
                       routes(id, name)),
       order_items(item_type, dish_id, name_snapshot, qty, position, category_snapshot,
@@ -95,7 +96,7 @@ export async function fetchMontagem(weekId: string) {
     sizes: { code: string } | null
     customers: {
       first_name: string; last_name: string | null; phone_e164: string
-      street_address: string | null; city: string | null
+      street_address: string | null; city: string | null; zip_code: string | null
       delivery_notes: string | null; office_notes: string | null
       routes: { id: string; name: string } | null
     }
@@ -132,6 +133,7 @@ export async function fetchMontagem(weekId: string) {
         telefone: o.customers.phone_e164,
         endereco: o.customers.street_address,
         cidade: o.customers.city,
+        zip: o.customers.zip_code,
         rota: o.customers.routes?.name ?? null,
         rota_id: o.customers.routes?.id ?? null,
         fulfillment: o.fulfillment,

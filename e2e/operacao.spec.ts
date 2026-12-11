@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 import './env'
 import {
   criarFixturePedido, criarPedidoDireto, limparFixturePedido, limparPorMarca,
@@ -138,6 +139,36 @@ test.describe('perfil Operação', () => {
         .toBeVisible({ timeout: 20_000 })
       const corpo = (await page.locator('main').innerText()).trim()
       expect(corpo.length, `${rota} abriu vazia para a Operação`).toBeGreaterThan(40)
+    }
+  })
+
+  // Só lê: baixa a planilha da semana em andamento, que é da cliente, e confere
+  // o RECORTE de cada folha — a do driver não leva o pedido, a da cozinha não
+  // leva endereço (pedido da cliente, 11/12/2026).
+  test('exporta a folha da Montagem para Excel, no recorte de cada folha', async ({ page }) => {
+    await entrar(page)
+    for (const visao of ['driver', 'cozinha'] as const) {
+      await page.goto(`/montagem?visao=${visao}`)
+      const botao = page.getByRole('button', { name: /Exportar para Excel/ })
+      await expect(botao).toBeVisible({ timeout: 20_000 })
+      test.skip(await botao.isDisabled(), 'semana sem pedido para montar')
+
+      const baixa = page.waitForEvent('download')
+      await botao.click()
+      const arquivo = await baixa
+      expect(arquivo.suggestedFilename()).toMatch(new RegExp(`^lifebox-montagem-${visao}-W\\d+\\.csv$`))
+      const caminho = await arquivo.path()
+      const cab = (caminho ? await readFile(caminho, 'utf8') : '').split('\n')[0]
+      expect(cab.charCodeAt(0), 'sem BOM o Excel abre a acentuação torta').toBe(0xfeff)
+      if (visao === 'driver') {
+        expect(cab).toContain('"ZIP"')
+        expect(cab).toContain('"Notas de entrega"')
+        expect(cab).not.toContain('"Pratos"')
+      } else {
+        expect(cab).toContain('"Pratos"')
+        expect(cab).not.toContain('"Endereço"')
+        expect(cab).not.toContain('"Telefone"')
+      }
     }
   })
 })

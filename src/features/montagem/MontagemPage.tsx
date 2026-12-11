@@ -11,6 +11,8 @@ import {
 } from './api'
 import { dataDoDia } from '../../lib/datas'
 import { SeletorRota } from '../clientes/SeletorRota'
+import { baixarCSV } from '../../lib/csv'
+import { abaDaParada, planilhaMontagem } from './exportar'
 
 /* Tela 9.9 · Montagem de domingo. Ref: protótipo 11a e 11f.
  *
@@ -59,12 +61,13 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
   const abas = useMemo(() => {
     const paradas = data ?? []
     const rotas = [...new Set(paradas.filter((p) => p.fulfillment === 'delivery')
-      .map((p) => p.rota ?? 'Sem rota'))].sort()
+      .map(abaDaParada))].sort()
     const temPickup = paradas.some((p) => p.fulfillment === 'pickup')
     return [...rotas, ...(temPickup ? ['Pick-up'] : [])]
   }, [data])
 
   const abaAtual = aba || abas[0] || ''
+  const coletarDe = (p: ParadaMontagem) => coletarPorCliente.get(p.cliente)?.balance ?? 0
   const pickup = abaAtual === 'Pick-up'
   const paradas = useMemo(() => (data ?? []).filter((p) =>
     pickup ? p.fulfillment === 'pickup'
@@ -112,6 +115,15 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
         </div>
 
         <div className="flex-1" />
+        {/* a semana inteira, todas as rotas, no recorte da folha aberta
+            (pedido da cliente, 11/12/2026) — ver exportar.ts */}
+        <button
+          disabled={abas.length === 0}
+          onClick={() => baixarCSV(`lifebox-montagem-${visao}-${iso.replace(/^\d+-/, '')}`,
+                                   planilhaMontagem(data ?? [], abas, visao, coletarDe))}
+          className="bg-surface border border-line-strong hover:border-brand text-ink-2 rounded-lg px-4 py-2 text-[12.5px] font-semibold disabled:opacity-50">
+          📊 Exportar para Excel
+        </button>
         <Link to={`/etiquetas/bags?semana=${weekId}`}
           className="border border-brand text-brand hover:bg-cream rounded-lg px-4 py-2 text-[12.5px] font-semibold">
           🏷️ Etiquetas das bags
