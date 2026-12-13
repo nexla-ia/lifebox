@@ -67,7 +67,7 @@ test.describe('etiquetas', () => {
     const todas = aba.getByTestId('etiqueta-marmita')
     await expect(todas).toHaveCount(itensAntes + 16, { timeout: 20_000 })
 
-    const pratos = todas.filter({ hasText: `Prato ${marca}` })
+    const pratos = todas.filter({ hasText: `Dish ${marca}` })
     await expect(pratos).toHaveCount(11)
     await expect(pratos.first()).toContainText('Classic')
     await expect(pratos.first()).toContainText('Heating instructions')
@@ -80,7 +80,7 @@ test.describe('etiquetas', () => {
 
     // o prato do fixture não tem macro: a faixa some, e a tela diz por quê
     await expect(pratos.first().locator('[data-campo=nutricao]')).toHaveCount(0)
-    await expect(aba.getByText(/Sem informação nutricional cadastrada/)).toContainText(`Prato ${marca}`)
+    await expect(aba.getByText(/Sem informação nutricional cadastrada/)).toContainText(`Dish ${marca}`)
   })
 
   test('no papel, a folha é Letter e a etiqueta cai no recorte da Avery', async ({ page }) => {

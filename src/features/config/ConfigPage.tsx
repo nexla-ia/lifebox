@@ -22,7 +22,7 @@ const ABAS = [
   { id: 'link', rotulo: 'Link público' },
   { id: 'zips', rotulo: 'ZIP Codes' },
   { id: 'origens', rotulo: 'Origens' },
-  { id: 'cutoff', rotulo: 'Cutoff' },
+  { id: 'cutoff', rotulo: 'Cutoff e cozinha' },
   { id: 'pagamento', rotulo: 'Formas de pagamento' },
   { id: 'mensagens', rotulo: 'Mensagens' },
   { id: 'usuarios', rotulo: 'Usuários' },

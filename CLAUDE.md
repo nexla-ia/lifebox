@@ -1006,6 +1006,16 @@ nem telefone. A tela mostra uma rota por vez, mas quem divide o domingo entre
 motoristas precisa de tudo junto, e o filtro do Excel separa. É CSV com BOM
 (`lib/csv.ts`), que o Excel abre direto.
 
+**"Planilha da rota" é o arquivo do programa de rota** (`planilhaRota`,
+pedido da cliente, 13/12/2026, com o modelo dela): **.xlsx de verdade**, uma
+rota por arquivo, SEM cabeçalho, quatro colunas — nome, telefone, endereço,
+cidade — e a cozinha na primeira linha ("COZINHA", "TELEFONE", rua, cidade).
+O CSV completo tinha de ser limpo à mão toda semana antes de subir. O
+endereço da cozinha é cadastro (`settings.kitchen_address`, Configurações ›
+Cutoff e cozinha). O .xlsx sai de `lib/xlsx.ts`, sem biblioteca: um zip
+"store" com cinco XML, conferido no openpyxl. As exportações para a equipe
+abrir continuam em CSV.
+
 Na folha da cozinha o prato é colorido: **Large alaranjado, Small preto**, e
 num pedido que mistura clássico com brasileiro o **brasileiro sai verde** — os
 dois vão na mesma sacola e é aí que se troca. O verde ganha do tamanho.
@@ -1090,6 +1100,24 @@ dado afirmaria uma medição que ninguém fez.
 cliente, 11/12/2026): o modelo de breakfast é a faixa de nutrição, e sem ela
 sobraria só o nome. Refeição sem nutrição continua saindo — o nome e o
 "aquecer" ainda servem.
+
+**Em inglês, inclusive o nome do prato** (pedido da cliente, 13/12/2026):
+`fn_etiquetas_marmitas` devolve `dish_name_en` do cadastro (migration
+20261213100000); o `name_snapshot` em português segue sendo o da folha da
+cozinha. Sem tradução, a etiqueta usa o português em vez de sair sem nome.
+
+**O desenho corre de cima para baixo** (mesmo dia: "as primeiras saem
+cortadas" e "sem nutrição, o aquecimento pulou para baixo"). A faixa e o
+"Heating instructions" ficavam em alturas fixas dos modelos, o aquecer a
+0,08" da borda — qualquer folga da impressora o cortava. Hoje cada bloco vem
+logo depois do anterior, a sobra fica no pé, e o nome encolhe com o tamanho
+(o inglês chega a 80 letras).
+
+**Etiqueta avulsa de um prato:** `/etiquetas/prato/:id`, pelo "🏷️ Etiqueta"
+do cartão do prato e pelo "Imprimir etiqueta" de Editar. Tamanho, quantidade
+e posição na folha na URL. É o MESMO `Marmita` e a mesma `etiquetasMarmitas`
+da folha da semana — duas etiquetas do mesmo prato não podem sair diferentes
+conforme o botão. Lê as tabelas direto: quem abre o Catálogo é a equipe.
 
 A Cozinha não lê `dish_nutrition` (§3), e é ela quem imprime. Por isso as
 marmitas vêm de `fn_etiquetas_marmitas` (security definer, qualquer perfil

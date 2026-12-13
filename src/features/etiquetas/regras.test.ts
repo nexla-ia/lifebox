@@ -180,3 +180,14 @@ describe('adicional na etiqueta da bag', () => {
     expect(textoAdicional(2, '5 Juices')).toBe('2 × 5 JUICES')
   })
 })
+
+describe('nome do prato na etiqueta', () => {
+  it('sai em inglês quando há tradução, e em português quando não há', () => {
+    const [com, sem] = etiquetasMarmitas([
+      linha({ dish_name: 'Frango desfiado', dish_name_en: 'Shredded chicken', qty: 1, menu_position: 1 }),
+      linha({ dish_name: 'Moqueca', dish_name_en: null, qty: 1, menu_position: 2 }),
+    ])
+    expect(com.prato).toBe('Shredded chicken')
+    expect(sem.prato).toBe('Moqueca')
+  })
+})

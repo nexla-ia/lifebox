@@ -100,6 +100,27 @@ export async function fetchCutoff() {
 export const salvarCutoff = (weekday: number, hora: string) =>
   supabase.rpc('fn_salvar_cutoff', { p_weekday: weekday, p_hora: hora })
 
+// ------------------------------------------- endereço da cozinha (13/12)
+/** Primeira linha da planilha do programa de rota (Montagem › Driver). */
+export async function fetchEnderecoCozinha() {
+  const { data, error } = await supabase
+    .from('settings').select('value').eq('key', 'kitchen_address').maybeSingle()
+  if (error) return { data: null, error: { message: error.message } }
+  const v = (data?.value ?? {}) as { street?: string; city?: string }
+  return { data: { street: v.street ?? '', city: v.city ?? '' }, error: null }
+}
+
+/** Confere a linha que voltou: sem ser Administrador, a RLS devolve zero
+ *  linhas e nenhum erro, e a tela diria "salvo" sem ter salvo. */
+export async function salvarEnderecoCozinha(street: string, city: string) {
+  const { data, error } = await supabase.from('settings')
+    .upsert({ key: 'kitchen_address', value: { street: street.trim(), city: city.trim() } })
+    .select('key')
+  if (error) return { error: { message: error.message } }
+  if (!data?.length) return { error: { message: 'Só o Administrador muda o endereço da cozinha.' } }
+  return { error: null }
+}
+
 // ------------------------------------------------ formas de pagamento (9d)
 export type FormaPagamento = {
   id: string

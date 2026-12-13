@@ -29,7 +29,8 @@ export function Folhas<T>({
   titulo, semana, voltar, geometria, itens, render, vazio, aviso,
 }: {
   titulo: string
-  semana: string
+  /** ausente na etiqueta avulsa de um prato, que não é de semana nenhuma */
+  semana?: string
   voltar: string
   geometria: Geometria
   itens: T[]
@@ -71,9 +72,11 @@ export function Folhas<T>({
         <div className="flex items-center gap-3 flex-wrap">
           <Link to={voltar} onClick={voltarAtras} className="acao-toque text-[12.5px] text-brand-mid hover:underline">← Voltar</Link>
           <h1 className="text-base font-bold text-brand">{titulo}</h1>
-          <span className="bg-cream border border-line rounded-lg px-3 py-1 text-[12.5px] text-ink-2">
-            <strong className="text-brand">{semana.replace(/^\d+-/, '')}</strong>
-          </span>
+          {semana && (
+            <span className="bg-cream border border-line rounded-lg px-3 py-1 text-[12.5px] text-ink-2">
+              <strong className="text-brand">{semana.replace(/^\d+-/, '')}</strong>
+            </span>
+          )}
           <div className="flex-1" />
           <button onClick={() => window.print()} disabled={!itens.length}
             className="bg-brand hover:bg-brand-hover disabled:opacity-40 text-cream rounded-lg px-4 py-2 text-[12.5px] font-semibold">

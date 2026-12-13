@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ParadaMontagem } from './api'
-import { planilhaMontagem } from './exportar'
+import { planilhaMontagem, planilhaRota } from './exportar'
 
 const parada = (o: Partial<ParadaMontagem>): ParadaMontagem => ({
   order_id: 'o', customer_id: 'c', code: 'W50-0001', cliente: 'Ana Teste',
@@ -48,5 +48,33 @@ describe('planilha da Montagem', () => {
     expect(csv).toContain('Salmão ×2 (S)')
     expect(csv).not.toContain('1 Main St')
     expect(csv).not.toContain('555')
+  })
+})
+
+describe('planilha do programa de rota', () => {
+  const cozinha = { street: '1 Kitchen St', city: 'Framingham' }
+
+  it('cozinha na primeira linha, depois as paradas, só quatro colunas', () => {
+    const l = planilhaRota([
+      parada({ cliente: 'B1', endereco: '1 Main St', cidade: 'Malden', delivery_notes: 'tocar' }),
+      parada({ cliente: 'B2', endereco: '2 Elm St', cidade: 'Revere' }),
+    ], cozinha)
+    expect(l).toEqual([
+      ['COZINHA', 'TELEFONE', '1 Kitchen St', 'Framingham'],
+      ['B1', '(508) 555-0100', '1 Main St', 'Malden'],
+      ['B2', '(508) 555-0100', '2 Elm St', 'Revere'],
+    ])
+  })
+
+  it('sem cabeçalho: a primeira linha nunca é "Cliente, Telefone…"', () => {
+    expect(planilhaRota([parada({})], cozinha)[0][0]).toBe('COZINHA')
+  })
+
+  it('sem endereço da cozinha cadastrado, a linha dela sai', () => {
+    expect(planilhaRota([parada({ cliente: 'B1' })], null).map((x) => x[0])).toEqual(['B1'])
+  })
+
+  it('retirada não é parada', () => {
+    expect(planilhaRota([parada({ fulfillment: 'pickup' })], cozinha)).toHaveLength(1)
   })
 })

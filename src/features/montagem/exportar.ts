@@ -61,3 +61,29 @@ export function planilhaMontagem(
        'Adicionais', 'Notas do pedido']
   return montarCSV(cabecalho, linhas)
 }
+
+// ------------------------------------------------- programa de rota (13/12)
+
+export type EnderecoCozinha = { street: string; city: string }
+
+/** A planilha que a LifeBox sobe no programa de rota, no modelo que ela mandou
+ *  ("MY ROTE - RASCUNHO", 13/12/2026): SEM cabeçalho, quatro colunas — nome,
+ *  telefone, endereço, cidade —, e a primeira linha é a COZINHA, o ponto de
+ *  saída, escrita como no modelo ("COZINHA", "TELEFONE", rua, cidade).
+ *
+ *  Uma rota por arquivo, porque cada rota é uma viagem no programa; na ordem
+ *  do trajeto da tela. Nada além das quatro colunas: o programa recusava o
+ *  arquivo com as colunas de bag, ZIP e notas, e a equipe limpava à mão toda
+ *  semana. Sem endereço da cozinha cadastrado, a linha dela sai — melhor que
+ *  uma linha vazia que o programa leria como parada. */
+export function planilhaRota(
+  paradas: ParadaMontagem[], cozinha: EnderecoCozinha | null,
+): string[][] {
+  const linhas: string[][] = []
+  if (cozinha?.street) linhas.push(['COZINHA', 'TELEFONE', cozinha.street, cozinha.city ?? ''])
+  for (const p of paradas) {
+    if (p.fulfillment !== 'delivery') continue
+    linhas.push([p.cliente, formatarTelefone(p.telefone), p.endereco ?? '', p.cidade ?? ''])
+  }
+  return linhas
+}

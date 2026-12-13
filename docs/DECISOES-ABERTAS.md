@@ -784,6 +784,31 @@ Agora o selo segue a semana:
 
 ---
 
+## 32. Etiquetas e planilha da rota (13/12/2026) ✅ feito, com dois pontos
+
+- **Etiquetas em inglês**, inclusive o nome do prato (sai o nome em inglês
+  do cadastro do prato).
+- **Nada mais cortado embaixo:** o texto da etiqueta começa logo abaixo do
+  nome e a sobra fica no pé. Na etiqueta sem informação nutricional, o
+  "Heating instructions" vem logo depois do nome.
+- **Etiqueta de um prato só:** em Catálogo › Menus do ciclo, cada prato tem
+  "🏷️ Etiqueta" (e "Imprimir etiqueta" dentro de Editar). Escolhe o tamanho
+  e quantas etiquetas.
+- **Planilha do programa de rota:** na Montagem, aba Driver, cada rota tem o
+  botão "🗺️ Planilha da rota". Sai no modelo que vocês mandaram: cozinha na
+  primeira linha e depois nome, telefone, endereço e cidade, sem mais nada.
+  O endereço da cozinha fica em Configurações › Cutoff e cozinha.
+
+> **Dois pontos para vocês:**
+> 1. As primeiras etiquetas cortadas podem ser também o diálogo de
+>    impressão: tem de estar em **Tamanho real / 100%** e **margens Nenhuma**.
+>    Se continuar cortando com isso certo, mandem uma foto da folha impressa
+>    com a régua — dá para deslocar a folha inteira alguns milímetros.
+> 2. A planilha da rota sai na **ordem da folha do driver**. Se o programa
+>    reorganiza o trajeto sozinho, a ordem não importa.
+
+---
+
 ## Sobre o catálogo
 
 Pratos, planos, preços, adicionais, formas de pagamento e origens **não vêm

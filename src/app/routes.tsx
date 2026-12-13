@@ -19,6 +19,7 @@ import { ConvitePage } from '../features/convite/ConvitePage'
 import { OverviewPage } from '../features/overview/OverviewPage'
 import { EtiquetasMarmitasPage } from '../features/etiquetas/EtiquetasMarmitasPage'
 import { EtiquetasBagsPage } from '../features/etiquetas/EtiquetasBagsPage'
+import { EtiquetaPratoPage } from '../features/etiquetas/EtiquetaPratoPage'
 
 /** O guarda é a segunda camada; quem manda de verdade é a RLS no Supabase
  *  (§3). Aqui só evitamos mostrar tela vazia para quem não deveria chegar. */
@@ -71,6 +72,12 @@ export function AppRoutes() {
       <Route path="/etiquetas/marmitas" element={
         <RequireSession><ErrorBoundary>
           <Guard path="/producao"><EtiquetasMarmitasPage /></Guard>
+        </ErrorBoundary></RequireSession>
+      } />
+      {/* etiqueta avulsa de um prato: sai da ficha do prato, no Catálogo */}
+      <Route path="/etiquetas/prato/:id" element={
+        <RequireSession><ErrorBoundary>
+          <Guard path="/catalogo"><EtiquetaPratoPage /></Guard>
         </ErrorBoundary></RequireSession>
       } />
       <Route path="/etiquetas/bags" element={

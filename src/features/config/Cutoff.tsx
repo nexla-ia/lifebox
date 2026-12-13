@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '../../lib/useQuery'
 import { ErrorState, Loading } from '../../ui/states'
-import { fetchCutoff, salvarCutoff } from './api'
+import { fetchCutoff, fetchEnderecoCozinha, salvarCutoff, salvarEnderecoCozinha } from './api'
 
 /* Configurações · Cutoff da semana. Ref: protótipo 9d.
  *
@@ -101,11 +101,81 @@ export function Cutoff({ podeEditar }: { podeEditar: boolean }) {
         selo <strong>pós-cutoff</strong>, e a cozinha recebe a recontagem.
       </section>
 
+      <EnderecoCozinha podeEditar={podeEditar} />
+
       <p className="text-[11.5px] text-ink-muted leading-relaxed">
         Mudar aqui vale também para a semana em andamento: as semanas que ainda não
         terminaram passam a fechar no novo horário. As que já acabaram ficam como
         estavam — o pedido antigo continua explicável pelo cutoff que valia na época.
       </p>
     </div>
+  )
+}
+
+/** O ponto de saída das rotas: é a primeira linha da planilha que a equipe
+ *  sobe no programa de rota (Montagem › Driver › Planilha da rota). */
+function EnderecoCozinha({ podeEditar }: { podeEditar: boolean }) {
+  const { data, loading, error, reload } = useQuery(fetchEnderecoCozinha, [])
+  const [rua, setRua] = useState('')
+  const [cidade, setCidade] = useState('')
+  const [salvando, setSalvando] = useState(false)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (data) { setRua(data.street); setCidade(data.city) }
+  }, [data])
+
+  if (loading) return <Loading shape="cards" label="Carregando o endereço da cozinha…" />
+  if (error) return <ErrorState message={error} onRetry={reload} />
+
+  const mudou = data ? rua.trim() !== data.street || cidade.trim() !== data.city : false
+
+  async function salvar() {
+    setSalvando(true); setErro(null); setAviso(null)
+    const { error } = await salvarEnderecoCozinha(rua, cidade)
+    setSalvando(false)
+    if (error) { setErro(error.message); return }
+    setAviso('Salvo. A próxima planilha da rota já sai com este endereço.')
+    reload()
+  }
+
+  const campo = 'border border-line-strong rounded-lg px-3 py-2 text-[16px] md:text-[13px] bg-surface-alt outline-none focus:border-brand disabled:text-ink-muted'
+  return (
+    <section className="bg-surface border border-line rounded-xl px-4 py-4 flex flex-col gap-3">
+      <h2 className="text-[13.5px] font-bold text-brand">Endereço da cozinha</h2>
+      <p className="text-[11.5px] text-ink-3 leading-relaxed">
+        É o ponto de saída das rotas: sai na primeira linha da planilha que vocês
+        sobem no programa de rota (Montagem › Driver › Planilha da rota).
+      </p>
+      <div className="flex gap-3 flex-wrap items-end">
+        <label className="flex flex-col gap-1 flex-1 min-w-48">
+          <span className="text-[11.5px] font-semibold text-ink-2">Rua e número</span>
+          <input value={rua} disabled={!podeEditar} aria-label="Rua da cozinha"
+            onChange={(e) => setRua(e.target.value)} className={campo} />
+        </label>
+        <label className="flex flex-col gap-1 min-w-36">
+          <span className="text-[11.5px] font-semibold text-ink-2">Cidade</span>
+          <input value={cidade} disabled={!podeEditar} aria-label="Cidade da cozinha"
+            onChange={(e) => setCidade(e.target.value)} className={campo} />
+        </label>
+        {podeEditar && (
+          <button onClick={salvar} disabled={!mudou || salvando || !rua.trim()}
+            className="bg-brand hover:bg-brand-hover disabled:bg-line-strong text-cream rounded-lg px-4 py-2 text-[12.5px] font-semibold">
+            {salvando ? 'Salvando…' : 'Salvar endereço'}
+          </button>
+        )}
+      </div>
+      {aviso && (
+        <div role="status" className="bg-ok-bg border border-ok-line text-ok rounded-lg px-3 py-2 text-[12px]">
+          ✅ {aviso}
+        </div>
+      )}
+      {erro && (
+        <div role="alert" className="bg-danger-bg border border-danger-line text-danger rounded-lg px-3 py-2 text-[12px]">
+          {erro}
+        </div>
+      )}
+    </section>
   )
 }

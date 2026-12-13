@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '../../lib/useQuery'
 import { EmptyState, ErrorState, Loading } from '../../ui/states'
 import type { Dish, DishCategory, Menu } from '../../lib/types'
@@ -296,8 +296,15 @@ function ColunaCategoria({
                     })}
                   </div>
                 </div>
-                {podeEditar && (
-                  <div className="flex flex-col items-end gap-1 shrink-0">
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  {/* etiqueta avulsa do prato (pedido da cliente, 13/12/2026);
+                      imprimir não é editar, então vale para quem só lê */}
+                  <Link to={`/etiquetas/prato/${p.id}`}
+                    aria-label={`Etiqueta de ${p.name_pt}`}
+                    className="text-[11.5px] text-brand-mid hover:underline acao-toque">
+                    🏷️ Etiqueta
+                  </Link>
+                  {podeEditar && (<>
                     <button onClick={() => onEditar(p)} className="text-[11.5px] text-brand-mid hover:underline acao-toque">
                       Editar
                     </button>
@@ -310,8 +317,8 @@ function ColunaCategoria({
                     >
                       <span className="w-4 h-4 rounded-full bg-white block" />
                     </button>
-                  </div>
-                )}
+                  </>)}
+                </div>
               </li>
             )
           })}

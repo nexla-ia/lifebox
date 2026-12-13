@@ -98,7 +98,7 @@ test.describe('configurações', () => {
   })
 
   test('mudar o cutoff move a semana em andamento', async ({ page }) => {
-    await entrar(page, 'Cutoff')
+    await entrar(page, 'Cutoff e cozinha')
 
     await page.getByLabel('Dia do cutoff').selectOption('3')
     await page.getByLabel('Hora do cutoff').fill('16:30')
@@ -110,7 +110,7 @@ test.describe('configurações', () => {
     await expect(page.getByRole('status')).toContainText('quarta às 16:30')
 
     await page.reload()
-    await page.getByRole('button', { name: 'Cutoff', exact: true }).click()
+    await page.getByRole('button', { name: 'Cutoff e cozinha', exact: true }).click()
     await expect(page.getByLabel('Dia do cutoff')).toHaveValue('3')
     await expect(page.getByLabel('Hora do cutoff')).toHaveValue('16:30')
   })

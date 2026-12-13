@@ -32,3 +32,28 @@ export async function fetchOrdemTamanhos() {
   if (error) return { data: null, error: { message: error.message } }
   return { data: (data ?? []).map((s) => s.code as string), error: null }
 }
+
+/** Um prato, com a nutrição de cada tamanho, para a etiqueta avulsa que sai
+ *  da ficha do prato no Catálogo (pedido da cliente, 13/12/2026). Lê as
+ *  tabelas direto: quem abre o Catálogo é a equipe, que já as lê. */
+export async function fetchPratoParaEtiqueta(dishId: string) {
+  const [prato, nutricao, tamanhos] = await Promise.all([
+    supabase.from('dishes').select('id, name_pt, name_en, category').eq('id', dishId).maybeSingle(),
+    supabase.from('dish_nutrition')
+      .select('size_id, calories, protein_g, carbs_g, fat_g').eq('dish_id', dishId),
+    supabase.from('sizes').select('id, code, name, position').eq('active', true).order('position'),
+  ])
+  const falha = [prato, nutricao, tamanhos].find((r) => r.error)
+  if (falha?.error) return { data: null, error: { message: falha.error.message } }
+  return {
+    error: null,
+    data: {
+      prato: prato.data as { id: string; name_pt: string; name_en: string; category: string } | null,
+      nutricao: (nutricao.data ?? []) as {
+        size_id: string; calories: number | null; protein_g: number | null
+        carbs_g: number | null; fat_g: number | null
+      }[],
+      tamanhos: (tamanhos.data ?? []) as { id: string; code: string; name: string; position: number }[],
+    },
+  }
+}

@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { apenasDecimal } from '../../lib/numero'
 import type { Dish, DishCategory } from '../../lib/types'
 import { enviarFoto, salvarPrato, type DadosMenus, type NutricaoParaSalvar } from './menusApi'
@@ -305,6 +306,13 @@ export function FormPrato({ dados, prato, menuId, menuNome, onCancelar, onSalvo 
           Ao salvar, o prato já entra ativo no <strong>{menuNome}</strong>.
         </p>
         <div className="flex gap-3 items-center">
+          {/* a etiqueta sai do que está SALVO: mudança não salva não vai para o papel */}
+          {prato?.id && (
+            <Link to={`/etiquetas/prato/${prato.id}`}
+              className="text-[12.5px] text-brand-mid hover:underline acao-toque">
+              🏷️ Imprimir etiqueta
+            </Link>
+          )}
           <button type="button" onClick={onCancelar} className="text-[12.5px] text-ink-3 hover:text-ink">
             Cancelar
           </button>

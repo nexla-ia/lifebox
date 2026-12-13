@@ -6,10 +6,11 @@
  *   marmita  4×2"      10 por folha  (2 colunas × 5)   uma por MARMITA
  *   bag      2⅝×1"     30 por folha  (3 colunas × 10)  uma por BAG
  *
- * A etiqueta vai para a mão do cliente, então sai em inglês, como o site. Só o
- * nome do prato fica em português: é o `name_snapshot` do pedido (§5.5), o
- * mesmo que a cozinha lê na folha — e é o que o modelo da cliente mostra
- * ("Moqueca com quinoa e vagem"). */
+ * A etiqueta vai para a mão do cliente, então sai em inglês, como o site —
+ * inclusive o nome do prato (pedido da cliente, 13/12/2026), que é o
+ * `name_en` do cadastro. O `name_snapshot` em português continua sendo o da
+ * folha da cozinha (§5.5); sem nome em inglês cadastrado, a etiqueta usa ele
+ * em vez de sair sem nome. */
 
 // ------------------------------------------------------------------ geometria
 
@@ -81,6 +82,8 @@ export type LinhaEtiqueta = {
   protein_g: number | string | null
   carbs_g: number | string | null
   fat_g: number | string | null
+  /** `dishes.name_en` (migration 20261213100000); nulo sem tradução */
+  dish_name_en?: string | null
 }
 
 export type Campo = { valor: string; rotulo: string }
@@ -156,7 +159,7 @@ export function etiquetasMarmitas(linhas: LinhaEtiqueta[]): EtiquetaMarmita[] {
     // ela tem o "Heating instructions".
     if (cat === 'breakfast' && campos.length === 0) continue
     const e: EtiquetaMarmita = {
-      prato: l.dish_name,
+      prato: l.dish_name_en || l.dish_name,
       categoria: CATEGORIA[cat] ?? cat,
       size: l.size_code,
       campos,

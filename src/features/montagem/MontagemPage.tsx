@@ -6,13 +6,14 @@ import { useQuery } from '../../lib/useQuery'
 import { EmptyState, ErrorState, Loading } from '../../ui/states'
 import { fetchSemanaCorrente } from '../producao/api'
 import {
-  fetchBags, fetchMontagem, marcarGelo, marcarMontado, ordenarEntrega,
+  fetchBags, fetchCozinha, fetchMontagem, marcarGelo, marcarMontado, ordenarEntrega,
   type ParadaMontagem, type PratoMontagem, type SaldoBag,
 } from './api'
 import { dataDoDia } from '../../lib/datas'
 import { SeletorRota } from '../clientes/SeletorRota'
 import { baixarCSV } from '../../lib/csv'
-import { abaDaParada, planilhaMontagem } from './exportar'
+import { abaDaParada, planilhaMontagem, planilhaRota } from './exportar'
+import { baixarXlsx, montarXlsx } from '../../lib/xlsx'
 
 /* Tela 9.9 · Montagem de domingo. Ref: protótipo 11a e 11f.
  *
@@ -51,6 +52,7 @@ type Visao = 'cozinha' | 'driver'
 function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso: string }) {
   const { data, loading, error, reload } = useQuery(() => fetchMontagem(weekId), [weekId])
   const bags = useQuery(fetchBags, [])
+  const cozinha = useQuery(fetchCozinha, [])
   // Rota e visão moram na URL: imprimir a folha do driver de uma rota é mandar
   // um link, e recarregar no meio da conferência não volta para a primeira aba.
   const [params, setParams] = useSearchParams()
@@ -124,6 +126,18 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
           className="bg-surface border border-line-strong hover:border-brand text-ink-2 rounded-lg px-4 py-2 text-[12.5px] font-semibold disabled:opacity-50">
           📊 Exportar para Excel
         </button>
+        {/* a planilha que sobe no programa de rota, no modelo da equipe:
+            uma rota por arquivo, quatro colunas, a cozinha na primeira linha
+            (pedido da cliente, 13/12/2026) — ver planilhaRota */}
+        {visao === 'driver' && !pickup && abaAtual && (
+          <button
+            onClick={() => baixarXlsx(
+              `rota-${abaAtual}-${iso.replace(/^\d+-/, '')}`,
+              montarXlsx(planilhaRota(paradas, cozinha.data ?? null), abaAtual, [18, 15, 32, 14]))}
+            className="bg-surface border border-line-strong hover:border-brand text-ink-2 rounded-lg px-4 py-2 text-[12.5px] font-semibold">
+            🗺️ Planilha da rota {abaAtual}
+          </button>
+        )}
         <Link to={`/etiquetas/bags?semana=${weekId}`}
           className="border border-brand text-brand hover:bg-cream rounded-lg px-4 py-2 text-[12.5px] font-semibold">
           🏷️ Etiquetas das bags

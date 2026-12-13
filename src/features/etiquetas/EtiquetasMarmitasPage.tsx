@@ -17,35 +17,30 @@ import { AVERY_MARMITA, etiquetasMarmitas, type EtiquetaMarmita } from './regras
 
 const AQUECER = 'Microwave for 2–3 minutes or until heated through.'
 
-/* Topo da faixa de nutrição. No Breakfast ela desce para o lugar da
- * instrução de aquecer, que ele não tem (modelos: y 325 e 412 de 600). */
-const FAIXA_TOPO = { aquecer: 1.083, semAquecer: 1.373 }
-const FAIXA_ALTURA = 0.443
+/* O desenho CORRE de cima para baixo, sem altura fixa (relato da cliente,
+ * 13/12/2026). A primeira versão punha a faixa e o "Heating instructions" em
+ * posições fixas tiradas dos modelos — o aquecer ficava a 0,08" da borda de
+ * baixo. Qualquer folga da impressora o cortava, e na etiqueta sem nutrição
+ * ele ficava sozinho lá embaixo, longe do nome. Hoje cada bloco vem logo
+ * depois do anterior e a sobra fica no pé da etiqueta, longe do corte.
+ *
+ * O nome encolhe conforme o tamanho: o nome em inglês chega a 80 letras, e
+ * três linhas de 12pt mais a faixa e o aquecer não cabem em 2". */
+const tamanhoDoNome = (n: number) => (n > 64 ? '10pt' : n > 36 ? '11pt' : '12pt')
 
-function Marmita({ e }: { e: EtiquetaMarmita }) {
-  const temFaixa = e.campos.length > 0
-  const faixaTopo = e.aquecer ? FAIXA_TOPO.aquecer : FAIXA_TOPO.semAquecer
-  // sem faixa, o nome ganha o espaço dela em vez de deixar um buraco
-  const nomeFundo = temFaixa ? faixaTopo - 0.06 : e.aquecer ? 1.55 : 1.85
-
+export function Marmita({ e }: { e: EtiquetaMarmita }) {
   return (
     <div data-testid="etiqueta-marmita" style={{
       position: 'absolute', inset: 0, fontFamily: FONTE, color: TINTA, background: '#fff',
+      padding: '0.18in 0.2in 0.2in', display: 'flex', flexDirection: 'column',
     }}>
-      {/* marca */}
-      <img src={folha} alt="" style={{
-        position: 'absolute', left: '0.197in', top: '0.17in', height: '0.217in',
-      }} />
-      <span style={{
-        position: 'absolute', left: '0.467in', top: '0.165in', lineHeight: '0.23in',
-        fontSize: '15pt', fontWeight: 700, letterSpacing: '-0.01em',
-      }}>LifeBox</span>
-
-      {/* categoria + selo do tamanho */}
-      <div style={{
-        position: 'absolute', right: '0.2in', top: '0.16in', height: '0.25in',
-        display: 'flex', alignItems: 'center', gap: '0.07in',
-      }}>
+      {/* marca + categoria e selo do tamanho */}
+      <div style={{ height: '0.25in', display: 'flex', alignItems: 'center', gap: '0.07in', flexShrink: 0 }}>
+        <img src={folha} alt="" style={{ height: '0.217in' }} />
+        <span style={{ fontSize: '15pt', fontWeight: 700, letterSpacing: '-0.01em', lineHeight: 1 }}>
+          LifeBox
+        </span>
+        <div style={{ flex: 1 }} />
         <span data-campo="categoria" style={{ fontSize: '8.5pt', fontWeight: 700 }}>{e.categoria}</span>
         {e.size && (
           <span data-campo="tamanho" style={{
@@ -57,22 +52,15 @@ function Marmita({ e }: { e: EtiquetaMarmita }) {
         )}
       </div>
 
-      {/* nome do prato: quebra em linhas; nome muito longo encolhe em vez de
-          invadir a faixa — e corta no fim, só se nem assim couber */}
-      <div style={{
-        position: 'absolute', left: '0.2in', right: '0.2in', top: '0.5in',
-        height: `${nomeFundo - 0.5}in`, display: 'flex', alignItems: 'center',
-      }}>
-        <span data-campo="prato" style={{
-          fontSize: e.prato.length > 70 ? '10pt' : '12pt', fontWeight: 700, lineHeight: 1.15,
-          display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-        }}>{e.prato}</span>
-      </div>
+      <span data-campo="prato" style={{
+        marginTop: '0.12in', flexShrink: 0,
+        fontSize: tamanhoDoNome(e.prato.length), fontWeight: 700, lineHeight: 1.15,
+        display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+      }}>{e.prato}</span>
 
-      {temFaixa && (
+      {e.campos.length > 0 && (
         <div data-campo="nutricao" style={{
-          position: 'absolute', left: '0.2in', right: '0.2in',
-          top: `${faixaTopo}in`, height: `${FAIXA_ALTURA}in`,
+          marginTop: '0.12in', height: '0.4in', flexShrink: 0,
           background: '#E4EFDA', borderRadius: '0.067in',
           display: 'flex', alignItems: 'stretch',
         }}>
@@ -82,7 +70,7 @@ function Marmita({ e }: { e: EtiquetaMarmita }) {
               alignItems: 'center', justifyContent: 'center', gap: '0.02in',
               // divisor fino, recuado em cima e embaixo, como no modelo
               borderLeft: i ? '1px solid #BACAAC' : undefined,
-              margin: '0.083in 0',
+              margin: '0.07in 0',
             }}>
               <span style={{ fontSize: '11.5pt', fontWeight: 700, lineHeight: 1 }}>{c.valor}</span>
               <span style={{ fontSize: '8pt', color: TINTA_SUAVE, lineHeight: 1 }}>{c.rotulo}</span>
@@ -92,9 +80,7 @@ function Marmita({ e }: { e: EtiquetaMarmita }) {
       )}
 
       {e.aquecer && (
-        <div style={{
-          position: 'absolute', left: '0.2in', right: '0.2in', top: '1.6in', color: TINTA_SUAVE,
-        }}>
+        <div data-campo="aquecer" style={{ marginTop: '0.08in', color: TINTA_SUAVE, flexShrink: 0 }}>
           <div style={{ fontSize: '7pt', fontWeight: 700, lineHeight: 1.3 }}>Heating instructions</div>
           <div style={{ fontSize: '8pt', lineHeight: 1.3 }}>{AQUECER}</div>
         </div>

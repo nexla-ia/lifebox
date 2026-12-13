@@ -223,3 +223,13 @@ export const registrarDevolucao = (customerId: string, qtd: number) =>
 
 export const salvarEstoqueTotal = (total: number) =>
   supabase.from('settings').update({ value: total }).eq('key', 'bag_stock_total')
+
+/** Endereço da cozinha, a primeira linha da planilha do programa de rota.
+ *  Cadastro em Configurações › Cutoff e cozinha (migration 20261213100000). */
+export async function fetchCozinha() {
+  const { data, error } = await supabase
+    .from('settings').select('value').eq('key', 'kitchen_address').maybeSingle()
+  if (error) return { data: null, error: { message: error.message } }
+  const v = data?.value as { street?: string; city?: string } | null
+  return { data: v?.street ? { street: v.street, city: v.city ?? '' } : null, error: null }
+}
