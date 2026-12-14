@@ -1,19 +1,22 @@
-import { montarCSV } from '../../lib/csv'
+import type { Celula, OpcoesXlsx, Trecho } from '../../lib/xlsx'
 import { formatarTelefone } from '../../lib/telefone'
 import type { ParadaMontagem } from './api'
 import { blocosDaSacola } from './ordem'
 
-/* A folha da Montagem em planilha (pedido da cliente, 11/12/2026).
+/* A folha da Montagem em planilha, no MODELO da cliente (reunião de
+ * 14/12/2026, com a planilha "W49" dela).
  *
- * Sai a semana INTEIRA, todas as rotas, com a coluna Rota na frente: a tela
- * mostra uma rota por vez, mas quem organiza o domingo divide e redistribui
- * paradas entre motoristas, e para isso precisa ver tudo junto — o filtro do
- * Excel separa por rota em um clique.
+ * Uma rota por arquivo — a que está aberta na tela. Até 14/12 saía a semana
+ * inteira com a coluna Rota na frente; ela abriu a planilha e as rotas
+ * vieram juntas mesmo com uma só selecionada, e não é assim que a equipe
+ * trabalha: cada rota é uma folha, de um motorista.
  *
- * Mesma ordem da tela (rota a rota, e dentro dela a ordem do trajeto) e mesmo
- * recorte de cada folha: a do driver não leva o pedido, a da cozinha não leva
- * endereço nem bag. Arquivo é caminho por onde dado SAI; a regra que vale
- * para quem olha a folha vale para quem a baixa. */
+ * As colunas são as da planilha dela, com os rótulos dela: Nº, Customer,
+ * Phone, Address, City, ORDER, DELIVERY & PICK UP NOTES, BAG, ICE. Título com
+ * o nome da rota, cabeçalho preto, o pedido em blocos por tamanho com a cor
+ * de cada um (Large laranja, Medium azul, Small preto, Brasileiro verde, kit
+ * rosa) e a nota com fundo laranja. Sem ZIP e sem Montado, que o modelo não
+ * tem. */
 
 export type VisaoMontagem = 'cozinha' | 'driver'
 
@@ -38,49 +41,73 @@ export function paradasNumeradas(paradas: ParadaMontagem[], abas = abasDaMontage
     .map((p, i) => ({ p, aba, n: i + 1 })))
 }
 
-export function planilhaMontagem(
-  paradas: ParadaMontagem[],
-  abas: string[],
-  visao: VisaoMontagem,
-  coletar: (p: ParadaMontagem) => number,
-): string {
-  const linhas: unknown[][] = []
-  for (const aba of abas) {
-    const daAba = paradas.filter((p) => abaDaParada(p) === aba)
-    daAba.forEach((p, i) => {
-      const pickup = p.fulfillment === 'pickup'
-      if (visao === 'driver') {
-        linhas.push([
-          aba, i + 1, p.cliente, formatarTelefone(p.telefone),
-          pickup ? 'Retira na cozinha' : (p.endereco ?? ''),
-          pickup ? '' : (p.cidade ?? ''),
-          pickup ? '' : (p.zip ?? ''),
-          p.montado ? 'Sim' : '',
-          pickup ? '' : p.bag_qty,
-          p.gelo ? 'Sim' : '',
-          pickup ? '' : (coletar(p) || ''),
-          p.entregar_com ?? '',
-          p.delivery_notes ?? '',
-        ])
-      } else {
-        linhas.push([
-          aba, i + 1, p.cliente, p.code, p.plano ?? '', p.size ?? '',
-          // os blocos da folha, numa célula: "5 MEALS SMALL: 3 Carne…, 2 Frango…"
-          blocosDaSacola(p.pratos)
-            .map((b) => `${b.titulo}: ${b.linhas.map((l) => `${l.qty} ${l.nome}`).join(', ')}`)
-            .join(' | '),
-          p.adicionais,
-          [p.office_notes, p.observacao].filter(Boolean).join(' · '),
-        ])
-      }
-    })
+/** Cores da planilha dela, RRGGBB. */
+export const COR_PLANILHA = {
+  large: 'FF6D01', medium: '4285F4', brasileiro: '34A853', kit: 'D30D67',
+  nota: 'FF9900', cabecalho: '000000',
+} as const
+
+/** A cor de um bloco do pedido: verde ganha do tamanho, como na tela. */
+export function corDoBlocoPlanilha(categoria: string, tamanho: string | null): string | undefined {
+  if (categoria === 'brasileiro') return COR_PLANILHA.brasileiro
+  if (tamanho === 'L') return COR_PLANILHA.large
+  if (tamanho === 'M') return COR_PLANILHA.medium
+  return undefined
+}
+
+/** O pedido numa célula, como ela escreve: o título do bloco e embaixo um
+ *  prato por linha, a quantidade na frente. Cada bloco na cor dele. */
+export function pedidoEmTrechos(p: ParadaMontagem): Trecho[] {
+  const trechos: Trecho[] = []
+  const quebra = () => { if (trechos.length) trechos.push({ texto: '\n' }) }
+  for (const b of blocosDaSacola(p.pratos)) {
+    const cor = corDoBlocoPlanilha(b.categoria, b.tamanho_codigo)
+    quebra()
+    trechos.push({ texto: b.titulo, cor, negrito: true })
+    for (const l of b.linhas) trechos.push({ texto: `\n${l.qty}      ${l.nome}`, cor })
   }
-  const cabecalho = visao === 'driver'
-    ? ['Rota', 'Nº', 'Cliente', 'Telefone', 'Endereço', 'Cidade', 'ZIP',
-       'Montado', 'Bags', 'Gelo', 'Coletar', 'Entregar junto com', 'Notas de entrega']
-    : ['Rota', 'Nº', 'Cliente', 'Pedido', 'Plano', 'Tamanho', 'Pratos',
-       'Adicionais', 'Notas do pedido']
-  return montarCSV(cabecalho, linhas)
+  for (const a of p.adicionaisLista) {
+    quebra()
+    trechos.push({ texto: `${a.qty} ${a.nome.toUpperCase()}`, cor: COR_PLANILHA.kit, negrito: true })
+  }
+  return trechos
+}
+
+export const LARGURAS_FOLHA = [5, 20, 15, 22, 13, 70, 30, 6, 6]
+
+export function planilhaFolha(paradas: ParadaMontagem[], aba: string) {
+  const negrito = { negrito: true, tamanho: 12 }
+  const cab = { negrito: true, cor: 'FFFFFF', fundo: COR_PLANILHA.cabecalho }
+  const quebra = { quebra: true }
+  const linhas: Celula[][] = [
+    [{ texto: aba.toUpperCase(), estilo: negrito }],
+    ['Nº', 'Customer', 'Phone', 'Address', 'City', 'ORDER', 'DELIVERY & PICK UP NOTES', 'BAG', 'ICE']
+      .map((t) => ({ texto: t, estilo: cab })),
+  ]
+  const alturas: (number | undefined)[] = [undefined, undefined]
+  paradas.filter((p) => abaDaParada(p) === aba).forEach((p, i) => {
+    const nota = [p.delivery_notes, p.observacao].filter(Boolean).join('\n')
+    const pedido = pedidoEmTrechos(p)
+    // quantas linhas a célula mais alta ocupa: o pedido conta as quebras, a
+    // nota e o endereço quebram também pela largura da coluna
+    const nLinhas = Math.max(1,
+      pedido.map((t) => t.texto).join('').split('\n').length,
+      Math.ceil(nota.length / 32) + (nota.match(/\n/g)?.length ?? 0),
+      Math.ceil((p.endereco ?? '').length / 22) + ((p.endereco ?? '').match(/\n/g)?.length ?? 0))
+    alturas.push(nLinhas * 15)
+    linhas.push([
+      { numero: i + 1, estilo: { negrito: true } },
+      p.cliente,
+      formatarTelefone(p.telefone),
+      { texto: p.endereco ?? '', estilo: quebra },
+      p.cidade ?? '',
+      { trechos: pedido, estilo: quebra },
+      nota ? { texto: nota, estilo: { quebra: true, fundo: COR_PLANILHA.nota } } : '',
+      p.fulfillment === 'pickup' ? '' : p.bag_qty,
+      p.gelo ? 'x' : '',
+    ])
+  })
+  return { linhas, opcoes: { larguras: LARGURAS_FOLHA, mesclar: ['A1:F1'], alturas } satisfies OpcoesXlsx }
 }
 
 // ------------------------------------------------- programa de rota (13/12)

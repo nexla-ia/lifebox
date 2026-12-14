@@ -22,6 +22,10 @@ export type DadosPedido = {
   /** unitário do Personalizado por tamanho (§5.3) — cadastro, não constante */
   unitarios: { size_id: string; unit_price_cents: number }[]
   tamanhos: Size[]
+  /** tamanhos do Personalizado: os ativos e, além deles, o desativado que
+   *  ainda tem preço unitário — o Medium, que saiu do link e dos planos mas
+   *  a equipe ainda lança para quem pedia (14/12/2026) */
+  tamanhosPersonalizado: Size[]
   addons: Addon[]
   variantes: AddonVariant[]
   formas: FormaPagamento[]
@@ -63,7 +67,7 @@ export async function fetchDadosPedido(weekId?: string) {
       supabase.from('plans').select('*').eq('active', true).order('position'),
       supabase.from('plan_prices').select('*'),
       supabase.from('custom_unit_prices').select('size_id, unit_price_cents'),
-      supabase.from('sizes').select('*').eq('active', true).order('position'),
+      supabase.from('sizes').select('*').order('position'),
       supabase.from('addons').select('*').eq('active', true).order('position'),
       supabase.from('addon_variants').select('*').eq('active', true).order('position'),
       supabase.from('payment_methods').select('id, name_pt, active').eq('active', true).order('position'),
@@ -87,7 +91,9 @@ export async function fetchDadosPedido(weekId?: string) {
       planos: (planos.data ?? []) as Plan[],
       precos: (precos.data ?? []) as DadosPedido['precos'],
       unitarios: (unitarios.data ?? []) as DadosPedido['unitarios'],
-      tamanhos: (tamanhos.data ?? []) as Size[],
+      tamanhos: ((tamanhos.data ?? []) as Size[]).filter((t) => t.active),
+      tamanhosPersonalizado: ((tamanhos.data ?? []) as Size[]).filter((t) =>
+        t.active || (unitarios.data ?? []).some((u) => u.size_id === t.id)),
       addons: (addons.data ?? []) as Addon[],
       variantes: (variantes.data ?? []) as AddonVariant[],
       formas: (formas.data ?? []) as FormaPagamento[],

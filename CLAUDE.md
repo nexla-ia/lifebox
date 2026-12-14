@@ -602,7 +602,8 @@ A Cozinha alcança só `v_production` e `v_kitchen_notes` (§3). A **matriz**
 mostra nome de cliente, então é consulta direta a `order_items` e nem aparece
 para ela — se aparecesse, a RLS devolveria vazio.
 
-**Produção e Montagem abrem na semana do CALENDÁRIO**, por
+**Produção e Montagem abrem na semana do CALENDÁRIO** (e voltam no tempo pela
+URL desde 14/12, ver Montagem), por
 `fn_semana_corrente`, que a cria se faltar. Antes liam "a última semana que
 existe", porque a Cozinha não escreve em `weeks` — e numa segunda de manhã,
 antes de alguém abrir a tela Semana, a última era a da semana PASSADA. A
@@ -989,22 +990,32 @@ de empilhar outro.
 Fora do controle de bag, com 0: quem não usa bag térmica e quem retira na
 cozinha (pick-up).
 
-**Duas folhas, e as duas são para imprimir** (reunião de 22/09/2026, colunas
-revistas pela cliente em 11/12/2026): *Cozinha* traz só cliente, o pedido
-inteiro e as **notas do pedido** (a observação, como os sabores do kit de
-suco, e a nota de montagem do cadastro) — nada de entrega; *Driver* traz
-nome, telefone, endereço, **Montado, Bags, Gelo, Coletar** e as notas de
-entrega. A bag é coisa de quem sai com a sacola, e o que vai dentro dela não
-é da conta de quem dirige. A visão e a rota moram na URL, então imprimir a folha de uma
+**Duas folhas, e as duas são para imprimir** (reunião de 22/09/2026; colunas
+revistas em 11/12 e de novo em 14/12/2026, com a planilha "W49" dela). A
+*Cozinha* segue a aba "Boston" do modelo: **Nº, cliente, telefone, endereço,
+cidade, o pedido, as notas, bag e gelo**, cabeçalho preto e nota com fundo
+laranja também no papel (`print-color-adjust: exact`) — e o **Montado** mora
+nela (fora do papel), porque é a folha de quem monta e ela pediu para tirá-lo
+do driver. Notas na cozinha: entrega, montagem do cadastro e a observação do
+pedido. O *Driver* fica com endereço e a troca de rota, **bags, gelo,
+Coletar** e as notas de entrega, sem o pedido. Bags e gelo aparecem nas duas,
+o mesmo dado. A visão e a rota moram na URL, então imprimir a folha de uma
 rota é mandar um link.
 
-**"Exportar para Excel" sai com a semana INTEIRA** (`montagem/exportar.ts`,
-pedido da cliente, 11/12/2026): todas as rotas, coluna Rota na frente, na
-ordem das abas e do trajeto, no recorte da folha aberta — a do driver com
-endereço, ZIP e bag e sem o pedido; a da cozinha com o pedido e sem endereço
-nem telefone. A tela mostra uma rota por vez, mas quem divide o domingo entre
-motoristas precisa de tudo junto, e o filtro do Excel separa. É CSV com BOM
-(`lib/csv.ts`), que o Excel abre direto.
+Mover o Montado de folha mexeu nos testes de ação (`montagem.spec`,
+`operacao.spec`): eles clicam na folha da COZINHA desde 14/12.
+
+**"Exportar para Excel" é a folha da ROTA aberta, no modelo dela**
+(`planilhaFolha`, 14/12/2026, aba "Marlborough" da planilha): .xlsx com o
+nome da rota em cima e as colunas e rótulos dela — Nº, Customer, Phone,
+Address, City, ORDER, DELIVERY & PICK UP NOTES, BAG, ICE —, cabeçalho preto,
+o pedido em blocos com a cor de cada um (Large `FF6D01`, Medium `4285F4`,
+Brasileiro `34A853`, kit `D30D67`, as cores da planilha dela) e a nota em
+fundo laranja. Sem ZIP e sem Montado. Até 14/12 era um CSV da semana inteira
+com a coluna Rota, e ela abriu a planilha e viu as rotas juntas mesmo tendo
+escolhido uma: cada rota é a folha de um motorista. A altura da linha vai no
+arquivo, porque nem todo leitor recalcula ao abrir e o pedido de dez pratos
+apareceria cortado.
 
 **"Planilha da rota" é o arquivo do programa de rota** (`planilhaRota`,
 pedido da cliente, 13/12/2026, com o modelo dela): **.xlsx de verdade**, uma
@@ -1015,25 +1026,31 @@ as quatro primeiras não mudam de lugar, que é o que o programa lê. O CSV
 completo tinha de ser limpo à mão toda semana antes de subir. O
 endereço da cozinha é cadastro (`settings.kitchen_address`, Configurações ›
 Cutoff e cozinha). O .xlsx sai de `lib/xlsx.ts`, sem biblioteca: um zip
-"store" com cinco XML, conferido no openpyxl. As exportações para a equipe
-abrir continuam em CSV.
+"store" com meia dúzia de XML, conferido no openpyxl. Desde 14/12 ele sabe
+estilo de célula e cor por trecho dentro da célula (rich text), para a folha
+no modelo dela; texto puro continua sendo string.
 
 **A folha da cozinha é um prato por linha, em blocos** (reunião de
 14/12/2026, com a planilha dela): um bloco por categoria e tamanho — "5 MEALS
 SMALL", "2 MEALS LARGE (BRASILEIRO)" —, a quantidade na frente e o nome
 depois, e o tamanho só no título, não repetido em cada prato
 (`blocosDaSacola`, que reaproveita o `blocosDePratos` da ficha do pedido e
-mantém a ordem do menu dentro do bloco). **Large alaranjado, Small preto, e o
-Menu Brasileiro SEMPRE verde**, com fundo — mesmo num pedido só de
-brasileiro. Até 14/12 o verde só aparecia quando o pedido misturava as duas
-categorias; ela revogou. O verde ganha do tamanho. O CSV da cozinha sai nos
-mesmos blocos, numa célula.
+mantém a ordem do menu dentro do bloco). **Large alaranjado, Medium azul,
+Small preto, e o Menu Brasileiro SEMPRE verde**, com fundo — mesmo num pedido
+só de brasileiro. Até 14/12 o verde só aparecia quando o pedido misturava as
+duas categorias; ela revogou. O verde ganha do tamanho.
 
-**A Montagem volta no tempo** (mesma reunião): ◀ ▶ ao lado da semana, que
-mora na URL (`?semana=2026-W49`; sem o parâmetro, a do calendário). Semana
-passada abre **só para consulta** — Montado, bags, gelo, rota e trajeto
-travados —, porque desmarcar Montado depois do domingo mexeria no saldo de
-bag de uma sacola que já voltou ou não.
+**Semana, Produção e Montagem voltam no tempo** (mesma reunião: "hoje é a
+W51, tem um botão para eu regredir para a W50 e ver tudo que aconteceu").
+`semana/navegacao.tsx` é um só para as três: `useSemanaDaUrl` e
+`NavegadorSemana` (◀ ▶ e "Voltar para a semana atual"). A semana mora na URL
+(`?semana=2026-W49`); sem o parâmetro, a do calendário por
+`fn_semana_corrente`, como antes. Semana passada é **consulta**: na Montagem
+travam Montado, bags, gelo, rota e trajeto (desmarcar depois do domingo
+mexeria no saldo de uma sacola que já voltou ou não); na Semana some o "Novo
+pedido" e o "Lançar pedido" do cartão avisa em vez de abrir — pedido novo
+numa semana fechada entraria numa produção que já saiu. Pagamento atrasado
+continua acertável lá, que é caso real.
 
 **A folha se atualiza sozinha**, a cada 15s com a aba visível e ao voltar
 para ela ("se mover um, o outro move lá também"). A ordem do trajeto sempre
@@ -1048,8 +1065,9 @@ cada rota. A numeração sai de `paradasNumeradas`, a mesma lista de abas da
 Montagem (`abasDaMontagem`): a sacola tem de casar com a linha do driver.
 
 **Bags em casa, à mão** (`fn_definir_bags_em_casa`, migration
-20261214100000): o campo "🎒 Bags em casa" no cartão de Aguardando seleção e
-na ficha do cliente. Não grava saldo — grava o movimento `adjustment` com a
+20261214100000): o botão "🎒 Bags" em cada cartão de Aguardando seleção abre
+uma janelinha com o campo — é a lista que a equipe repassa na segunda para
+saber o que coletar —, e o mesmo campo está na ficha do cliente. Não grava saldo — grava o movimento `adjustment` com a
 diferença, e `v_bag_balance`, a coleta e o estoque acompanham sozinhos. É para
 a bag que já estava com a pessoa antes do sistema, ou que o controle perdeu.
 
@@ -1368,6 +1386,21 @@ que vai para o servidor.
 
 O resumo escreve o tamanho na linha. Sem isso o mesmo prato em S e em L aparece
 como duas linhas iguais com preços diferentes.
+
+**Tamanho desativado continua no Personalizado da EQUIPE** (reunião de
+14/12/2026). A LifeBox descontinuou o Medium, mas ainda há clientes antigos
+nele. A regra mora no cadastro, não no código: `sizes.active = false` tira o
+tamanho do link e dos planos; se ele tiver preço em `custom_unit_prices`
+(Catálogo › Pedido Personalizado, coluna "· só equipe"), a ficha de lançar
+oferece o contador dele (`tamanhosPersonalizado`). Produção e Montagem leem
+TODOS os tamanhos — `fetchProducao` filtrava `active` e sumia com a coluna M
+— e mostram só os que aparecem na semana. Medium é azul na Produção, na
+Montagem e no selo da etiqueta, como na planilha dela.
+
+O link não oferece (`fn_link_catalogo` só manda tamanho ativo), mas a tela é
+do cliente: `fn_link_validar_itens` recusa item em tamanho desativado com
+LB422 (migration 20261214110000), e `link_test.sql` prova os dois lados — o
+link recusa, `fn_price_order` da equipe precifica.
 
 ## Retirar plano
 

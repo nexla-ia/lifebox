@@ -5,10 +5,11 @@ import { baixarCSV, montarCSV } from '../../lib/csv'
 import { useQuery } from '../../lib/useQuery'
 import { EmptyState, ErrorState, Loading } from '../../ui/states'
 import {
-  agrupar, fetchMatriz, fetchProducao, fetchSemanaCorrente,
+  agrupar, fetchMatriz, fetchProducao,
   type CelulaMatriz, type Producao, type Proteina,
 } from './api'
 import { dataDoDia } from '../../lib/datas'
+import { NavegadorSemana, useSemanaDaUrl } from '../semana/navegacao'
 
 /* Tela 9.3 · Produção da cozinha. Ref: protótipo 3a, 3b, 3c, 3d.
  *
@@ -61,8 +62,9 @@ function producaoCSV(
   return montarCSV(['Menu', 'Prato', ...tamanhos, 'Total'], linhas)
 }
 
+// Medium azul, como na planilha da cliente (14/12/2026)
 const corDoTamanho = (t: string) =>
-  t === 'L' ? 'text-late-text' : 'text-ink'
+  t === 'L' ? 'text-late-text' : t === 'M' ? 'text-info' : 'text-ink'
 const ehBrasileiro = (categoria: string) => categoria === 'brasileiro'
 
 /* Texto verde sozinho não se vê de longe, e a folha é lida de pé, a um braço
@@ -83,13 +85,14 @@ export function ProducaoPage() {
   const ehCozinha = profile?.role === 'cozinha'
   const [visao, setVisao] = useState<'agregada' | 'matriz'>('agregada')
 
-  const semana = useQuery(fetchSemanaCorrente, [])
-  const weekId = semana.data?.id
+  // a semana mora na URL e volta no tempo (14/12/2026) — semana/navegacao.tsx
+  const semana = useSemanaDaUrl()
+  const s = semana.semana
+  const weekId = s?.id
 
   if (semana.loading) return <div className="p-5"><Loading shape="blocks" label="Carregando a semana…" /></div>
-  if (semana.error) return <div className="p-5"><ErrorState message={semana.error} onRetry={semana.reload} /></div>
+  if (semana.error) return <div className="p-5"><ErrorState message={semana.error} onRetry={semana.retry} /></div>
 
-  const s = semana.data
   if (!s || !weekId) {
     return (
       <div className="p-5">
@@ -115,18 +118,20 @@ export function ProducaoPage() {
           : 'text-base font-bold text-brand'}>
           {ehCozinha ? `PRODUÇÃO — ${s.iso_code.replace(/^\d+-/, '')}` : 'Produção da cozinha'}
         </h1>
-        {!ehCozinha && (
-          <span className="bg-surface border border-line rounded-lg px-3 py-1 text-[12.5px] text-ink-2">
-            <strong className="text-brand">{s.iso_code.replace(/^\d+-/, '')}</strong>
-            {' · entrega dom '}
-            {dataDoDia(s.ends_on)}
-          </span>
-        )}
-        {ehCozinha && (
-          <span className="text-[14px] text-black/70">
-            entrega domingo {dataDoDia(s.ends_on)}
-          </span>
-        )}
+        <NavegadorSemana navegacao={semana.navegacao} escuro={ehCozinha}>
+          {!ehCozinha && (
+            <span className="bg-surface border border-line rounded-lg px-3 py-1 text-[12.5px] text-ink-2">
+              <strong className="text-brand">{s.iso_code.replace(/^\d+-/, '')}</strong>
+              {' · entrega dom '}
+              {dataDoDia(s.ends_on)}
+            </span>
+          )}
+          {ehCozinha && (
+            <span className="text-[14px] text-black/70 px-1">
+              entrega domingo {dataDoDia(s.ends_on)}
+            </span>
+          )}
+        </NavegadorSemana>
 
         {!ehCozinha && (
           <div className="flex bg-surface border border-line rounded-lg p-0.5 gap-0.5">
@@ -269,6 +274,7 @@ function Agregada({ weekId, ehCozinha, iso }: {
       <p className={`text-[11.5px] print:text-[8.5pt] flex gap-3 flex-wrap ${
         ehCozinha ? 'text-black/70' : 'text-ink-muted'}`}>
         <span><strong className="text-late-text">Large</strong> alaranjado</span>
+        {tamanhos.includes('M') && <span><strong className="text-info">Medium</strong> azul</span>}
         <span><strong className={ehCozinha ? 'text-black' : 'text-ink'}>Small</strong> preto</span>
         <span><strong className="text-leaf">Menu Brasileiro</strong> verde</span>
         <span className="print:hidden">— as mesmas cores da folha de Montagem.</span>

@@ -11,7 +11,42 @@
  * resto do sistema no celular de quem abre a Montagem.
  *
  * O zip vai SEM compressão (método 0, "store"): todo leitor de zip aceita, e o
- * arquivo de uma rota tem poucos KB. */
+ * arquivo de uma rota tem poucos KB.
+ *
+ * Célula com ESTILO (14/12/2026): a folha da Montagem sai no modelo da
+ * planilha dela — cabeçalho preto, pedido colorido por tamanho, nota com
+ * fundo laranja. Por isso a célula pode ser um objeto, com trechos de cor
+ * diferente dentro dela (rich text) e estilo da célula inteira. Texto puro
+ * continua sendo string, e o arquivo do programa de rota não mudou. */
+
+/** Um pedaço de texto com cor própria dentro da mesma célula. */
+export type Trecho = { texto: string; cor?: string; negrito?: boolean }
+
+export type EstiloCelula = {
+  negrito?: boolean
+  /** cor da letra, RRGGBB */
+  cor?: string
+  /** cor de fundo, RRGGBB */
+  fundo?: string
+  tamanho?: number
+  /** quebra de linha dentro da célula, alinhada em cima */
+  quebra?: boolean
+}
+
+export type Celula =
+  | string
+  | number
+  | { texto?: string; numero?: number; trechos?: Trecho[]; estilo?: EstiloCelula }
+
+export type OpcoesXlsx = {
+  larguras?: number[]
+  /** células mescladas, "A1:F1" */
+  mesclar?: string[]
+  /** altura de cada linha, em pontos, pelo índice (0 = primeira). Linha com
+   *  texto quebrado precisa: nem todo leitor recalcula a altura ao abrir, e
+   *  o pedido de dez pratos apareceria cortado na primeira linha. */
+  alturas?: (number | undefined)[]
+}
 
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -26,21 +61,87 @@ function coluna(i: number): string {
   return s
 }
 
-function planilhaXml(linhas: string[][], larguras: number[]): string {
+const argb = (rgb: string) => `FF${rgb.replace('#', '').toUpperCase()}`
+
+/** Estilos usados, em ordem de aparição: o índice é o `s` da célula. O 0 é o
+ *  padrão do Excel, que toda planilha tem de ter. */
+class Estilos {
+  private chaves: string[] = ['']
+  private lista: EstiloCelula[] = [{}]
+
+  indice(e?: EstiloCelula): number {
+    if (!e) return 0
+    const k = JSON.stringify([e.negrito, e.cor, e.fundo, e.tamanho, e.quebra])
+    let i = this.chaves.indexOf(k)
+    if (i < 0) { i = this.chaves.length; this.chaves.push(k); this.lista.push(e) }
+    return i
+  }
+
+  xml(): string {
+    const fonte = (e: EstiloCelula) =>
+      `<font>${e.negrito ? '<b/>' : ''}<sz val="${e.tamanho ?? 11}"/>`
+      + `${e.cor ? `<color rgb="${argb(e.cor)}"/>` : ''}<name val="Calibri"/></font>`
+    // os dois primeiros preenchimentos são reservados pelo formato
+    const fills = ['<fill><patternFill patternType="none"/></fill>',
+      '<fill><patternFill patternType="gray125"/></fill>',
+      ...this.lista.map((e) => e.fundo
+        ? `<fill><patternFill patternType="solid"><fgColor rgb="${argb(e.fundo)}"/><bgColor indexed="64"/></patternFill></fill>`
+        : '<fill><patternFill patternType="none"/></fill>')]
+    const xfs = this.lista.map((e, i) =>
+      `<xf numFmtId="0" fontId="${i}" fillId="${i + 2}" borderId="0" xfId="0" applyFont="1"`
+      + `${e.fundo ? ' applyFill="1"' : ''}${e.quebra ? ' applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>' : '/>'}`)
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+      + `<fonts count="${this.lista.length}">${this.lista.map(fonte).join('')}</fonts>`
+      + `<fills count="${fills.length}">${fills.join('')}</fills>`
+      + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+      + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+      + `<cellXfs count="${xfs.length}">${xfs.join('')}</cellXfs>`
+      + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+      + '</styleSheet>'
+  }
+}
+
+function celulaXml(v: Celula, ref: string, estilos: Estilos): string {
+  if (v === '' || v === null || v === undefined) return ''
+  if (typeof v === 'number') return `<c r="${ref}"><v>${v}</v></c>`
+  if (typeof v === 'string') return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`
+  const s = estilos.indice(v.estilo)
+  const attr = s ? ` s="${s}"` : ''
+  if (v.numero !== undefined) return `<c r="${ref}"${attr}><v>${v.numero}</v></c>`
+  if (v.trechos?.length) {
+    const base = v.estilo ?? {}
+    const runs = v.trechos.map((t) =>
+      `<r><rPr>${(t.negrito ?? base.negrito) ? '<b/>' : ''}<sz val="${base.tamanho ?? 11}"/>`
+      + `${(t.cor ?? base.cor) ? `<color rgb="${argb((t.cor ?? base.cor)!)}"/>` : ''}<rFont val="Calibri"/></rPr>`
+      + `<t xml:space="preserve">${esc(t.texto)}</t></r>`).join('')
+    return `<c r="${ref}"${attr} t="inlineStr"><is>${runs}</is></c>`
+  }
+  if (!v.texto) return s ? `<c r="${ref}"${attr}/>` : ''
+  return `<c r="${ref}"${attr} t="inlineStr"><is><t xml:space="preserve">${esc(v.texto)}</t></is></c>`
+}
+
+function planilhaXml(linhas: Celula[][], opcoes: OpcoesXlsx, estilos: Estilos): string {
+  const larguras = opcoes.larguras ?? []
   const cols = larguras.length
     ? `<cols>${larguras.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`
     : ''
   const corpo = linhas.map((l, r) =>
-    `<row r="${r + 1}">${l.map((v, c) => v === ''
-      ? ''
-      : `<c r="${coluna(c)}${r + 1}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`).join('')}</row>`,
+    `<row r="${r + 1}"${opcoes.alturas?.[r] ? ` ht="${opcoes.alturas[r]}" customHeight="1"` : ''}>`
+    + `${l.map((v, c) => celulaXml(v, `${coluna(c)}${r + 1}`, estilos)).join('')}</row>`,
   ).join('')
+  const mescla = opcoes.mesclar?.length
+    ? `<mergeCells count="${opcoes.mesclar.length}">${opcoes.mesclar.map((m) => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>`
+    : ''
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-    + `${cols}<sheetData>${corpo}</sheetData></worksheet>`
+    + `${cols}<sheetData>${corpo}</sheetData>${mescla}</worksheet>`
 }
 
-function arquivos(linhas: string[][], aba: string, larguras: number[]): [string, string][] {
+function arquivos(linhas: Celula[][], aba: string, opcoes: OpcoesXlsx): [string, string][] {
+  // a planilha antes dos estilos: é ela que descobre quais estilos existem
+  const estilos = new Estilos()
+  const planilha = planilhaXml(linhas, opcoes, estilos)
   const ns = 'http://schemas.openxmlformats.org'
   return [
     ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -49,6 +150,7 @@ function arquivos(linhas: string[][], aba: string, larguras: number[]): [string,
       + '<Default Extension="xml" ContentType="application/xml"/>'
       + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
       + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+      + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
       + '</Types>'],
     ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + `<Relationships xmlns="${ns}/package/2006/relationships">`
@@ -62,8 +164,10 @@ function arquivos(linhas: string[][], aba: string, larguras: number[]): [string,
     ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + `<Relationships xmlns="${ns}/package/2006/relationships">`
       + `<Relationship Id="rId1" Type="${ns}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>`
+      + `<Relationship Id="rId2" Type="${ns}/officeDocument/2006/relationships/styles" Target="styles.xml"/>`
       + '</Relationships>'],
-    ['xl/worksheets/sheet1.xml', planilhaXml(linhas, larguras)],
+    ['xl/worksheets/sheet1.xml', planilha],
+    ['xl/styles.xml', estilos.xml()],
   ]
 }
 
@@ -142,10 +246,13 @@ export function zipar(entradas: [string, Uint8Array][]): Uint8Array {
   return saida
 }
 
-/** Os bytes do .xlsx: uma aba, só texto. */
-export function montarXlsx(linhas: string[][], aba = 'Planilha1', larguras: number[] = []): Uint8Array {
+/** Os bytes do .xlsx: uma aba. `larguras` como lista é o atalho de antes. */
+export function montarXlsx(
+  linhas: Celula[][], aba = 'Planilha1', opcoes: number[] | OpcoesXlsx = {},
+): Uint8Array {
   const enc = new TextEncoder()
-  return zipar(arquivos(linhas, aba, larguras).map(([n, x]) => [n, enc.encode(x)]))
+  const op = Array.isArray(opcoes) ? { larguras: opcoes } : opcoes
+  return zipar(arquivos(linhas, aba, op).map(([n, x]) => [n, enc.encode(x)]))
 }
 
 /** Entrega o arquivo ao navegador. */

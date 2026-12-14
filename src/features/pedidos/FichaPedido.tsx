@@ -326,7 +326,7 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado, edica
                 </p>
               ) : (
                 <div className="flex gap-4 flex-wrap">
-                  {dados.tamanhos.map((t) => {
+                  {dados.tamanhosPersonalizado.map((t) => {
                     const u = dados.unitarios.find((x) => x.size_id === t.id)
                     return (
                       <div key={t.id} className="text-[12.5px]">
@@ -425,7 +425,7 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado, edica
                                 // um contador por tamanho: é assim que "3 Small
                                 // + 3 Large do mesmo prato" existe (§5.3)
                                 <div className="flex gap-3 items-center">
-                                  {dados.tamanhos.map((t) => (
+                                  {dados.tamanhosPersonalizado.map((t) => (
                                     <div key={t.id} className="flex items-center gap-1.5">
                                       <span className="text-[10.5px] font-bold text-ink-3 w-4">
                                         {t.code}
@@ -484,7 +484,7 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado, edica
         </div>
 
         <div className="flex flex-col gap-4 lg:sticky lg:top-4">
-          <Resumo preco={preco} erro={erroPreco} parceria={parceria} tamanhos={dados.tamanhos} />
+          <Resumo preco={preco} erro={erroPreco} parceria={parceria} tamanhos={dados.tamanhosPersonalizado} />
 
           {/* desconto (cupom 10/12/2026; lista + motivo 11/12/2026): desconta
               das refeições, antes do tax */}

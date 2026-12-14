@@ -142,33 +142,29 @@ test.describe('perfil Operação', () => {
     }
   })
 
-  // Só lê: baixa a planilha da semana em andamento, que é da cliente, e confere
-  // o RECORTE de cada folha — a do driver não leva o pedido, a da cozinha não
-  // leva endereço (pedido da cliente, 11/12/2026).
-  test('exporta a folha da Montagem para Excel, no recorte de cada folha', async ({ page }) => {
+  // Só lê: baixa a folha da rota aberta, no modelo da planilha da cliente
+  // (14/12/2026) — .xlsx de uma rota, com as colunas dela.
+  test('exporta a folha da Montagem para Excel, no modelo da equipe', async ({ page }) => {
     await entrar(page)
     for (const visao of ['driver', 'cozinha'] as const) {
       await page.goto(`/montagem?visao=${visao}`)
-      const botao = page.getByRole('button', { name: /Exportar para Excel/ })
+      const botao = page.getByRole('button', { name: /Exportar .* para Excel/ })
       await expect(botao).toBeVisible({ timeout: 20_000 })
       test.skip(await botao.isDisabled(), 'semana sem pedido para montar')
 
       const baixa = page.waitForEvent('download')
       await botao.click()
       const arquivo = await baixa
-      expect(arquivo.suggestedFilename()).toMatch(new RegExp(`^lifebox-montagem-${visao}-W\\d+\\.csv$`))
+      expect(arquivo.suggestedFilename()).toMatch(/-W\d+\.xlsx$/)
       const caminho = await arquivo.path()
-      const cab = (caminho ? await readFile(caminho, 'utf8') : '').split('\n')[0]
-      expect(cab.charCodeAt(0), 'sem BOM o Excel abre a acentuação torta').toBe(0xfeff)
-      if (visao === 'driver') {
-        expect(cab).toContain('"ZIP"')
-        expect(cab).toContain('"Notas de entrega"')
-        expect(cab).not.toContain('"Pratos"')
-      } else {
-        expect(cab).toContain('"Pratos"')
-        expect(cab).not.toContain('"Endereço"')
-        expect(cab).not.toContain('"Telefone"')
+      const bytes = caminho ? await readFile(caminho) : Buffer.from('')
+      expect([...bytes.subarray(0, 4)], 'é um zip — o .xlsx de verdade').toEqual([0x50, 0x4b, 0x03, 0x04])
+      // o zip vai sem compressão: o XML da aba se lê direto nos bytes
+      const xml = bytes.toString('utf8')
+      for (const col of ['Customer', 'ORDER', 'DELIVERY &amp; PICK UP NOTES', 'BAG', 'ICE']) {
+        expect(xml).toContain(col)
       }
+      expect(xml, 'sem ZIP, que ela pediu para tirar').not.toContain('>ZIP<')
     }
   })
 })
@@ -223,8 +219,8 @@ test.describe('perfil Operação · as ações do dia', () => {
 
   test('marca Montado na folha, e a bag sai do estoque', async ({ page }) => {
     await entrar(page)
-    // Montado mora na folha do driver desde 11/12/2026
-    await page.goto('/montagem?visao=driver')
+    // Montado mora na folha da cozinha desde 14/12/2026
+    await page.goto('/montagem?visao=cozinha')
     await expect(page.getByRole('heading', { name: 'Montagem de domingo' }))
       .toBeVisible({ timeout: 20_000 })
 

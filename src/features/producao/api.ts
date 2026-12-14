@@ -67,7 +67,10 @@ export async function fetchProducao(weekId: string) {
     supabase.from('v_kitchen_notes').select('*').eq('week_id', weekId),
     // a ordem das colunas vem do catálogo, não de sort alfabético: Small antes
     // de Large é ordem de negócio, e alfabética inverteria ("L" < "S")
-    supabase.from('sizes').select('code').eq('active', true).order('position'),
+    // TODOS os tamanhos, inclusive o desativado: o Medium saiu do link mas
+    // segue no Personalizado da equipe (14/12/2026), e filtrar por `active`
+    // sumia com a coluna dele. A tela mostra só os que aparecem na semana.
+    supabase.from('sizes').select('code').order('position'),
   ])
   if (linhas.error) return { data: null, error: { message: linhas.error.message } }
   if (notas.error) return { data: null, error: { message: notas.error.message } }

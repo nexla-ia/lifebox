@@ -4,16 +4,15 @@ import { apenasDigitos } from '../../lib/numero'
 import { formatarTelefone } from '../../lib/telefone'
 import { useQuery } from '../../lib/useQuery'
 import { EmptyState, ErrorState, Loading } from '../../ui/states'
-import { fetchSemanaCorrente } from '../producao/api'
 import {
-  fetchBags, fetchCozinha, fetchMontagem, fetchSemanas, marcarGelo, marcarMontado, ordenarEntrega,
-  type ParadaMontagem, type SaldoBag, type SemanaMontagem,
+  fetchBags, fetchCozinha, fetchMontagem, marcarGelo, marcarMontado, ordenarEntrega,
+  type ParadaMontagem, type SaldoBag,
 } from './api'
+import { AvisoSemanaPassada, NavegadorSemana, useSemanaDaUrl, type Navegacao } from '../semana/navegacao'
 import { blocosDaSacola } from './ordem'
 import { dataDoDia } from '../../lib/datas'
 import { SeletorRota } from '../clientes/SeletorRota'
-import { baixarCSV } from '../../lib/csv'
-import { abasDaMontagem, planilhaMontagem, planilhaRota } from './exportar'
+import { abasDaMontagem, planilhaFolha, planilhaRota } from './exportar'
 import { baixarXlsx, montarXlsx } from '../../lib/xlsx'
 
 /* Tela 9.9 · Montagem de domingo. Ref: protótipo 11a e 11f.
@@ -31,23 +30,11 @@ import { baixarXlsx, montarXlsx } from '../../lib/xlsx'
  * retira na cozinha ficam fora do controle, com 0 bags. */
 
 export function MontagemPage() {
-  const corrente = useQuery(fetchSemanaCorrente, [])
-  const semanas = useQuery(fetchSemanas, [corrente.data?.id])
-  // A semana mora na URL, como a rota e a visão: abrir a montagem da W49 é
-  // mandar um link. Sem o parâmetro, a do calendário (reunião de 14/12/2026).
-  const [params, setParams] = useSearchParams()
-  const pedida = params.get('semana')
+  // a semana mora na URL e volta no tempo — ver semana/navegacao.tsx
+  const { loading, error, retry, semana, passada, navegacao } = useSemanaDaUrl()
 
-  if (corrente.loading || semanas.loading) {
-    return <div className="p-5"><Loading shape="rows" label="Carregando a semana…" /></div>
-  }
-  if (corrente.error) return <div className="p-5"><ErrorState message={corrente.error} onRetry={corrente.reload} /></div>
-  if (semanas.error) return <div className="p-5"><ErrorState message={semanas.error} onRetry={semanas.reload} /></div>
-
-  const lista = semanas.data ?? []
-  const atual = corrente.data
-  const semana = lista.find((w) => w.iso_code === pedida)
-    ?? (atual ? lista.find((w) => w.id === atual.id) ?? { ...atual } : lista[lista.length - 1])
+  if (loading) return <div className="p-5"><Loading shape="rows" label="Carregando a semana…" /></div>
+  if (error) return <div className="p-5"><ErrorState message={error} onRetry={retry} /></div>
   if (!semana) {
     return (
       <div className="p-5">
@@ -57,33 +44,12 @@ export function MontagemPage() {
     )
   }
 
-  const i = lista.findIndex((w) => w.id === semana.id)
   // semana que já passou é para CONSULTA: reordenar trajeto ou desmarcar
   // montado depois do domingo só bagunçaria o saldo de bag
-  const passada = !!atual && semana.starts_on < atual.starts_on
-  const irPara = (w: SemanaMontagem | undefined) => w && setParams((q) => {
-    if (atual && w.id === atual.id) q.delete('semana'); else q.set('semana', w.iso_code)
-    q.delete('rota')
-    return q
-  })
-
   return (
     <Folha key={semana.id} weekId={semana.id} entrega={semana.ends_on} iso={semana.iso_code}
-      passada={passada}
-      navegacao={{
-        anterior: i > 0 ? () => irPara(lista[i - 1]) : null,
-        proxima: i >= 0 && i < lista.length - 1 ? () => irPara(lista[i + 1]) : null,
-        voltarAtual: atual && semana.id !== atual.id
-          ? () => irPara(lista.find((w) => w.id === atual.id) ?? { ...atual })
-          : null,
-      }} />
+      passada={passada} navegacao={navegacao} />
   )
-}
-
-type Navegacao = {
-  anterior: (() => void) | null
-  proxima: (() => void) | null
-  voltarAtual: (() => void) | null
 }
 
 /** De quanto em quanto tempo a folha se atualiza sozinha (reunião de
@@ -134,7 +100,6 @@ function Folha({ weekId, entrega, iso, passada, navegacao }: {
   }, [])
 
   const abaAtual = aba || abas[0] || ''
-  const coletarDe = (p: ParadaMontagem) => coletarPorCliente.get(p.cliente)?.balance ?? 0
   const pickup = abaAtual === 'Pick-up'
   const paradas = useMemo(() => (data ?? []).filter((p) =>
     pickup ? p.fulfillment === 'pickup'
@@ -165,24 +130,12 @@ function Folha({ weekId, entrega, iso, passada, navegacao }: {
     <div className="p-5 flex flex-col gap-4">
       <header className="flex items-center gap-3 flex-wrap print:hidden">
         <h1 className="text-base font-bold text-brand">Montagem de domingo</h1>
-        <div className="flex items-center gap-1">
-          <button onClick={navegacao.anterior ?? undefined} disabled={!navegacao.anterior}
-            aria-label="Semana anterior"
-            className="acao-toque border border-line rounded-lg px-2 py-1 text-[12.5px] text-ink-2 hover:border-brand disabled:opacity-30">◀</button>
+        <NavegadorSemana navegacao={navegacao}>
           <span className="bg-surface border border-line rounded-lg px-3 py-1 text-[12.5px] text-ink-2">
             <strong className="text-brand">{iso.replace(/^\d+-/, '')}</strong>
             {' · entrega dom '}{dataDoDia(entrega)}
           </span>
-          <button onClick={navegacao.proxima ?? undefined} disabled={!navegacao.proxima}
-            aria-label="Próxima semana"
-            className="acao-toque border border-line rounded-lg px-2 py-1 text-[12.5px] text-ink-2 hover:border-brand disabled:opacity-30">▶</button>
-          {navegacao.voltarAtual && (
-            <button onClick={navegacao.voltarAtual}
-              className="acao-toque text-[12px] text-brand-mid hover:underline ml-1">
-              Voltar para a semana atual
-            </button>
-          )}
-        </div>
+        </NavegadorSemana>
 
         <div className="flex rounded-lg border border-line overflow-hidden">
           {(['cozinha', 'driver'] as Visao[]).map((v) => (
@@ -196,14 +149,16 @@ function Folha({ weekId, entrega, iso, passada, navegacao }: {
         </div>
 
         <div className="flex-1" />
-        {/* a semana inteira, todas as rotas, no recorte da folha aberta
-            (pedido da cliente, 11/12/2026) — ver exportar.ts */}
+        {/* a rota aberta, no modelo da planilha dela (14/12/2026) — ver
+            planilhaFolha. É a mesma folha nas duas visões. */}
         <button
-          disabled={abas.length === 0}
-          onClick={() => baixarCSV(`lifebox-montagem-${visao}-${iso.replace(/^\d+-/, '')}`,
-                                   planilhaMontagem(data ?? [], abas, visao, coletarDe))}
+          disabled={!abaAtual}
+          onClick={() => {
+            const { linhas, opcoes } = planilhaFolha(data ?? [], abaAtual)
+            baixarXlsx(`${abaAtual}-${iso.replace(/^\d+-/, '')}`, montarXlsx(linhas, abaAtual, opcoes))
+          }}
           className="bg-surface border border-line-strong hover:border-brand text-ink-2 rounded-lg px-4 py-2 text-[12.5px] font-semibold disabled:opacity-50">
-          📊 Exportar para Excel
+          📊 Exportar {abaAtual || 'rota'} para Excel
         </button>
         {/* a planilha que sobe no programa de rota, no modelo da equipe:
             uma rota por arquivo, quatro colunas, a cozinha na primeira linha
@@ -229,22 +184,21 @@ function Folha({ weekId, entrega, iso, passada, navegacao }: {
         </button>
       </header>
 
-      {/* só no papel: sem isto a folha impressa não diz de quem é nem de quando */}
-      <div className="hidden print:block mb-2">
-        <strong className="text-[14px]">
-          {visao === 'driver' ? 'Folha do driver' : 'Folha da cozinha'} · {abaAtual}
-        </strong>
-        <span className="text-[12px]">
-          {' — '}{iso.replace(/^\d+-/, '')}, entrega dom{' '}
+      {/* só no papel: o nome da rota em cima, como na planilha dela, e a
+          semana do lado — sem isto a folha impressa não diz de quando é */}
+      <div className="hidden print:block mb-1">
+        <strong className="text-[15pt] uppercase">{abaAtual}</strong>
+        <span className="text-[10pt]">
+          {' — '}{visao === 'driver' ? 'driver' : 'cozinha'}, {iso.replace(/^\d+-/, '')}, entrega dom{' '}
           {dataDoDia(entrega)}
         </span>
       </div>
 
       {passada && (
-        <div className="bg-warn-bg border border-warn-line text-warn rounded-lg px-4 py-2.5 text-[12.5px] print:hidden">
+        <AvisoSemanaPassada>
           Semana que já passou — a folha está aberta só para consulta. Montado,
           bags, gelo e a ordem do trajeto não se mexem por aqui.
-        </div>
+        </AvisoSemanaPassada>
       )}
 
       {abas.length === 0 ? (
@@ -302,17 +256,19 @@ function Folha({ weekId, entrega, iso, passada, navegacao }: {
           <p className="text-[11.5px] text-ink-muted print:hidden">
             {visao === 'cozinha' ? (
               <>
-                A folha da cozinha traz o pedido e as notas do pedido; bags e endereço
-                ficam na folha do driver. Um bloco por tamanho:{' '}
+                A folha da cozinha segue a planilha da equipe: cliente, contato,
+                endereço, o pedido, as notas, bag e gelo. Marcar{' '}
+                <strong className="text-ink-2">Montado</strong> registra o envio das bags no
+                controle. Um bloco por tamanho:{' '}
                 <strong className="text-late-text">Large</strong> em laranja,{' '}
+                <strong className="text-info">Medium</strong> em azul,{' '}
                 <strong className="text-ink">Small</strong> em preto, e o{' '}
                 <strong className="text-leaf">Menu Brasileiro</strong> sempre em verde.
               </>
             ) : (
               <>
                 A folha do driver não traz o pedido — só o que é preciso para entregar.
-                Marcar <strong className="text-ink-2">Montado</strong> registra o envio das
-                bags no controle; a coluna <strong className="text-late-text">Coletar</strong>{' '}
+                A coluna <strong className="text-late-text">Coletar</strong>{' '}
                 vem da lista priorizada em Bags. Arraste as linhas para pôr na ordem do
                 trajeto; a ordem vale para as duas folhas e fica salva.
               </>
@@ -325,6 +281,20 @@ function Folha({ weekId, entrega, iso, passada, navegacao }: {
 }
 
 /* ------------------------------------------------------------------ tabela */
+
+/* A folha da COZINHA segue a planilha dela (reunião de 14/12/2026, aba
+ * "Boston" da W49): Nº, cliente, telefone, endereço, cidade, o pedido, as
+ * notas, bag e gelo — cabeçalho preto e nota com fundo laranja, também no
+ * papel. É a folha de quem monta a sacola, e por isso o Montado mora nela:
+ * até 14/12 ficava na do driver, e ela pediu para tirar de lá.
+ *
+ * A do DRIVER fica com o que é da rua: endereço, a troca de rota, bags, gelo,
+ * o que coletar e as notas de entrega. */
+const CSS_FOLHA = `
+@media print {
+  .folha-montagem { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+`
 
 function Tabela({
   paradas, visao, pickup, travada, coletarPorCliente, rotas, onMudou, onErro,
@@ -368,31 +338,29 @@ function Tabela({
     onMudou()
   }
 
+  const cozinha = visao === 'cozinha'
+  const th = 'font-semibold print:bg-black print:text-white'
   return (
-    <section className="bg-surface border border-line rounded-xl overflow-x-auto">
+    <section className="folha-montagem bg-surface border border-line rounded-xl overflow-x-auto print:border-0">
+      <style>{CSS_FOLHA}</style>
       <table className="w-full text-[12.5px]">
         <thead>
           <tr className="bg-surface-alt text-[10px] uppercase tracking-wide text-ink-muted">
-            <th className="w-8 text-center font-semibold py-2">#</th>
-            <th className="text-left font-semibold px-3 min-w-44">Cliente</th>
-            {/* Pedido da cliente, 11/12/2026: a folha da COZINHA é cliente,
-                pedido e notas do pedido; endereço e tudo de bag (Montado,
-                Bags, Gelo, Coletar) moram na do DRIVER. */}
-            {visao === 'driver' && !pickup && (
-              <th className="text-left font-semibold px-3 min-w-40">Endereço</th>
-            )}
-            {visao === 'cozinha' && (
-              <th className="text-left font-semibold px-3 min-w-72">Pedido</th>
-            )}
-            {visao === 'driver' && <th className="w-16 text-center font-semibold">Montado</th>}
-            {visao === 'driver' && !pickup && <th className="w-14 text-center font-semibold">Bags</th>}
-            {visao === 'driver' && <th className="w-12 text-center font-semibold">Gelo</th>}
-            {visao === 'driver' && !pickup && (
-              <th className="w-16 text-center font-semibold">Coletar</th>
-            )}
-            <th className="text-left font-semibold px-3 min-w-36">
-              {visao === 'driver' ? 'Notas de entrega' : 'Notas do pedido'}
+            <th className={`w-8 text-center py-2 ${th}`}>#</th>
+            <th className={`text-left px-3 min-w-40 ${th}`}>Cliente</th>
+            {cozinha && <th className={`text-left px-3 w-32 ${th}`}>Telefone</th>}
+            {(cozinha || !pickup) && <th className={`text-left px-3 min-w-40 ${th}`}>Endereço</th>}
+            {cozinha && <th className={`text-left px-3 w-28 ${th}`}>Cidade</th>}
+            {cozinha && <th className={`text-left px-3 min-w-72 ${th}`}>Pedido</th>}
+            {!cozinha && !pickup && <th className={`w-14 text-center ${th}`}>Bags</th>}
+            {!cozinha && <th className={`w-12 text-center ${th}`}>Gelo</th>}
+            {!cozinha && !pickup && <th className={`w-16 text-center ${th}`}>Coletar</th>}
+            <th className={`text-left px-3 min-w-36 ${th}`}>
+              {cozinha ? 'Notas' : 'Notas de entrega'}
             </th>
+            {cozinha && <th className={`w-14 text-center ${th}`}>Bag</th>}
+            {cozinha && <th className={`w-12 text-center ${th}`}>Gelo</th>}
+            {cozinha && <th className={`w-16 text-center print:hidden ${th}`}>Montado</th>}
           </tr>
         </thead>
         <tbody>
@@ -420,14 +388,27 @@ function Tabela({
   )
 }
 
-/** A cor do bloco na folha da cozinha: Large alaranjado, Small preto, e o
- *  Menu Brasileiro SEMPRE verde, com fundo — mesmo num pedido só de
- *  brasileiro (reunião de 14/12/2026; antes era só quando o pedido misturava
- *  as duas categorias). Verde ganha do tamanho. */
+/** A cor do bloco na folha da cozinha: Large alaranjado, Medium azul, Small
+ *  preto, e o Menu Brasileiro SEMPRE verde, com fundo — mesmo num pedido só
+ *  de brasileiro (reunião de 14/12/2026; antes era só quando o pedido
+ *  misturava as duas categorias). Verde ganha do tamanho. */
 function corDoBloco(categoria: string, tamanho: string | null) {
   if (categoria === 'brasileiro') return 'text-leaf bg-leaf-bg'
   if (tamanho === 'L') return 'text-late-text'
+  if (tamanho === 'M') return 'text-info'
   return 'text-ink'
+}
+
+function Caixa({ marcado, onClick, disabled, rotulo }: {
+  marcado: boolean; onClick: () => void; disabled: boolean; rotulo: string
+}) {
+  return (
+    <button onClick={onClick} disabled={disabled} aria-label={rotulo}
+      className={`w-6 h-6 rounded-md border-2 grid place-items-center text-[14px] font-bold mx-auto ${
+        marcado ? 'bg-brand border-brand text-lime' : 'bg-surface border-line-strong'}`}>
+      {marcado ? '✓' : ''}
+    </button>
+  )
 }
 
 function Linha({
@@ -444,6 +425,7 @@ function Linha({
   const [ocupado, setOcupado] = useState(false)
   const [bags, setBags] = useState(String(p.bag_qty))
   const [salvandoBags, setSalvandoBags] = useState(false)
+  const cozinha = visao === 'cozinha'
 
   useEffect(() => { setBags(String(p.bag_qty)) }, [p.order_id, p.bag_qty])
 
@@ -470,13 +452,42 @@ function Linha({
     onMudou()
   }
 
+  async function alternarGelo() {
+    const { error } = await marcarGelo(p.order_id, !p.gelo)
+    if (error) { onErro(error.message); return }
+    onMudou()
+  }
+
+  const campoBags = (
+    <input
+      aria-label={`Bags de ${p.cliente}`}
+      value={bags}
+      disabled={salvandoBags || travada}
+      inputMode="numeric"
+      onChange={(e) => setBags(apenasDigitos(e.target.value))}
+      onBlur={salvarBags}
+      onKeyDown={(e) => { if (e.key === 'Enter') void salvarBags() }}
+      className={`w-10 text-center border rounded-md py-0.5 outline-none tnum font-bold ${
+        salvandoBags
+          ? 'border-brand bg-leaf-bg text-brand'
+          : 'border-line-strong bg-surface-alt focus:border-brand'}`}
+    />
+  )
+  const caixaGelo = (
+    <Caixa marcado={p.gelo} onClick={alternarGelo} disabled={travada}
+      rotulo={`${p.gelo ? 'Desmarcar' : 'Marcar'} gelo de ${p.cliente}`} />
+  )
+  const temNota = cozinha
+    ? Boolean(p.delivery_notes || p.office_notes || p.observacao)
+    : Boolean(p.delivery_notes)
+
   return (
     <tr
       draggable={!pickup && !travada}
       onDragStart={onArrastar}
       onDragOver={(e) => e.preventDefault()}
       onDrop={onSoltar}
-      className={`border-t border-line-soft ${p.montado ? 'bg-ok-bg/40' : ''} ${
+      className={`border-t border-line-soft print:break-inside-avoid ${p.montado ? 'bg-ok-bg/40 print:bg-transparent' : ''} ${
         arrastando ? 'opacity-50' : ''}`}
     >
       <td className="text-center py-2 font-bold text-brand tnum align-top">
@@ -496,7 +507,7 @@ function Linha({
 
       <td className="px-3 py-2 align-top">
         <div className="text-[13px] font-bold text-ink">{p.cliente}</div>
-        <div className="text-[11px] text-ink-3 tnum">{formatarTelefone(p.telefone)}</div>
+        {!cozinha && <div className="text-[11px] text-ink-3 tnum">{formatarTelefone(p.telefone)}</div>}
         <div className="flex gap-1 flex-wrap mt-1">
           {p.entregar_com && <Selo tom="info">JUNTO COM {p.entregar_com}</Selo>}
           {p.post_cutoff && <Selo tom="late">PÓS-CUTOFF</Selo>}
@@ -504,7 +515,18 @@ function Linha({
         </div>
       </td>
 
-      {visao === 'driver' && !pickup && (
+      {cozinha && (
+        <td className="px-3 py-2 align-top text-ink-2 tnum whitespace-nowrap">{formatarTelefone(p.telefone)}</td>
+      )}
+
+      {cozinha && (
+        <td className="px-3 py-2 align-top text-ink-2">{p.endereco ?? '—'}</td>
+      )}
+      {cozinha && (
+        <td className="px-3 py-2 align-top text-ink-2">{p.cidade ?? ''}</td>
+      )}
+
+      {!cozinha && !pickup && (
         <td className="px-3 py-2 text-ink-2 align-top">
           <div>{p.endereco ?? '—'}</div>
           <div className="text-[11px] text-ink-muted">{p.cidade ?? ''}</div>
@@ -515,7 +537,7 @@ function Linha({
         </td>
       )}
 
-      {visao === 'cozinha' && (
+      {cozinha && (
         <td className="px-3 py-2 align-top">
           <div className="text-[12.5px] font-bold text-ink">
             {/* o tamanho já está no título de cada bloco */}
@@ -528,7 +550,7 @@ function Linha({
               {blocosDaSacola(p.pratos).map((b) => (
                 <div key={b.titulo} className={`rounded px-1.5 py-0.5 ${corDoBloco(b.categoria, b.tamanho_codigo)}`}>
                   <div className="text-[11px] font-bold tracking-wide">{b.titulo}</div>
-                  <ul className={`text-[12px] leading-snug ${b.tamanho_codigo === 'L' || b.categoria === 'brasileiro' ? 'font-semibold' : ''}`}>
+                  <ul className={`text-[12px] leading-snug ${b.tamanho_codigo !== 'S' || b.categoria === 'brasileiro' ? 'font-semibold' : ''}`}>
                     {b.linhas.map((l, k) => (
                       <li key={k} className="flex gap-2">
                         <strong className="tnum w-5 text-right shrink-0">{l.qty}</strong>
@@ -540,81 +562,47 @@ function Linha({
               ))}
             </div>
           )}
-          {p.adicionais && (
-            <div className="text-[11.5px] text-accent leading-snug mt-0.5">＋ {p.adicionais}</div>
+          {p.adicionaisLista.length > 0 && (
+            <ul className="text-[11.5px] text-accent font-bold leading-snug mt-1 px-1.5">
+              {p.adicionaisLista.map((a, k) => <li key={k}>{a.qty} {a.nome.toUpperCase()}</li>)}
+            </ul>
           )}
         </td>
       )}
 
-      {visao === 'driver' && (
-        <td className="text-center py-2 align-top">
-          <button onClick={alternarMontado} disabled={ocupado || travada}
-            aria-label={`${p.montado ? 'Desmarcar' : 'Marcar'} ${p.cliente} como montado`}
-            className={`w-6 h-6 rounded-md border-2 grid place-items-center text-[14px] font-bold ${
-              p.montado ? 'bg-brand border-brand text-lime' : 'bg-surface border-line-strong'}`}>
-            {p.montado ? '✓' : ''}
-          </button>
-        </td>
-      )}
-
-      {visao === 'driver' && !pickup && (
-        <td className="text-center py-2 align-top">
-          <input
-              aria-label={`Bags de ${p.cliente}`}
-              value={bags}
-              disabled={salvandoBags || travada}
-              inputMode="numeric"
-              onChange={(e) => setBags(apenasDigitos(e.target.value))}
-              onBlur={salvarBags}
-              onKeyDown={(e) => { if (e.key === 'Enter') void salvarBags() }}
-              className={`w-10 text-center border rounded-md py-0.5 outline-none tnum font-bold ${
-                salvandoBags
-                  ? 'border-brand bg-leaf-bg text-brand'
-                  : 'border-line-strong bg-surface-alt focus:border-brand'}`}
-            />
-        </td>
-      )}
-
-      {visao === 'driver' && (
-        <td className="text-center py-2 align-top">
-          <button
-            onClick={async () => {
-              const { error } = await marcarGelo(p.order_id, !p.gelo)
-              if (error) { onErro(error.message); return }
-              onMudou()
-            }}
-            disabled={travada}
-            aria-label={`${p.gelo ? 'Desmarcar' : 'Marcar'} gelo de ${p.cliente}`}
-            className={`w-6 h-6 rounded-md border-2 grid place-items-center text-[14px] font-bold ${
-              p.gelo ? 'bg-brand border-brand text-lime' : 'bg-surface border-line-strong'}`}>
-            {p.gelo ? '✓' : ''}
-          </button>
-        </td>
-      )}
-
-      {visao === 'driver' && !pickup && (
+      {!cozinha && !pickup && <td className="text-center py-2 align-top">{campoBags}</td>}
+      {!cozinha && <td className="text-center py-2 align-top">{caixaGelo}</td>}
+      {!cozinha && !pickup && (
         <td className={`text-center py-2 font-bold tnum align-top ${
           coletar ? 'text-late-text' : 'text-line-strong'}`}>
           {coletar || '—'}
         </td>
       )}
 
-      <td className="px-3 py-2 text-[11.5px] text-ink-3 leading-snug align-top">
-        {/* nota de ENTREGA é do driver; a cozinha não precisa dela
-            (11/12/2026) */}
-        {visao === 'driver' && p.delivery_notes && <div>🚚 {p.delivery_notes}</div>}
+      {/* nota com fundo laranja, como na planilha: é o que não pode passar
+          batido — na tela e no papel */}
+      <td className={`px-3 py-2 text-[11.5px] leading-snug align-top ${
+        temNota ? 'bg-[#FFE3BF] text-ink' : 'text-ink-3'}`}>
+        {p.delivery_notes && <div>🚚 {p.delivery_notes}</div>}
         {/* nota de escritório é recado interno de montagem — não vai na folha
             do carro, que a pessoa lê na porta do cliente */}
-        {visao === 'cozinha' && p.office_notes && (
-          <div className="text-ink-muted">🗒️ {p.office_notes}</div>
-        )}
+        {cozinha && p.office_notes && <div>🗒️ {p.office_notes}</div>}
         {/* a observação do PEDIDO é de quem monta a sacola (quais sucos do
             kit, por exemplo): vai na folha da cozinha, em destaque */}
-        {visao === 'cozinha' && p.observacao && (
-          <div className="text-ink-2 font-semibold">📝 {p.observacao}</div>
-        )}
-        {(visao === 'driver' ? !p.delivery_notes : !p.office_notes && !p.observacao) && '—'}
+        {cozinha && p.observacao && <div className="font-semibold">📝 {p.observacao}</div>}
+        {!temNota && '—'}
       </td>
+
+      {cozinha && (
+        <td className="text-center py-2 align-top">{pickup ? <span className="text-line-strong">—</span> : campoBags}</td>
+      )}
+      {cozinha && <td className="text-center py-2 align-top">{caixaGelo}</td>}
+      {cozinha && (
+        <td className="text-center py-2 align-top print:hidden">
+          <Caixa marcado={p.montado} onClick={alternarMontado} disabled={ocupado || travada}
+            rotulo={`${p.montado ? 'Desmarcar' : 'Marcar'} ${p.cliente} como montado`} />
+        </td>
+      )}
     </tr>
   )
 }

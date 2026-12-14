@@ -27,4 +27,24 @@ describe('xlsx sem biblioteca', () => {
     expect(t).not.toContain('r="B1"')
     expect(t).toContain('r="C1"')
   })
+
+  it('estilo da célula, cor dentro da célula, número e mescla', () => {
+    const t = texto(montarXlsx([
+      [{ texto: 'BOSTON', estilo: { negrito: true } }],
+      [{ texto: 'Nº', estilo: { negrito: true, cor: 'FFFFFF', fundo: '000000' } }, 3,
+       { trechos: [{ texto: '5 MEALS LARGE', cor: 'FF6D01', negrito: true }, { texto: '\n1  Salmão' }],
+         estilo: { quebra: true } }],
+    ], 'Boston', { larguras: [5], mesclar: ['A1:F1'] }))
+    expect(t).toContain('xl/styles.xml')
+    expect(t).toContain('<fgColor rgb="FF000000"/>')
+    expect(t).toContain('<color rgb="FFFF6D01"/>')
+    expect(t).toContain('<c r="B2"><v>3</v></c>')
+    expect(t).toContain('<mergeCell ref="A1:F1"/>')
+    expect(t).toContain('wrapText="1"')
+  })
+
+  it('o mesmo estilo não se repete na tabela de estilos', () => {
+    const t = texto(montarXlsx([[{ texto: 'a', estilo: { negrito: true } }, { texto: 'b', estilo: { negrito: true } }]]))
+    expect(t).toContain('<cellXfs count="2">')
+  })
 })

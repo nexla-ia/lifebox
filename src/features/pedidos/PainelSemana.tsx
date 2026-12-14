@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { baixarCSV } from '../../lib/csv'
 import { money } from '../../lib/supabase'
@@ -43,10 +43,13 @@ type Props = {
   /** com cliente: a ficha já abre com a pessoa (cartão de Aguardando seleção) */
   onNovoPedido: (clienteId?: string) => void
   onAbrirPedido: (orderId: string) => void
+  /** semana que já terminou: dá para olhar e acertar pagamento, não para
+   *  lançar pedido novo nela */
+  passada?: boolean
 }
 
 export function PainelSemana({
-  weekId, isoCode, inicioSemana, podeEditarMeta, onNovoPedido, onAbrirPedido,
+  weekId, isoCode, inicioSemana, podeEditarMeta, onNovoPedido, onAbrirPedido, passada = false,
 }: Props) {
   const { data, loading, error, reload } = useQuery(
     () => fetchPainel(weekId, isoCode), [weekId, isoCode])
@@ -110,10 +113,12 @@ export function PainelSemana({
             Exportar CSV
           </button>
         )}
-        <button onClick={() => onNovoPedido()}
-          className="bg-brand hover:bg-brand-hover text-cream rounded-lg px-4 py-2 text-[13px] font-semibold">
-          ＋ Novo pedido
-        </button>
+        {!passada && (
+          <button onClick={() => onNovoPedido()}
+            className="bg-brand hover:bg-brand-hover text-cream rounded-lg px-4 py-2 text-[13px] font-semibold">
+            ＋ Novo pedido
+          </button>
+        )}
       </div>
 
       {/* Antes de qualquer número: mensagem que não saiu é ação pendente, e a
@@ -393,7 +398,9 @@ function Quadro({ linhas, onMudou, onAbrir, inicioSemana, weekId, onNovoPedido, 
                   vazio
                 </p>
               ) : (
-                <ul className="flex flex-col gap-2">
+                // rolagem DENTRO da coluna (14/12/2026): Aguardando chegou a
+                // 61 cartões e empurrava o resto da tela para muito abaixo
+                <ul className="flex flex-col gap-2 max-h-[70vh] overflow-y-auto pr-0.5 -mr-0.5">
                   {lista.map((l) => (
                     // a chave é o PEDIDO, não a pessoa: o mesmo cliente pode
                     // ter dois pedidos na semana e cairiam com a mesma chave
@@ -535,6 +542,7 @@ function CartaoPedido({
   // sem pedido, o cartão abre as ações de status em vez da ficha do pedido
   // (pedido da cliente, 09/12/2026: "clicar em qualquer lugar do cartão")
   const [acoes, setAcoes] = useState(false)
+  const [janelaBags, setJanelaBags] = useState(false)
   const proximo = linha.order ? PROXIMO[linha.order.payment_status] : undefined
   const admin = useAuth().profile?.role === 'admin'
 
@@ -621,9 +629,16 @@ function CartaoPedido({
           )}
         </div>
       )}
-      {/* Apagar também sem pedido: no Confirmado tinha, em Aguardando não */}
+      {/* Apagar também sem pedido: no Confirmado tinha, em Aguardando não.
+          E o botão de bags ao lado (14/12/2026): na segunda a equipe confere
+          quantas bags cada um ainda tem em casa, para a coleta. */}
       {!linha.order && linha.order_status === 'aguardando_selecao' && (
-        <div className="flex">
+        <div className="flex items-center">
+          <button type="button" onClick={() => setJanelaBags(true)}
+            aria-label={`Bags em casa de ${linha.cliente}`}
+            className="mt-1 text-[11px] font-semibold text-brand-mid hover:underline acao-toque">
+            🎒 Bags
+          </button>
           <button type="button" disabled={ocupado}
             onClick={async () => {
               setOcupado(true)
@@ -637,6 +652,10 @@ function CartaoPedido({
             Apagar
           </button>
         </div>
+      )}
+      {janelaBags && (
+        <JanelaBags customerId={linha.customer_id} nome={linha.cliente}
+          onFechar={() => setJanelaBags(false)} />
       )}
       {!linha.order && acoes && (
         <AcoesCliente linha={linha} inicioSemana={inicioSemana} weekId={weekId}
@@ -657,6 +676,37 @@ function CartaoPedido({
         </button>
       )}
     </li>
+  )
+}
+
+/** "Quantas bags essa pessoa tem em casa?" (reunião de 14/12/2026). Abre
+ *  pelo botão 🎒 do cartão de Aguardando seleção: é a lista que a equipe
+ *  repassa na segunda para saber o que coletar. */
+function JanelaBags({ customerId, nome, onFechar }: {
+  customerId: string; nome: string; onFechar: () => void
+}) {
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onFechar() }
+    window.addEventListener('keydown', esc)
+    return () => window.removeEventListener('keydown', esc)
+  }, [onFechar])
+  return (
+    <div className="fixed inset-0 z-50 bg-black/30 grid place-items-center p-4" onClick={onFechar}>
+      <div role="dialog" aria-modal="true" aria-label={`Bags em casa de ${nome}`}
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface rounded-xl border border-line shadow-lg p-4 w-full max-w-sm flex flex-col gap-3">
+        <div className="flex items-start gap-2">
+          <h3 className="text-[14px] font-bold text-brand flex-1">🎒 Bags de {nome}</h3>
+          <button type="button" onClick={onFechar} aria-label="Fechar"
+            className="text-ink-muted hover:text-ink text-[16px] leading-none acao-toque">✕</button>
+        </div>
+        <BagsDoCliente customerId={customerId} nome={nome} />
+        <p className="text-[11.5px] text-ink-muted leading-relaxed">
+          Quantas bags térmicas a pessoa ainda tem em casa. O número vira o saldo
+          dela, e a lista de coleta em Bags passa a contar com ele.
+        </p>
+      </div>
+    </div>
   )
 }
 
@@ -720,9 +770,6 @@ function AcoesCliente({ linha, inicioSemana, weekId, onMudou, onNovoPedido }: {
           </button>
         )}
       </div>
-      {/* quem não pediu esta semana é de quem a bag mais precisa voltar
-          (reunião de 14/12/2026) */}
-      <BagsDoCliente customerId={linha.customer_id} nome={linha.cliente} compacto />
       <div className="flex flex-wrap gap-3 text-[11.5px]">
         <Link to={`/clientes?cliente=${linha.customer_id}`} className="text-brand-mid hover:underline acao-toque">
           Abrir ficha do cliente

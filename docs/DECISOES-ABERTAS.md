@@ -834,6 +834,22 @@ Agora o selo segue a semana:
   pessoa, e a lista de coleta em Bags passa a contar com ele.
 - **Busca nos Menus do ciclo:** campo "Buscar prato" no topo, sem precisar de
   acento, em português ou inglês.
+- **Voltar no tempo também na Semana e na Produção:** as três telas têm ◀ ▶.
+  Na semana passada a Semana mostra tudo, deixa acertar pagamento atrasado e
+  não lança pedido novo.
+- **Medium no Personalizado:** o Medium continua desativado (fora do link e
+  dos planos), mas com preço em Catálogo › Pedido Personalizado ele aparece
+  na ficha de lançar da equipe, e conta na Produção (coluna M) e na Montagem,
+  em azul. **Falta vocês cadastrarem o preço do Medium** — enquanto não
+  houver preço, ele não aparece.
+- **Folha da cozinha no modelo "Boston":** Nº, cliente, telefone, endereço,
+  cidade, pedido, notas, bag e gelo, com cabeçalho preto e nota em laranja.
+  O **Montado** passou para a folha da cozinha (fora do papel) — saiu do
+  driver, como pedido, e é ele que registra a bag que saiu.
+- **"Exportar para Excel" no modelo "Marlborough":** só a rota aberta, sem
+  ZIP e sem Montado, com as colunas e cores da planilha de vocês.
+- **Aguardando seleção com rolagem própria** e um botão **🎒 Bags** em cada
+  cartão, que abre a janelinha para dizer quantas bags a pessoa tem em casa.
 
 > **Três pontos para vocês:**
 > 1. A planilha da rota ganhou duas colunas depois das quatro que o programa

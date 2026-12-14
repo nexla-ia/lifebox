@@ -9,6 +9,7 @@ import { FichaPedido } from './FichaPedido'
 import { PainelSemana } from './PainelSemana'
 import type { DetalhePedido as Ficha } from './semanaApi'
 import { dataDoDia } from '../../lib/datas'
+import { AvisoSemanaPassada, NavegadorSemana, useSemanaDaUrl } from '../semana/navegacao'
 
 /* Tela 9.1 · Semana. Ref: protótipo 10a e 9a.
  *
@@ -29,8 +30,15 @@ export function SemanaPage() {
   const [editando, setEditando] = useState<Ficha | null>(null)
   const [avisoPedido, setAvisoPedido] = useState<string | null>(null)
   const [recarga, setRecarga] = useState(0)
-  const { data, loading, error, reload } = useQuery(() => fetchDadosPedido(), [])
+  // a semana mora na URL e volta no tempo (14/12/2026) — semana/navegacao.tsx
+  const nav = useSemanaDaUrl()
+  const weekId = nav.semana?.id
+  const { data, loading, error, reload } = useQuery(
+    () => (nav.loading ? Promise.resolve({ data: null, error: null }) : fetchDadosPedido(weekId)),
+    [weekId, nav.loading])
 
+  if (nav.loading) return <div className="p-5"><Loading shape="cards" label="Abrindo a semana…" /></div>
+  if (nav.error) return <div className="p-5"><ErrorState message={nav.error} onRetry={nav.retry} /></div>
   if (loading) return <div className="p-5"><Loading shape="cards" label="Abrindo a semana…" /></div>
   if (error) return <div className="p-5"><ErrorState message={error} onRetry={reload} /></div>
   if (!data) return null
@@ -88,21 +96,33 @@ export function SemanaPage() {
     <div className="p-5 flex flex-col gap-4">
       <header className="flex items-center gap-3 flex-wrap">
         <h1 className="text-base font-bold text-brand">Semana</h1>
-        <span className="bg-surface border border-line rounded-lg px-3 py-1 text-[12.5px] text-ink-2">
-          <strong className="text-brand">{data.semana.iso_code.replace(/^\d+-/, '')}</strong>
-          {' · '}
-          {dataDoDia(data.semana.starts_on)} a{' '}
-          {dataDoDia(data.semana.ends_on)}
-        </span>
+        <NavegadorSemana navegacao={nav.navegacao}>
+          <span className="bg-surface border border-line rounded-lg px-3 py-1 text-[12.5px] text-ink-2">
+            <strong className="text-brand">{data.semana.iso_code.replace(/^\d+-/, '')}</strong>
+            {' · '}
+            {dataDoDia(data.semana.starts_on)} a{' '}
+            {dataDoDia(data.semana.ends_on)}
+          </span>
+        </NavegadorSemana>
         <span className={`rounded-full px-3 py-1 text-[12px] font-semibold border ${
           data.passouCutoff
             ? 'bg-muted-bg border-line text-ink-3'
             : 'bg-warn-bg border-warn-line text-warn'}`}>
-          {data.passouCutoff
+          {nav.passada
+            ? '🗂️ Semana encerrada'
+            : data.passouCutoff
             ? '⏰ Encerrado · aceitando pós-cutoff'
             : `⏰ Cutoff ${cutoff.toLocaleDateString('pt-BR', { weekday: 'short' })} ${cutoff.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`}
         </span>
       </header>
+
+      {nav.passada && (
+        <AvisoSemanaPassada>
+          Semana que já passou — aberta para consulta. Dá para ver os pedidos e
+          acertar um pagamento que chegou atrasado; pedido novo é lançado na
+          semana atual.
+        </AvisoSemanaPassada>
+      )}
 
       {aviso && (
         <div className="bg-ok-bg border border-ok-line text-ok rounded-lg px-3 py-2 text-[12.5px]">
@@ -116,7 +136,15 @@ export function SemanaPage() {
         isoCode={data.semana.iso_code}
         inicioSemana={data.semana.starts_on}
         podeEditarMeta={profile?.role === 'admin'}
-        onNovoPedido={(clienteId) => { setAviso(null); setLancando({ clienteId }) }}
+        passada={nav.passada}
+        onNovoPedido={(clienteId) => {
+          // o "Lançar pedido" do cartão de Aguardando também passa por aqui
+          if (nav.passada) {
+            window.alert('Esta semana já terminou. Lance o pedido na semana atual.')
+            return
+          }
+          setAviso(null); setLancando({ clienteId })
+        }}
         onAbrirPedido={(id) => setParams((q) => { q.set('pedido', id); return q })}
       />
     </div>

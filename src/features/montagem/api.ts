@@ -37,6 +37,8 @@ export type ParadaMontagem = {
   size: string | null
   pratos: PratoMontagem[]
   adicionais: string
+  /** os adicionais em linhas, para a planilha no modelo da cliente */
+  adicionaisLista: { qty: number; nome: string }[]
   /** para a etiqueta da bag, que vai para o cliente: nome em INGLÊS, e só a
    *  linha do adicional — a composição do kit (linha com variante) é conta de
    *  quem monta, não do que a sacola diz por fora */
@@ -152,6 +154,7 @@ export async function fetchMontagem(weekId: string) {
           categoria: i.category_snapshot,
         })),
         adicionais: addons.map((i) => `${i.name_snapshot} ×${i.qty}`).join(' · '),
+        adicionaisLista: addons.map((i) => ({ qty: i.qty, nome: i.name_snapshot })),
         adicionaisEtiqueta: addons
           .filter((i) => i.variant_id === null)
           .map((i) => ({ qty: i.qty, nome: i.addons?.name_en ?? i.name_snapshot })),
@@ -169,17 +172,6 @@ export async function fetchMontagem(weekId: string) {
       }
     }) satisfies ParadaMontagem[],
   }
-}
-
-export type SemanaMontagem = { id: string; iso_code: string; starts_on: string; ends_on: string }
-
-/** Todas as semanas, para voltar no passado (reunião de 14/12/2026). Leitura
- *  de `weeks` é aberta a qualquer autenticado (migration 1100). */
-export async function fetchSemanas() {
-  const { data, error } = await supabase
-    .from('weeks').select('id, iso_code, starts_on, ends_on').order('starts_on')
-  if (error) return { data: null, error: { message: error.message } }
-  return { data: (data ?? []) as SemanaMontagem[], error: null }
 }
 
 /** Grava a ordem da rota inteira numa chamada. Ver fn_ordenar_entrega. */

@@ -145,9 +145,10 @@ export function Folhas<T>({
   )
 }
 
-/** Cores do selo de tamanho, tiradas dos modelos da cliente. Tamanho sem cor
- *  definida (o Medium, se voltar) sai cinza em vez de herdar a de outro. */
-export const COR_TAMANHO: Record<string, string> = { S: '#A8D877', L: '#FFAC54' }
+/** Cores do selo de tamanho, tiradas dos modelos da cliente. O Medium, que
+ *  voltou só no Personalizado da equipe (14/12/2026), é o azul da planilha
+ *  dela; tamanho sem cor definida sai cinza em vez de herdar a de outro. */
+export const COR_TAMANHO: Record<string, string> = { S: '#A8D877', M: '#8FB8F5', L: '#FFAC54' }
 export const corDoTamanho = (s: string | null) => (s && COR_TAMANHO[s]) || '#D9DED8'
 
 export const FONTE = 'Helvetica, Arial, sans-serif'

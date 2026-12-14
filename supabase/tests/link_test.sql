@@ -436,6 +436,27 @@ begin
   end;
   update plans set active = true where id = v_p;
 
+  raise notice 'tamanho desativado e so da equipe: o link recusa (14/12/2026)';
+  -- Medium descontinuado com preco de Personalizado: a equipe lanca, o link
+  -- nao vende. A tela do link nem mostra; quem barra de verdade e o servidor.
+  declare v_m uuid; begin
+    insert into sizes (code, name, position, active) values ('ZM', 'Teste so equipe', 99, false)
+      returning id into v_m;
+    insert into custom_unit_prices (size_id, unit_price_cents)
+      select v_m, unit_price_cents from custom_unit_prices order by unit_price_cents limit 1;
+    begin
+      perform fn_link_precificar(jsonb_build_object(
+        'kind','custom','fulfillment','delivery',
+        'items', jsonb_build_array(jsonb_build_object('type','dish','dish_id',v_d,'size_id',v_m,'qty',2))));
+      raise exception 'FALHOU: o link vendeu tamanho desativado';
+    exception when sqlstate 'LB422' then raise notice '  ok  recusa tamanho desativado';
+    end;
+    -- e a equipe, pela funcao de preco, continua conseguindo
+    r := fn_price_order('custom', null, null, null, 'delivery',
+      jsonb_build_array(jsonb_build_object('type','dish','dish_id',v_d,'size_id',v_m,'qty',2)));
+    perform assert_eq((r->>'total_cents')::int > 0, true, 'a equipe precifica o tamanho desativado');
+  end;
+
   raise notice 'e o pedido normal continua passando';
   r := fn_link_precificar(jsonb_build_object(
     'kind','plan','plan_id',v_p,'size_id',v_s,'fulfillment','delivery',
