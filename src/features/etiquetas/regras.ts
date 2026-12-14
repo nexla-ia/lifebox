@@ -179,6 +179,9 @@ export type EtiquetaBag = {
   linhas: LinhaBag[]
   /** "1/2", "2/2" — só quando o pedido vai em mais de uma bag */
   bag: { n: number; de: number } | null
+  /** número da parada na rota, o "#" da Montagem (reunião de 14/12/2026):
+   *  ao lado do nome, para a sacola casar com a linha da folha do driver */
+  seq: number | null
 }
 
 /** Uma etiqueta POR BAG (confirmado pela cliente, 08/12/2026), cada uma com o
@@ -190,11 +193,11 @@ export type EtiquetaBag = {
  *  quem não usa bag térmica — ainda sai em ALGUMA sacola e precisa de nome,
  *  então leva uma etiqueta, sem numeração. */
 export function etiquetasPorBag(
-  cliente: string, linhas: LinhaBag[], bagQty: number,
+  cliente: string, linhas: LinhaBag[], bagQty: number, seq: number | null = null,
 ): EtiquetaBag[] {
   const de = Math.max(Math.trunc(bagQty) || 0, 1)
   return Array.from({ length: de }, (_, i) => ({
-    cliente, linhas, bag: de > 1 ? { n: i + 1, de } : null,
+    cliente, linhas, bag: de > 1 ? { n: i + 1, de } : null, seq,
   }))
 }
 

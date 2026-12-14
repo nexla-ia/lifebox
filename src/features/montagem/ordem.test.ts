@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ordenarPratos, type ItemOrdenavel } from './ordem'
+import { blocosDaSacola, ordenarPratos, type ItemOrdenavel } from './ordem'
 
 const it_ = (nome: string, dish_id: string | null, categoria: string, sizePos: number, position: number):
   ItemOrdenavel => ({ nome, dish_id, categoria, sizePos, position })
@@ -45,5 +45,31 @@ describe('ordem dos pratos na Montagem', () => {
       it_('Panqueca', 'panqueca', 'breakfast', 0, 3),
     ]
     expect(ordenarPratos(pedido, menu).map((i) => i.nome)).toEqual(['Feijoada', 'Antigo', 'Panqueca'])
+  })
+})
+
+describe('blocos da sacola (folha da cozinha)', () => {
+  const d = (nome: string, qty: number, categoria: string, size: string, tamanho: string, sizePos: number) =>
+    ({ nome, qty, categoria, size, tamanho, sizePos })
+
+  it('um bloco por categoria e tamanho, quantidade somada no título, ordem do menu mantida', () => {
+    const b = blocosDaSacola([
+      d('Zucchini', 2, 'classico', 'S', 'Small', 0),
+      d('Abóbora', 1, 'classico', 'S', 'Small', 0),
+      d('Feijoada', 3, 'brasileiro', 'L', 'Large', 1),
+      d('Panqueca', 5, 'breakfast', 'S', 'Small', 0),
+    ])
+    expect(b.map((x) => x.titulo)).toEqual(['3 MEALS SMALL', '3 MEALS LARGE (BRASILEIRO)', '5 BREAKFAST SMALL'])
+    // a ordem que veio (a do menu), não a alfabética
+    expect(b[0].linhas.map((l) => l.nome)).toEqual(['Zucchini', 'Abóbora'])
+    expect(b[0].linhas[0]).toEqual({ qty: 2, nome: 'Zucchini' })
+  })
+
+  it('Small antes de Large no Personalizado', () => {
+    const b = blocosDaSacola([
+      d('Salmão', 1, 'classico', 'S', 'Small', 0),
+      d('Salmão', 1, 'classico', 'L', 'Large', 1),
+    ])
+    expect(b.map((x) => x.tamanho_codigo)).toEqual(['S', 'L'])
   })
 })

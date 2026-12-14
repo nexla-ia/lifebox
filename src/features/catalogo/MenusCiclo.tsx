@@ -29,6 +29,13 @@ export function MenusCiclo({ podeEditar }: { podeEditar: boolean }) {
   const menuAberto = params.get('menu')
   const setMenuAberto = (id: string) =>
     setParams((q) => { q.set('aba', 'menus'); q.set('menu', id); return q })
+  // a busca também é filtro, e filtro mora na URL (reunião de 14/12/2026:
+  // com 60 pratos no catálogo, achar um pelo olho era rolar as três colunas)
+  const busca = params.get('busca') ?? ''
+  const setBusca = (v: string) => setParams((q) => {
+    if (v) q.set('busca', v); else q.delete('busca')
+    return q
+  }, { replace: true })
   const [editandoPrato, setEditandoPrato] = useState<Dish | 'novo' | null>(null)
   const [confirmacao, setConfirmacao] = useState<Confirmacao | null>(null)
 
@@ -88,6 +95,14 @@ export function MenusCiclo({ podeEditar }: { podeEditar: boolean }) {
             O ciclo repete a cada 4 semanas — a rotação é automática
           </span>
           <div className="flex-1" />
+          <input
+            type="search"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="🔍 Buscar prato"
+            aria-label="Buscar prato pelo nome"
+            className="border border-line rounded-lg px-3 py-1.5 w-56 max-w-full bg-surface outline-none focus:border-brand text-[16px] md:text-[12.5px]"
+          />
           {podeEditar && !travado && (
             <button
               onClick={() => setEditandoPrato('novo')}
@@ -129,7 +144,8 @@ export function MenusCiclo({ podeEditar }: { podeEditar: boolean }) {
               <ColunaCategoria
                 key={cat.id}
                 rotulo={cat.rotulo}
-                pratos={dishes.filter((d) => d.category === cat.id)}
+                pratos={dishes.filter((d) => d.category === cat.id && casaBusca(d, busca))}
+                buscando={!!busca.trim()}
                 noMenu={noMenu}
                 tags={tags}
                 tagLinks={tagLinks}
@@ -182,6 +198,16 @@ export function MenusCiclo({ podeEditar }: { podeEditar: boolean }) {
   )
 }
 
+/** Sem acento e sem caixa, em português e em inglês: "feijao" acha
+ *  "Feijoada saudável" e "beef" acha o prato pelo nome do link. */
+const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+function casaBusca(d: { name_pt: string; name_en?: string | null }, busca: string) {
+  const termos = semAcento(busca).split(/\s+/).filter(Boolean)
+  if (!termos.length) return true
+  const alvo = semAcento(`${d.name_pt} ${d.name_en ?? ''}`)
+  return termos.every((t) => alvo.includes(t))
+}
+
 type Confirmacao = {
   prato: Dish
   menuId: string
@@ -219,9 +245,12 @@ function CartaoMenu({
 
 function ColunaCategoria({
   rotulo, pratos, noMenu, tags, tagLinks, sizes, nutricao, proteinas, podeEditar, onEditar, onAlternar,
+  buscando = false,
 }: {
   rotulo: string
   pratos: Dish[]
+  /** a lista já veio filtrada pela busca */
+  buscando?: boolean
   noMenu: (id: string) => boolean
   tags: DadosMenus['tags']
   tagLinks: DadosMenus['tagLinks']
@@ -244,7 +273,7 @@ function ColunaCategoria({
 
       {pratos.length === 0 ? (
         <p className="px-3.5 py-6 text-[12px] text-ink-muted text-center">
-          Nenhum prato nesta categoria.
+          {buscando ? 'Nenhum prato com esse nome nesta categoria.' : 'Nenhum prato nesta categoria.'}
         </p>
       ) : (
         <ul className="divide-y divide-line-soft">

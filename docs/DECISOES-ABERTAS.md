@@ -809,6 +809,51 @@ Agora o selo segue a semana:
 
 ---
 
+## 33. Ajustes de 14/12/2026 ✅ feito, com três pontos
+
+- **Montagem volta no tempo:** setas ◀ ▶ ao lado da semana. Semana que já
+  passou abre só para consulta — Montado, bags, gelo e ordem do trajeto não
+  se mexem nela.
+- **As telas se atualizam sozinhas:** a Montagem recarrega a cada 15
+  segundos e quando alguém volta para a aba. Quem reordena no computador vê
+  o tablet da cozinha acompanhar sem apertar F5. A ordem sempre foi uma só
+  para as duas folhas; o que faltava era a outra tela saber que mudou.
+- **Folha da cozinha um prato por linha:** blocos por tamanho, como na
+  planilha de vocês ("5 MEALS SMALL", "2 MEALS LARGE (BRASILEIRO)"), a
+  quantidade na frente e o nome depois. Large em laranja, Small em preto, e
+  o **Menu Brasileiro sempre verde** — mesmo num pedido só de brasileiro.
+  Isso troca a regra antiga, em que ele só ficava verde quando o pedido
+  misturava. O "Exportar para Excel" da cozinha sai no mesmo formato.
+- **Etiquetas das bags por rota:** o botão da Montagem abre as etiquetas da
+  rota aberta, na ordem do trajeto, com o número da parada ao lado do nome
+  (o mesmo "#" da folha do driver). Dá para trocar de rota ou pegar todas.
+- **Planilha da rota com notas e bags:** depois de nome, telefone, endereço
+  e cidade vêm as notas de entrega e o número de bags.
+- **Bags em casa:** no cartão de Aguardando seleção (clicando no nome) e na
+  ficha do cliente há o campo "🎒 Bags em casa". O número vira o saldo da
+  pessoa, e a lista de coleta em Bags passa a contar com ele.
+- **Busca nos Menus do ciclo:** campo "Buscar prato" no topo, sem precisar de
+  acento, em português ou inglês.
+
+> **Três pontos para vocês:**
+> 1. A planilha da rota ganhou duas colunas depois das quatro que o programa
+>    lê. Se o programa recusar o arquivo por causa delas, avisem: dá para
+>    deixar as duas num botão separado.
+> 2. **ZIP:** conferimos o cadastro. Todo ZIP de cliente está na lista de
+>    entrega e ativo. Mas há **5 clientes de entrega com pedido na W50 sem
+>    ZIP** no cadastro, e **8 clientes cuja rota é diferente da rota do ZIP
+>    deles** — pode ser de propósito (rota não é só geografia), mas vale
+>    olhar. A lista está com a Nexla.
+> 3. **Pedido depois do cutoff:** hoje o link FECHA no cutoff, e o cliente
+>    não consegue pedir; só a equipe lança, na Semana, e o pedido sai com o
+>    selo "pós-cutoff". Não existe fila de "pedido atrasado para aprovar".
+>    Se vocês quiserem que o link continue aceitando depois do cutoff e o
+>    pedido caia num bloco para aprovar, falar com o cliente ou cancelar
+>    (como o "Sem pagamento"), é uma regra nova — precisamos que vocês
+>    decidam até quando aceita e o que acontece com a produção.
+
+---
+
 ## Sobre o catálogo
 
 Pratos, planos, preços, adicionais, formas de pagamento e origens **não vêm

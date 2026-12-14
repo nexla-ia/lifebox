@@ -1,6 +1,7 @@
 import { montarCSV } from '../../lib/csv'
 import { formatarTelefone } from '../../lib/telefone'
 import type { ParadaMontagem } from './api'
+import { blocosDaSacola } from './ordem'
 
 /* A folha da Montagem em planilha (pedido da cliente, 11/12/2026).
  *
@@ -19,6 +20,23 @@ export type VisaoMontagem = 'cozinha' | 'driver'
 /** A aba em que a parada aparece na tela. */
 export const abaDaParada = (p: ParadaMontagem) =>
   p.fulfillment === 'pickup' ? 'Pick-up' : (p.rota ?? 'Sem rota')
+
+/** As abas da Montagem: as rotas em ordem alfabética e o pick-up no fim. A
+ *  mesma lista serve à etiqueta das bags, que numera a parada igual à folha. */
+export function abasDaMontagem(paradas: ParadaMontagem[]): string[] {
+  const rotas = [...new Set(paradas.filter((p) => p.fulfillment === 'delivery')
+    .map(abaDaParada))].sort()
+  const temPickup = paradas.some((p) => p.fulfillment === 'pickup')
+  return [...rotas, ...(temPickup ? ['Pick-up'] : [])]
+}
+
+/** As paradas na ordem da folha — aba a aba, e dentro dela a do trajeto —,
+ *  cada uma com o número que tem na tela (o "#", que recomeça em cada rota). */
+export function paradasNumeradas(paradas: ParadaMontagem[], abas = abasDaMontagem(paradas)) {
+  return abas.flatMap((aba) => paradas
+    .filter((p) => abaDaParada(p) === aba)
+    .map((p, i) => ({ p, aba, n: i + 1 })))
+}
 
 export function planilhaMontagem(
   paradas: ParadaMontagem[],
@@ -47,7 +65,10 @@ export function planilhaMontagem(
       } else {
         linhas.push([
           aba, i + 1, p.cliente, p.code, p.plano ?? '', p.size ?? '',
-          p.pratos.map((d) => `${d.nome} ×${d.qty}${d.size ? ` (${d.size})` : ''}`).join(' · '),
+          // os blocos da folha, numa célula: "5 MEALS SMALL: 3 Carne…, 2 Frango…"
+          blocosDaSacola(p.pratos)
+            .map((b) => `${b.titulo}: ${b.linhas.map((l) => `${l.qty} ${l.nome}`).join(', ')}`)
+            .join(' | '),
           p.adicionais,
           [p.office_notes, p.observacao].filter(Boolean).join(' · '),
         ])
@@ -67,15 +88,17 @@ export function planilhaMontagem(
 export type EnderecoCozinha = { street: string; city: string }
 
 /** A planilha que a LifeBox sobe no programa de rota, no modelo que ela mandou
- *  ("MY ROTE - RASCUNHO", 13/12/2026): SEM cabeçalho, quatro colunas — nome,
- *  telefone, endereço, cidade —, e a primeira linha é a COZINHA, o ponto de
- *  saída, escrita como no modelo ("COZINHA", "TELEFONE", rua, cidade).
+ *  ("MY ROTE - RASCUNHO", 13/12/2026): SEM cabeçalho; nome, telefone,
+ *  endereço, cidade, e a primeira linha é a COZINHA, o ponto de saída, escrita
+ *  como no modelo ("COZINHA", "TELEFONE", rua, cidade).
  *
- *  Uma rota por arquivo, porque cada rota é uma viagem no programa; na ordem
- *  do trajeto da tela. Nada além das quatro colunas: o programa recusava o
- *  arquivo com as colunas de bag, ZIP e notas, e a equipe limpava à mão toda
- *  semana. Sem endereço da cozinha cadastrado, a linha dela sai — melhor que
- *  uma linha vazia que o programa leria como parada. */
+ *  Depois das quatro, as NOTAS de entrega e as BAGS (reunião de 14/12/2026,
+ *  com a planilha dela de exemplo): o motorista lê as duas na porta. As quatro
+ *  primeiras ficam onde estavam, que é o que o programa de rota lê; ZIP, gelo e
+ *  coletar continuam fora, como no modelo. Uma rota por arquivo, porque cada
+ *  rota é uma viagem no programa; na ordem do trajeto da tela. Sem endereço da
+ *  cozinha cadastrado, a linha dela sai — melhor que uma linha vazia que o
+ *  programa leria como parada. */
 export function planilhaRota(
   paradas: ParadaMontagem[], cozinha: EnderecoCozinha | null,
 ): string[][] {
@@ -83,7 +106,10 @@ export function planilhaRota(
   if (cozinha?.street) linhas.push(['COZINHA', 'TELEFONE', cozinha.street, cozinha.city ?? ''])
   for (const p of paradas) {
     if (p.fulfillment !== 'delivery') continue
-    linhas.push([p.cliente, formatarTelefone(p.telefone), p.endereco ?? '', p.cidade ?? ''])
+    linhas.push([
+      p.cliente, formatarTelefone(p.telefone), p.endereco ?? '', p.cidade ?? '',
+      p.delivery_notes ?? '', String(p.bag_qty),
+    ])
   }
   return linhas
 }

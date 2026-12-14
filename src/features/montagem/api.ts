@@ -7,13 +7,17 @@ import { ordenarPratos } from './ordem'
 /** Um prato da sacola, com o que a folha da cozinha precisa para COLORIR.
  *
  *  Large sai alaranjado e Small preto (reunião de 22/09/2026): quem monta
- *  separa por tamanho, e a cor evita trocar a marmita na hora de fechar. E
- *  quando o pedido mistura clássico com brasileiro, o brasileiro fica verde —
- *  é a confusão que mais acontece, porque os dois vão na mesma sacola. */
+ *  separa por tamanho, e a cor evita trocar a marmita na hora de fechar. O
+ *  brasileiro é SEMPRE verde, mesmo num pedido só de brasileiro (reunião de
+ *  14/12/2026) — antes só ficava verde quando o pedido misturava. */
 export type PratoMontagem = {
   nome: string
   qty: number
   size: string | null
+  /** nome do tamanho ("Small"), para o título do bloco na folha da cozinha */
+  tamanho: string | null
+  /** `sizes.position`: Small antes de Large dentro da mesma categoria */
+  sizePos: number | null
   categoria: string | null
 }
 
@@ -32,8 +36,6 @@ export type ParadaMontagem = {
   plano: string | null
   size: string | null
   pratos: PratoMontagem[]
-  /** mistura clássico e brasileiro — é o que liga o verde */
-  misto: boolean
   adicionais: string
   /** para a etiqueta da bag, que vai para o cliente: nome em INGLÊS, e só a
    *  linha do adicional — a composição do kit (linha com variante) é conta de
@@ -68,12 +70,12 @@ export async function fetchMontagem(weekId: string) {
     .select(`
       id, customer_id, code, bag_qty, assembled_at, ice_packed, post_cutoff, fulfillment,
       deliver_with_order_id, delivery_seq, notes,
-      plans(name_pt), sizes!orders_size_id_fkey(code),
+      plans(name_pt), sizes!orders_size_id_fkey(code, name, position),
       customers!inner(first_name, last_name, phone_e164, street_address, city, zip_code,
                       delivery_notes, office_notes,
                       routes(id, name)),
       order_items(item_type, dish_id, name_snapshot, qty, position, category_snapshot,
-                  variant_id, sizes(code, position), addons(name_en))
+                  variant_id, sizes(code, name, position), addons(name_en))
     `)
     .eq('week_id', weekId)
     // pedido cancelado na sexta não vira parada: a folha é o trabalho do
@@ -93,7 +95,7 @@ export async function fetchMontagem(weekId: string) {
     deliver_with_order_id: string | null; delivery_seq: number | null
     notes: string | null
     plans: { name_pt: string } | null
-    sizes: { code: string } | null
+    sizes: { code: string; name: string; position: number } | null
     customers: {
       first_name: string; last_name: string | null; phone_e164: string
       street_address: string | null; city: string | null; zip_code: string | null
@@ -104,7 +106,7 @@ export async function fetchMontagem(weekId: string) {
       item_type: string; dish_id: string | null; name_snapshot: string; qty: number
       position: number | null; category_snapshot: string | null
       variant_id: string | null
-      sizes: { code: string; position: number } | null
+      sizes: { code: string; name: string; position: number } | null
       addons: { name_en: string } | null
     }[]
   }
@@ -120,7 +122,8 @@ export async function fetchMontagem(weekId: string) {
         o.order_items
           .filter((i) => i.item_type === 'dish')
           .map((i) => ({
-            ...i, categoria: i.category_snapshot, sizePos: i.sizes?.position ?? null, nome: i.name_snapshot,
+            ...i, categoria: i.category_snapshot, nome: i.name_snapshot,
+            sizePos: i.sizes?.position ?? o.sizes?.position ?? null,
           })),
         menuPos)
       const addons = o.order_items.filter((i) => i.item_type === 'addon')
@@ -144,10 +147,10 @@ export async function fetchMontagem(weekId: string) {
           nome: i.name_snapshot,
           qty: i.qty,
           size: i.sizes?.code ?? o.sizes?.code ?? null,
+          tamanho: i.sizes?.name ?? o.sizes?.name ?? null,
+          sizePos: i.sizePos,
           categoria: i.category_snapshot,
         })),
-        misto: pratos.some((i) => i.category_snapshot === 'brasileiro')
-            && pratos.some((i) => i.category_snapshot === 'classico'),
         adicionais: addons.map((i) => `${i.name_snapshot} ×${i.qty}`).join(' · '),
         adicionaisEtiqueta: addons
           .filter((i) => i.variant_id === null)
@@ -166,6 +169,17 @@ export async function fetchMontagem(weekId: string) {
       }
     }) satisfies ParadaMontagem[],
   }
+}
+
+export type SemanaMontagem = { id: string; iso_code: string; starts_on: string; ends_on: string }
+
+/** Todas as semanas, para voltar no passado (reunião de 14/12/2026). Leitura
+ *  de `weeks` é aberta a qualquer autenticado (migration 1100). */
+export async function fetchSemanas() {
+  const { data, error } = await supabase
+    .from('weeks').select('id, iso_code, starts_on, ends_on').order('starts_on')
+  if (error) return { data: null, error: { message: error.message } }
+  return { data: (data ?? []) as SemanaMontagem[], error: null }
 }
 
 /** Grava a ordem da rota inteira numa chamada. Ver fn_ordenar_entrega. */
@@ -220,6 +234,19 @@ export async function fetchBags() {
 
 export const registrarDevolucao = (customerId: string, qtd: number) =>
   supabase.rpc('fn_registrar_devolucao', { p_customer: customerId, p_qtd: qtd })
+
+/** Saldo de bag de UM cliente (0 quando ele nunca teve movimento). */
+export async function fetchBagsDoCliente(customerId: string) {
+  const { data, error } = await supabase
+    .from('v_bag_balance').select('balance').eq('customer_id', customerId).maybeSingle()
+  if (error) return { data: null, error: { message: error.message } }
+  return { data: (data?.balance as number | undefined) ?? 0, error: null }
+}
+
+/** "Esta pessoa tem N bags em casa" (reunião de 14/12/2026): grava o ajuste
+ *  que leva o saldo até N. Ver fn_definir_bags_em_casa. */
+export const definirBagsEmCasa = (customerId: string, qtd: number) =>
+  supabase.rpc('fn_definir_bags_em_casa', { p_customer: customerId, p_qtd: qtd })
 
 export const salvarEstoqueTotal = (total: number) =>
   supabase.from('settings').update({ value: total }).eq('key', 'bag_stock_total')

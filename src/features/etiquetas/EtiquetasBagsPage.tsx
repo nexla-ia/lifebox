@@ -4,6 +4,7 @@ import { useQuery } from '../../lib/useQuery'
 import { ErrorState, Loading } from '../../ui/states'
 import logo from '../../assets/etiquetas/logo-bag.png'
 import { fetchMontagem } from '../montagem/api'
+import { abasDaMontagem, paradasNumeradas } from '../montagem/exportar'
 import { fetchOrdemTamanhos, fetchSemana } from './api'
 import { corDoTamanho, Folhas, FONTE, TINTA } from './Folhas'
 import { AVERY_BAG, etiquetasPorBag, linhasDaBag, type EtiquetaBag } from './regras'
@@ -14,6 +15,10 @@ import { AVERY_BAG, etiquetasPorBag, linhasDaBag, type EtiquetaBag } from './reg
  *
  * Ordem da folha de Montagem: rota por rota, na sequência de entrega, e o
  * pick-up no fim. É a ordem em que as sacolas são fechadas no domingo.
+ *
+ * Uma rota por vez, se a pessoa quiser (`?rota=`, reunião de 14/12/2026), e o
+ * número da parada ao lado do nome — o mesmo "#" da folha do driver, que
+ * recomeça em cada rota — para a sacola casar com a linha da folha.
  *
  * Medidas do modelo dela (PNG de 789×300, 300 dpi): logo à esquerda com 0,5"
  * de largura; à direita o nome, um traço, e as linhas do que vai dentro. */
@@ -35,6 +40,11 @@ function Bag({ e }: { e: EtiquetaBag }) {
         position: 'absolute', left: '0.807in', right: '0.1in', top: '0.12in', height: '0.28in',
         display: 'flex', alignItems: 'flex-end', gap: '0.06in',
       }}>
+        {e.seq != null && (
+          <span data-campo="parada" style={{
+            flexShrink: 0, fontSize: '9pt', fontWeight: 700, lineHeight: 1.1,
+          }}>{e.seq}.</span>
+        )}
         <span data-campo="cliente" style={{
           flex: 1, minWidth: 0,
           fontSize: '9pt', fontWeight: 700, lineHeight: 1.1,
@@ -76,8 +86,9 @@ function Bag({ e }: { e: EtiquetaBag }) {
 }
 
 export function EtiquetasBagsPage() {
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const semanaId = params.get('semana')
+  const rota = params.get('rota')
   const semana = useQuery(() => fetchSemana(semanaId), [semanaId])
   const weekId = semana.data?.id
   const paradas = useQuery(
@@ -85,21 +96,25 @@ export function EtiquetasBagsPage() {
     [weekId])
   const tamanhos = useQuery(fetchOrdemTamanhos, [])
 
+  const abas = useMemo(() => abasDaMontagem(paradas.data ?? []), [paradas.data])
   const etiquetas = useMemo(() => {
-    const lista = paradas.data ?? []
-    // as rotas em ordem alfabética e o pick-up no fim, como as abas da
-    // Montagem; dentro da rota, a ordem do trajeto que já veio da consulta
-    const chave = (p: (typeof lista)[number]) =>
-      p.fulfillment === 'pickup' ? '￿' : (p.rota ?? 'Sem rota')
-    return lista
-      .map((p, i) => ({ p, i }))
-      .sort((a, b) => chave(a.p).localeCompare(chave(b.p)) || a.i - b.i)
-      .flatMap(({ p }) => etiquetasPorBag(
+    // as abas da Montagem (rotas em ordem alfabética, pick-up no fim) e,
+    // dentro da rota, a ordem do trajeto que já veio da consulta
+    return paradasNumeradas(paradas.data ?? [], abas)
+      .filter((x) => !rota || x.aba === rota)
+      .flatMap(({ p, n }) => etiquetasPorBag(
         p.cliente,
         linhasDaBag(p.pratos, p.adicionaisEtiqueta, tamanhos.data ?? []),
         p.bag_qty,
+        n,
       ))
-  }, [paradas.data, tamanhos.data])
+  }, [paradas.data, tamanhos.data, abas, rota])
+
+  const trocarRota = (r: string | null) => setParams((q) => {
+    if (r) q.set('rota', r); else q.delete('rota')
+    q.delete('inicio')
+    return q
+  }, { replace: true })
 
   if (semana.loading || paradas.loading || tamanhos.loading) {
     return <div className="p-5"><Loading shape="blocks" label="Montando as etiquetas…" /></div>
@@ -116,7 +131,21 @@ export function EtiquetasBagsPage() {
       geometria={AVERY_BAG}
       itens={etiquetas}
       render={(e) => <Bag e={e} />}
-      vazio="Nenhum pedido nesta semana ainda."
+      vazio={rota ? `Nenhum pedido na rota ${rota} nesta semana.` : 'Nenhum pedido nesta semana ainda.'}
+      aviso={abas.length > 0 && (
+        <div className="flex gap-2 flex-wrap items-center text-[12.5px]">
+          <span className="text-ink-2">Rota:</span>
+          {[null, ...abas].map((r) => (
+            <button key={r ?? 'todas'} onClick={() => trocarRota(r)}
+              aria-pressed={(rota ?? null) === r}
+              className={`rounded-lg px-3 py-1 border ${
+                (rota ?? null) === r ? 'bg-brand border-brand text-cream font-semibold'
+                  : 'bg-surface border-line text-ink-2 hover:border-brand'}`}>
+              {r ?? 'Todas'}
+            </button>
+          ))}
+        </div>
+      )}
     />
   )
 }

@@ -8,6 +8,7 @@ import {
   type CampoNota, type Cliente, type DadosClientes, type SemanaDoCliente,
 } from './api'
 import { SeletorRota } from './SeletorRota'
+import { BagsDoCliente } from '../montagem/BagsDoCliente'
 import { SeloStatus, SeloLead } from './selos'
 
 /* Ficha do cliente. Ref: protótipo 4b.
@@ -172,6 +173,15 @@ export function FichaCliente({
             <p className="text-[11px] text-ink-muted mt-2.5 leading-relaxed">
               É o padrão que puxa na renovação. Pode ser trocado no pedido da semana
               sem mudar o cadastro.
+            </p>
+          </Bloco>
+
+          <Bloco titulo="Bags térmicas">
+            <BagsDoCliente customerId={cliente.id}
+              nome={`${cliente.first_name} ${cliente.last_name ?? ''}`.trim()} />
+            <p className="text-[11px] text-ink-muted mt-2 leading-relaxed">
+              O número vira o saldo da pessoa: a lista de coleta em Bags passa a contar
+              com ele. Montado e devolução continuam mexendo nele sozinhos.
             </p>
           </Bloco>
 

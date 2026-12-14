@@ -106,8 +106,11 @@ test.describe('montagem e bags', () => {
     const linha = await abrirFolha(page)
 
     // o que vai na sacola tem de estar na linha, senão a folha não serve
-    await expect(linha).toContainText(`Prato ${marca} ×10`)
-    await expect(linha).toContainText(`Bkf ${marca} ×5`)
+    // um prato por linha, a quantidade na frente (14/12/2026)
+    await expect(linha.locator('li', { hasText: `Prato ${marca}` }))
+      .toHaveText(new RegExp(`^\\s*10\\s*Prato ${marca}\\s*$`))
+    await expect(linha.locator('li', { hasText: `Bkf ${marca}` }))
+      .toHaveText(new RegExp(`^\\s*5\\s*Bkf ${marca}\\s*$`))
     await expect(linha).toContainText(`Plano ${marca}`)
     // na sequência do menu — refeição antes de breakfast — mesmo com o
     // breakfast lançado primeiro: é a ordem em que a cozinha monta

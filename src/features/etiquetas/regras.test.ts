@@ -157,17 +157,21 @@ describe('uma etiqueta por bag', () => {
 
   it('pedido em duas bags sai em duas etiquetas, numeradas, com o pedido inteiro', () => {
     expect(etiquetasPorBag('Maria', linhas, 2)).toEqual([
-      { cliente: 'Maria', linhas, bag: { n: 1, de: 2 } },
-      { cliente: 'Maria', linhas, bag: { n: 2, de: 2 } },
+      { cliente: 'Maria', linhas, bag: { n: 1, de: 2 }, seq: null },
+      { cliente: 'Maria', linhas, bag: { n: 2, de: 2 }, seq: null },
     ])
   })
 
   it('uma bag não leva numeração — "1/1" seria ruído', () => {
-    expect(etiquetasPorBag('Maria', linhas, 1)).toEqual([{ cliente: 'Maria', linhas, bag: null }])
+    expect(etiquetasPorBag('Maria', linhas, 1)).toEqual([{ cliente: 'Maria', linhas, bag: null, seq: null }])
   })
 
   it('zero bags (pick-up, sem bag térmica) ainda leva uma etiqueta com o nome', () => {
     expect(etiquetasPorBag('Maria', linhas, 0)).toHaveLength(1)
+  })
+
+  it('o número da parada vai em todas as bags do pedido', () => {
+    expect(etiquetasPorBag('Maria', linhas, 2, 7).map((e) => e.seq)).toEqual([7, 7])
   })
 })
 

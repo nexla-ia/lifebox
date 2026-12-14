@@ -226,4 +226,51 @@ begin
   raise notice 'ORDEM DE ENTREGA OK';
 end $ordem$;
 
+-- --------------------------------------- bags em casa (reuniao de 14/12/2026)
+do $casa$
+declare
+  v_c uuid; v_user uuid := gen_random_uuid(); v_mov int;
+begin
+  insert into auth.users (id, email) values (v_user, 'casa@teste.local');
+  update profiles set role = 'operacao', status = 'ativo' where id = v_user;
+  perform set_config('request.jwt.claim.sub', v_user::text, true);
+
+  insert into customers (first_name, phone_e164) values ('Em Casa', '+15554440001')
+    returning id into v_c;
+
+  raise notice 'a equipe diz quantas bags a pessoa tem, e o saldo passa a ser esse';
+  perform assert_eq(fn_definir_bags_em_casa(v_c, 2), 2, 'devolve o saldo novo');
+  perform assert_eq((select balance from v_bag_balance where customer_id = v_c), 2,
+                    'saldo de quem nunca teve movimento');
+
+  raise notice 'acertar de novo grava a DIFERENCA, nao soma em cima';
+  perform fn_definir_bags_em_casa(v_c, 3);
+  perform assert_eq((select balance from v_bag_balance where customer_id = v_c), 3,
+                    'saldo depois do segundo acerto');
+  perform fn_definir_bags_em_casa(v_c, 0);
+  perform assert_eq((select count(*)::int from v_bag_balance where customer_id = v_c), 0,
+                    'zerado some da lista de saldo');
+
+  raise notice 'o mesmo numero nao grava movimento vazio';
+  select count(*)::int into v_mov from bag_movements where customer_id = v_c;
+  perform fn_definir_bags_em_casa(v_c, 0);
+  perform assert_eq((select count(*)::int from bag_movements where customer_id = v_c), v_mov,
+                    'nenhum movimento novo');
+
+  begin
+    perform fn_definir_bags_em_casa(v_c, -1);
+    raise exception 'FALHOU: aceitou bag negativa';
+  exception when sqlstate 'LB400' then raise notice '  ok  recusa negativo';
+  end;
+
+  perform set_config('request.jwt.claim.sub', '', true);
+  begin
+    perform fn_definir_bags_em_casa(v_c, 1);
+    raise exception 'FALHOU: anonimo acertou bag';
+  exception when sqlstate 'LB403' then raise notice '  ok  recusa quem nao e da equipe';
+  end;
+
+  raise notice 'BAGS EM CASA OK';
+end $casa$;
+
 rollback;

@@ -1,3 +1,5 @@
+import { blocosDePratos, type BlocoPratos } from '../pedidos/resumo'
+
 /** Ordem dos pratos DENTRO de um pedido, na folha de Montagem.
  *
  *  A cozinha monta a sacola seguindo a sequência do menu da semana — é a mesma
@@ -33,4 +35,26 @@ export function ordenarPratos<T extends ItemOrdenavel>(itens: T[], menuPos: Map<
     || pos(a) - pos(b)
     || (pos(a) === FORA ? a.nome.localeCompare(b.nome, 'pt-BR') : 0)
     || (a.position ?? 0) - (b.position ?? 0))
+}
+
+/** Os pratos da sacola em blocos por categoria e tamanho, um prato por linha
+ *  com a quantidade na frente — o formato da planilha da cliente (reunião de
+ *  14/12/2026): "5 MEALS SMALL" e embaixo "3  Carne de boi…". O tamanho fica
+ *  no título do bloco, não repetido em cada prato.
+ *
+ *  Recebe os pratos JÁ na ordem do menu (`ordenarPratos`) e a preserva dentro
+ *  de cada bloco: a posição que vai para `blocosDePratos` é o índice. */
+export function blocosDaSacola(pratos: {
+  nome: string; qty: number; categoria: string | null
+  size: string | null; tamanho: string | null; sizePos: number | null
+}[]): BlocoPratos[] {
+  return blocosDePratos(pratos.map((d, k) => ({
+    qty: d.qty,
+    name_snapshot: d.nome,
+    category_snapshot: d.categoria,
+    position: k,
+    tamanho: d.tamanho ?? d.size,
+    tamanho_codigo: d.size,
+    tamanho_posicao: d.sizePos,
+  })))
 }

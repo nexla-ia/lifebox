@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { apenasDigitos } from '../../lib/numero'
 import { formatarTelefone } from '../../lib/telefone'
@@ -6,13 +6,14 @@ import { useQuery } from '../../lib/useQuery'
 import { EmptyState, ErrorState, Loading } from '../../ui/states'
 import { fetchSemanaCorrente } from '../producao/api'
 import {
-  fetchBags, fetchCozinha, fetchMontagem, marcarGelo, marcarMontado, ordenarEntrega,
-  type ParadaMontagem, type PratoMontagem, type SaldoBag,
+  fetchBags, fetchCozinha, fetchMontagem, fetchSemanas, marcarGelo, marcarMontado, ordenarEntrega,
+  type ParadaMontagem, type SaldoBag, type SemanaMontagem,
 } from './api'
+import { blocosDaSacola } from './ordem'
 import { dataDoDia } from '../../lib/datas'
 import { SeletorRota } from '../clientes/SeletorRota'
 import { baixarCSV } from '../../lib/csv'
-import { abaDaParada, planilhaMontagem, planilhaRota } from './exportar'
+import { abasDaMontagem, planilhaMontagem, planilhaRota } from './exportar'
 import { baixarXlsx, montarXlsx } from '../../lib/xlsx'
 
 /* Tela 9.9 · Montagem de domingo. Ref: protótipo 11a e 11f.
@@ -30,12 +31,24 @@ import { baixarXlsx, montarXlsx } from '../../lib/xlsx'
  * retira na cozinha ficam fora do controle, com 0 bags. */
 
 export function MontagemPage() {
-  const semana = useQuery(fetchSemanaCorrente, [])
-  const weekId = semana.data?.id
+  const corrente = useQuery(fetchSemanaCorrente, [])
+  const semanas = useQuery(fetchSemanas, [corrente.data?.id])
+  // A semana mora na URL, como a rota e a visão: abrir a montagem da W49 é
+  // mandar um link. Sem o parâmetro, a do calendário (reunião de 14/12/2026).
+  const [params, setParams] = useSearchParams()
+  const pedida = params.get('semana')
 
-  if (semana.loading) return <div className="p-5"><Loading shape="rows" label="Carregando a semana…" /></div>
-  if (semana.error) return <div className="p-5"><ErrorState message={semana.error} onRetry={semana.reload} /></div>
-  if (!semana.data || !weekId) {
+  if (corrente.loading || semanas.loading) {
+    return <div className="p-5"><Loading shape="rows" label="Carregando a semana…" /></div>
+  }
+  if (corrente.error) return <div className="p-5"><ErrorState message={corrente.error} onRetry={corrente.reload} /></div>
+  if (semanas.error) return <div className="p-5"><ErrorState message={semanas.error} onRetry={semanas.reload} /></div>
+
+  const lista = semanas.data ?? []
+  const atual = corrente.data
+  const semana = lista.find((w) => w.iso_code === pedida)
+    ?? (atual ? lista.find((w) => w.id === atual.id) ?? { ...atual } : lista[lista.length - 1])
+  if (!semana) {
     return (
       <div className="p-5">
         <EmptyState icon="📦" title="Nenhuma semana aberta ainda"
@@ -44,12 +57,46 @@ export function MontagemPage() {
     )
   }
 
-  return <Folha weekId={weekId} entrega={semana.data.ends_on} iso={semana.data.iso_code} />
+  const i = lista.findIndex((w) => w.id === semana.id)
+  // semana que já passou é para CONSULTA: reordenar trajeto ou desmarcar
+  // montado depois do domingo só bagunçaria o saldo de bag
+  const passada = !!atual && semana.starts_on < atual.starts_on
+  const irPara = (w: SemanaMontagem | undefined) => w && setParams((q) => {
+    if (atual && w.id === atual.id) q.delete('semana'); else q.set('semana', w.iso_code)
+    q.delete('rota')
+    return q
+  })
+
+  return (
+    <Folha key={semana.id} weekId={semana.id} entrega={semana.ends_on} iso={semana.iso_code}
+      passada={passada}
+      navegacao={{
+        anterior: i > 0 ? () => irPara(lista[i - 1]) : null,
+        proxima: i >= 0 && i < lista.length - 1 ? () => irPara(lista[i + 1]) : null,
+        voltarAtual: atual && semana.id !== atual.id
+          ? () => irPara(lista.find((w) => w.id === atual.id) ?? { ...atual })
+          : null,
+      }} />
+  )
 }
+
+type Navegacao = {
+  anterior: (() => void) | null
+  proxima: (() => void) | null
+  voltarAtual: (() => void) | null
+}
+
+/** De quanto em quanto tempo a folha se atualiza sozinha (reunião de
+ *  14/12/2026: "se mover um, o outro move lá também"). A ordem e o Montado já
+ *  são do banco, compartilhados; o que faltava era a OUTRA tela saber que
+ *  mudou — quem está na cozinha com o tablet não vai apertar F5. */
+const ATUALIZAR_A_CADA_MS = 15_000
 
 type Visao = 'cozinha' | 'driver'
 
-function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso: string }) {
+function Folha({ weekId, entrega, iso, passada, navegacao }: {
+  weekId: string; entrega: string; iso: string; passada: boolean; navegacao: Navegacao
+}) {
   const { data, loading, error, reload } = useQuery(() => fetchMontagem(weekId), [weekId])
   const bags = useQuery(fetchBags, [])
   const cozinha = useQuery(fetchCozinha, [])
@@ -60,13 +107,31 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
   const visao: Visao = params.get('visao') === 'driver' ? 'driver' : 'cozinha'
   const [erro, setErro] = useState<string | null>(null)
 
-  const abas = useMemo(() => {
-    const paradas = data ?? []
-    const rotas = [...new Set(paradas.filter((p) => p.fulfillment === 'delivery')
-      .map(abaDaParada))].sort()
-    const temPickup = paradas.some((p) => p.fulfillment === 'pickup')
-    return [...rotas, ...(temPickup ? ['Pick-up'] : [])]
-  }, [data])
+  const abas = useMemo(() => abasDaMontagem(data ?? []), [data])
+
+  // Atualiza sozinha com a aba visível, e na hora em que a pessoa volta para
+  // ela. Não atualiza com um campo em foco (a pessoa digitando o número de
+  // bags) nem com a aba escondida — aí não tem ninguém olhando.
+  const recarregar = useRef(() => {})
+  recarregar.current = () => { reload(); bags.reload() }
+  useEffect(() => {
+    const ocupado = () => {
+      const el = document.activeElement
+      return el instanceof HTMLInputElement || el instanceof HTMLSelectElement
+    }
+    const tick = () => {
+      if (document.visibilityState === 'visible' && !ocupado()) recarregar.current()
+    }
+    const id = window.setInterval(tick, ATUALIZAR_A_CADA_MS)
+    const aoVoltar = () => { if (document.visibilityState === 'visible') recarregar.current() }
+    document.addEventListener('visibilitychange', aoVoltar)
+    window.addEventListener('focus', aoVoltar)
+    return () => {
+      window.clearInterval(id)
+      document.removeEventListener('visibilitychange', aoVoltar)
+      window.removeEventListener('focus', aoVoltar)
+    }
+  }, [])
 
   const abaAtual = aba || abas[0] || ''
   const coletarDe = (p: ParadaMontagem) => coletarPorCliente.get(p.cliente)?.balance ?? 0
@@ -100,10 +165,24 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
     <div className="p-5 flex flex-col gap-4">
       <header className="flex items-center gap-3 flex-wrap print:hidden">
         <h1 className="text-base font-bold text-brand">Montagem de domingo</h1>
-        <span className="bg-surface border border-line rounded-lg px-3 py-1 text-[12.5px] text-ink-2">
-          <strong className="text-brand">{iso.replace(/^\d+-/, '')}</strong>
-          {' · entrega dom '}{dataDoDia(entrega)}
-        </span>
+        <div className="flex items-center gap-1">
+          <button onClick={navegacao.anterior ?? undefined} disabled={!navegacao.anterior}
+            aria-label="Semana anterior"
+            className="acao-toque border border-line rounded-lg px-2 py-1 text-[12.5px] text-ink-2 hover:border-brand disabled:opacity-30">◀</button>
+          <span className="bg-surface border border-line rounded-lg px-3 py-1 text-[12.5px] text-ink-2">
+            <strong className="text-brand">{iso.replace(/^\d+-/, '')}</strong>
+            {' · entrega dom '}{dataDoDia(entrega)}
+          </span>
+          <button onClick={navegacao.proxima ?? undefined} disabled={!navegacao.proxima}
+            aria-label="Próxima semana"
+            className="acao-toque border border-line rounded-lg px-2 py-1 text-[12.5px] text-ink-2 hover:border-brand disabled:opacity-30">▶</button>
+          {navegacao.voltarAtual && (
+            <button onClick={navegacao.voltarAtual}
+              className="acao-toque text-[12px] text-brand-mid hover:underline ml-1">
+              Voltar para a semana atual
+            </button>
+          )}
+        </div>
 
         <div className="flex rounded-lg border border-line overflow-hidden">
           {(['cozinha', 'driver'] as Visao[]).map((v) => (
@@ -138,7 +217,9 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
             🗺️ Planilha da rota {abaAtual}
           </button>
         )}
-        <Link to={`/etiquetas/bags?semana=${weekId}`}
+        {/* as etiquetas da ROTA aberta, na ordem do trajeto e com o número
+            da parada (reunião de 14/12/2026); lá dá para trocar de rota */}
+        <Link to={`/etiquetas/bags?semana=${weekId}${abaAtual ? `&rota=${encodeURIComponent(abaAtual)}` : ''}`}
           className="border border-brand text-brand hover:bg-cream rounded-lg px-4 py-2 text-[12.5px] font-semibold">
           🏷️ Etiquetas das bags
         </Link>
@@ -158,6 +239,13 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
           {dataDoDia(entrega)}
         </span>
       </div>
+
+      {passada && (
+        <div className="bg-warn-bg border border-warn-line text-warn rounded-lg px-4 py-2.5 text-[12.5px] print:hidden">
+          Semana que já passou — a folha está aberta só para consulta. Montado,
+          bags, gelo e a ordem do trajeto não se mexem por aqui.
+        </div>
+      )}
 
       {abas.length === 0 ? (
         <section className="bg-surface border border-line rounded-xl">
@@ -204,7 +292,7 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
           )}
 
           <Tabela
-            paradas={paradas} visao={visao} pickup={pickup}
+            paradas={paradas} visao={visao} pickup={pickup} travada={passada}
             coletarPorCliente={coletarPorCliente}
             rotas={bags.data?.rotas ?? []}
             onErro={setErro}
@@ -215,10 +303,10 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
             {visao === 'cozinha' ? (
               <>
                 A folha da cozinha traz o pedido e as notas do pedido; bags e endereço
-                ficam na folha do driver. Tamanho{' '}
-                <strong className="text-late-text">Large</strong> e{' '}
-                <strong className="text-ink">Small</strong>; num pedido que mistura, o{' '}
-                <strong className="text-leaf">brasileiro</strong> sai em verde.
+                ficam na folha do driver. Um bloco por tamanho:{' '}
+                <strong className="text-late-text">Large</strong> em laranja,{' '}
+                <strong className="text-ink">Small</strong> em preto, e o{' '}
+                <strong className="text-leaf">Menu Brasileiro</strong> sempre em verde.
               </>
             ) : (
               <>
@@ -239,11 +327,13 @@ function Folha({ weekId, entrega, iso }: { weekId: string; entrega: string; iso:
 /* ------------------------------------------------------------------ tabela */
 
 function Tabela({
-  paradas, visao, pickup, coletarPorCliente, rotas, onMudou, onErro,
+  paradas, visao, pickup, travada, coletarPorCliente, rotas, onMudou, onErro,
 }: {
   paradas: ParadaMontagem[]
   visao: Visao
   pickup: boolean
+  /** semana passada: só leitura */
+  travada: boolean
   coletarPorCliente: Map<string, SaldoBag>
   rotas: { id: string; name: string }[]
   onMudou: () => void
@@ -268,7 +358,7 @@ function Tabela({
   const lista = local ? (ordem.map((id) => porId.get(id)!)) : paradas
 
   async function mover(de: number, para: number) {
-    if (de === para || para < 0 || para >= ordem.length) return
+    if (travada || de === para || para < 0 || para >= ordem.length) return
     const nova = ordem.slice()
     const [id] = nova.splice(de, 1)
     nova.splice(para, 0, id)
@@ -308,7 +398,7 @@ function Tabela({
         <tbody>
           {lista.map((p, i) => (
             <Linha
-              key={p.order_id} n={i + 1} p={p} visao={visao} pickup={pickup}
+              key={p.order_id} n={i + 1} p={p} visao={visao} pickup={pickup} travada={travada}
               coletar={coletarPorCliente.get(p.cliente)?.balance ?? 0}
               rotas={rotas}
               arrastando={arrastando === p.order_id}
@@ -330,27 +420,21 @@ function Tabela({
   )
 }
 
-/** A cor do prato na folha da cozinha (reunião de 22/09/2026).
- *
- *  Verde ganha do tamanho: num pedido que mistura clássico e brasileiro, o que
- *  atrapalha é separar as duas linhas, não o tamanho — e é essa a troca que
- *  acontece na bancada. */
-function corDoPrato(prato: PratoMontagem, misto: boolean) {
-  // Fundo, não só texto: verde sobre creme quase não se vê a um braço de
-  // distância, que é como a folha é lida. Aqui a linha mistura as duas
-  // categorias, então quem recebe o fundo é o PRATO, não a linha inteira.
-  if (misto && prato.categoria === 'brasileiro') {
-    return 'text-leaf font-bold bg-leaf-bg rounded px-1'
-  }
-  if (prato.size === 'L') return 'text-late-text font-semibold'
+/** A cor do bloco na folha da cozinha: Large alaranjado, Small preto, e o
+ *  Menu Brasileiro SEMPRE verde, com fundo — mesmo num pedido só de
+ *  brasileiro (reunião de 14/12/2026; antes era só quando o pedido misturava
+ *  as duas categorias). Verde ganha do tamanho. */
+function corDoBloco(categoria: string, tamanho: string | null) {
+  if (categoria === 'brasileiro') return 'text-leaf bg-leaf-bg'
+  if (tamanho === 'L') return 'text-late-text'
   return 'text-ink'
 }
 
 function Linha({
-  n, p, visao, pickup, coletar, rotas, arrastando,
+  n, p, visao, pickup, travada, coletar, rotas, arrastando,
   onArrastar, onSoltar, onSubir, onDescer, onMudou, onErro,
 }: {
-  n: number; p: ParadaMontagem; visao: Visao; pickup: boolean; coletar: number
+  n: number; p: ParadaMontagem; visao: Visao; pickup: boolean; travada: boolean; coletar: number
   rotas: { id: string; name: string }[]
   arrastando: boolean
   onArrastar: () => void; onSoltar: () => void
@@ -388,7 +472,7 @@ function Linha({
 
   return (
     <tr
-      draggable={!pickup}
+      draggable={!pickup && !travada}
       onDragStart={onArrastar}
       onDragOver={(e) => e.preventDefault()}
       onDrop={onSoltar}
@@ -400,7 +484,7 @@ function Linha({
         {/* Arrastar sozinho não serve: não funciona no toque de muitos
             navegadores e o teclado não alcança. Os dois botões são o mesmo
             recurso por outro caminho. */}
-        {!pickup && (
+        {!pickup && !travada && (
           <div className="flex flex-col items-center print:hidden">
             <button onClick={onSubir} aria-label={`Subir ${p.cliente} na ordem de entrega`}
               className="text-[9px] text-ink-muted hover:text-brand leading-none">▲</button>
@@ -426,26 +510,36 @@ function Linha({
           <div className="text-[11px] text-ink-muted">{p.cidade ?? ''}</div>
           {/* trocar de rota aqui mesmo: a parada vai para o fim da rota nova
               e some desta aba (pedido da cliente, 11/12/2026) */}
-          <SeletorRota customerId={p.customer_id} routeId={p.rota_id} rotas={rotas}
-            nome={p.cliente} onMudou={onMudou} onErro={onErro} className="mt-1" />
+          {!travada && <SeletorRota customerId={p.customer_id} routeId={p.rota_id} rotas={rotas}
+            nome={p.cliente} onMudou={onMudou} onErro={onErro} className="mt-1" />}
         </td>
       )}
 
       {visao === 'cozinha' && (
         <td className="px-3 py-2 align-top">
           <div className="text-[12.5px] font-bold text-ink">
-            {p.plano ?? '—'}{p.size && ` · ${p.size}`}
+            {/* o tamanho já está no título de cada bloco */}
+            {p.plano ?? '—'}
           </div>
-          <div className="text-[11.5px] leading-snug">
-            {p.pratos.length === 0 ? '—' : p.pratos.map((d, k) => (
-              <span key={k}>
-                {k > 0 && <span className="text-line-strong"> · </span>}
-                <span className={corDoPrato(d, p.misto)}>
-                  {d.nome} ×{d.qty}{d.size && ` (${d.size})`}
-                </span>
-              </span>
-            ))}
-          </div>
+          {/* um bloco por categoria e tamanho, um prato por linha, a
+              quantidade na frente — como na planilha dela (14/12/2026) */}
+          {p.pratos.length === 0 ? <div className="text-[11.5px]">—</div> : (
+            <div className="flex flex-col gap-1.5 mt-1">
+              {blocosDaSacola(p.pratos).map((b) => (
+                <div key={b.titulo} className={`rounded px-1.5 py-0.5 ${corDoBloco(b.categoria, b.tamanho_codigo)}`}>
+                  <div className="text-[11px] font-bold tracking-wide">{b.titulo}</div>
+                  <ul className={`text-[12px] leading-snug ${b.tamanho_codigo === 'L' || b.categoria === 'brasileiro' ? 'font-semibold' : ''}`}>
+                    {b.linhas.map((l, k) => (
+                      <li key={k} className="flex gap-2">
+                        <strong className="tnum w-5 text-right shrink-0">{l.qty}</strong>
+                        <span>{l.nome}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
           {p.adicionais && (
             <div className="text-[11.5px] text-accent leading-snug mt-0.5">＋ {p.adicionais}</div>
           )}
@@ -454,7 +548,7 @@ function Linha({
 
       {visao === 'driver' && (
         <td className="text-center py-2 align-top">
-          <button onClick={alternarMontado} disabled={ocupado}
+          <button onClick={alternarMontado} disabled={ocupado || travada}
             aria-label={`${p.montado ? 'Desmarcar' : 'Marcar'} ${p.cliente} como montado`}
             className={`w-6 h-6 rounded-md border-2 grid place-items-center text-[14px] font-bold ${
               p.montado ? 'bg-brand border-brand text-lime' : 'bg-surface border-line-strong'}`}>
@@ -468,7 +562,7 @@ function Linha({
           <input
               aria-label={`Bags de ${p.cliente}`}
               value={bags}
-              disabled={salvandoBags}
+              disabled={salvandoBags || travada}
               inputMode="numeric"
               onChange={(e) => setBags(apenasDigitos(e.target.value))}
               onBlur={salvarBags}
@@ -489,6 +583,7 @@ function Linha({
               if (error) { onErro(error.message); return }
               onMudou()
             }}
+            disabled={travada}
             aria-label={`${p.gelo ? 'Desmarcar' : 'Marcar'} gelo de ${p.cliente}`}
             className={`w-6 h-6 rounded-md border-2 grid place-items-center text-[14px] font-bold ${
               p.gelo ? 'bg-brand border-brand text-lime' : 'bg-surface border-line-strong'}`}>

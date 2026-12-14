@@ -1008,17 +1008,50 @@ motoristas precisa de tudo junto, e o filtro do Excel separa. É CSV com BOM
 
 **"Planilha da rota" é o arquivo do programa de rota** (`planilhaRota`,
 pedido da cliente, 13/12/2026, com o modelo dela): **.xlsx de verdade**, uma
-rota por arquivo, SEM cabeçalho, quatro colunas — nome, telefone, endereço,
-cidade — e a cozinha na primeira linha ("COZINHA", "TELEFONE", rua, cidade).
-O CSV completo tinha de ser limpo à mão toda semana antes de subir. O
+rota por arquivo, SEM cabeçalho — nome, telefone, endereço, cidade — e a
+cozinha na primeira linha ("COZINHA", "TELEFONE", rua, cidade). Depois das
+quatro, notas de entrega e bags (14/12/2026, com a planilha dela de exemplo);
+as quatro primeiras não mudam de lugar, que é o que o programa lê. O CSV
+completo tinha de ser limpo à mão toda semana antes de subir. O
 endereço da cozinha é cadastro (`settings.kitchen_address`, Configurações ›
 Cutoff e cozinha). O .xlsx sai de `lib/xlsx.ts`, sem biblioteca: um zip
 "store" com cinco XML, conferido no openpyxl. As exportações para a equipe
 abrir continuam em CSV.
 
-Na folha da cozinha o prato é colorido: **Large alaranjado, Small preto**, e
-num pedido que mistura clássico com brasileiro o **brasileiro sai verde** — os
-dois vão na mesma sacola e é aí que se troca. O verde ganha do tamanho.
+**A folha da cozinha é um prato por linha, em blocos** (reunião de
+14/12/2026, com a planilha dela): um bloco por categoria e tamanho — "5 MEALS
+SMALL", "2 MEALS LARGE (BRASILEIRO)" —, a quantidade na frente e o nome
+depois, e o tamanho só no título, não repetido em cada prato
+(`blocosDaSacola`, que reaproveita o `blocosDePratos` da ficha do pedido e
+mantém a ordem do menu dentro do bloco). **Large alaranjado, Small preto, e o
+Menu Brasileiro SEMPRE verde**, com fundo — mesmo num pedido só de
+brasileiro. Até 14/12 o verde só aparecia quando o pedido misturava as duas
+categorias; ela revogou. O verde ganha do tamanho. O CSV da cozinha sai nos
+mesmos blocos, numa célula.
+
+**A Montagem volta no tempo** (mesma reunião): ◀ ▶ ao lado da semana, que
+mora na URL (`?semana=2026-W49`; sem o parâmetro, a do calendário). Semana
+passada abre **só para consulta** — Montado, bags, gelo, rota e trajeto
+travados —, porque desmarcar Montado depois do domingo mexeria no saldo de
+bag de uma sacola que já voltou ou não.
+
+**A folha se atualiza sozinha**, a cada 15s com a aba visível e ao voltar
+para ela ("se mover um, o outro move lá também"). A ordem do trajeto sempre
+foi uma só, `delivery_seq`, para as duas folhas; o que faltava era a OUTRA
+tela, no tablet da cozinha, saber que mudou. Não atualiza com um campo em
+foco, senão o número de bags que a pessoa digita seria reescrito.
+
+**Etiquetas das bags por rota, com o número da parada** (mesma reunião): o
+botão da Montagem leva `?rota=` da aba aberta, a página troca de rota ou mostra
+todas, e cada etiqueta leva ao lado do nome o "#" da folha — que recomeça em
+cada rota. A numeração sai de `paradasNumeradas`, a mesma lista de abas da
+Montagem (`abasDaMontagem`): a sacola tem de casar com a linha do driver.
+
+**Bags em casa, à mão** (`fn_definir_bags_em_casa`, migration
+20261214100000): o campo "🎒 Bags em casa" no cartão de Aguardando seleção e
+na ficha do cliente. Não grava saldo — grava o movimento `adjustment` com a
+diferença, e `v_bag_balance`, a coleta e o estoque acompanham sozinhos. É para
+a bag que já estava com a pessoa antes do sistema, ou que o controle perdeu.
 
 **Dentro do pedido, os pratos saem na sequência do MENU da semana**
 (`montagem/ordem.ts`, pedido da cliente, 11/12/2026: "senão domingo fica um
@@ -1202,6 +1235,12 @@ da LifeBox; mudá-lo só vale para semana criada depois — a que já existe tem
 `menu_id` gravado e se troca na própria linha. A trava do menu em execução **só vale
 quando a semana já tem pedido** — menu sem pedido nenhum segue editável, senão
 a equipe ficaria presa à toa. Sem semanas cadastradas, nada trava.
+
+**Busca por nome** (reunião de 14/12/2026), em `?busca=` como todo filtro:
+sem acento e sem caixa, casa o português e o inglês, todas as palavras. Só
+filtra as colunas do catálogo; a "Ordem do menu" embaixo continua inteira,
+porque reordenar uma lista filtrada esconderia de quem arrasta o que está
+entre dois pratos.
 
 Tirar um prato que está em pedido abre confirmação listando os afetados
 (`pedidosUsandoPrato`, tela 5d). Tirar do menu **não apaga o prato**: ele volta

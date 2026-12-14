@@ -14,6 +14,7 @@ import {
 } from './semanaApi'
 import { definirStatusSemana, dispensarDaSemana } from '../clientes/api'
 import { useAuth } from '../../lib/auth'
+import { BagsDoCliente } from '../montagem/BagsDoCliente'
 
 /* Painel da Semana. Ref: protótipo 10a (painel) e 9a (modo planilha).
  *
@@ -719,6 +720,9 @@ function AcoesCliente({ linha, inicioSemana, weekId, onMudou, onNovoPedido }: {
           </button>
         )}
       </div>
+      {/* quem não pediu esta semana é de quem a bag mais precisa voltar
+          (reunião de 14/12/2026) */}
+      <BagsDoCliente customerId={linha.customer_id} nome={linha.cliente} compacto />
       <div className="flex flex-wrap gap-3 text-[11.5px]">
         <Link to={`/clientes?cliente=${linha.customer_id}`} className="text-brand-mid hover:underline acao-toque">
           Abrir ficha do cliente

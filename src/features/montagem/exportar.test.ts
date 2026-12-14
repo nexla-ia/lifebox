@@ -6,8 +6,8 @@ const parada = (o: Partial<ParadaMontagem>): ParadaMontagem => ({
   order_id: 'o', customer_id: 'c', code: 'W50-0001', cliente: 'Ana Teste',
   telefone: '+15085550100', endereco: '1 Main St', cidade: 'Malden', zip: '02148',
   rota: 'Boston', rota_id: 'r', fulfillment: 'delivery', plano: 'Plano 10', size: 'S',
-  pratos: [{ nome: 'Salmão', qty: 2, size: 'S', categoria: 'classico' }],
-  misto: false, adicionais: '', adicionaisEtiqueta: [], bag_qty: 1, montado: false,
+  pratos: [{ nome: 'Salmão', qty: 2, size: 'S', tamanho: 'Small', sizePos: 1, categoria: 'classico' }],
+  adicionais: '', adicionaisEtiqueta: [], bag_qty: 1, montado: false,
   gelo: false, post_cutoff: false, delivery_notes: null, office_notes: null,
   observacao: null, entregar_com: null, delivery_seq: null, ...o,
 })
@@ -45,7 +45,7 @@ describe('planilha da Montagem', () => {
 
   it('cozinha: o pedido, sem endereço nem telefone', () => {
     const csv = planilhaMontagem(paradas, abas, 'cozinha', () => 0)
-    expect(csv).toContain('Salmão ×2 (S)')
+    expect(csv).toContain('2 MEALS SMALL: 2 Salmão')
     expect(csv).not.toContain('1 Main St')
     expect(csv).not.toContain('555')
   })
@@ -61,9 +61,14 @@ describe('planilha do programa de rota', () => {
     ], cozinha)
     expect(l).toEqual([
       ['COZINHA', 'TELEFONE', '1 Kitchen St', 'Framingham'],
-      ['B1', '(508) 555-0100', '1 Main St', 'Malden'],
-      ['B2', '(508) 555-0100', '2 Elm St', 'Revere'],
+      ['B1', '(508) 555-0100', '1 Main St', 'Malden', 'tocar', '1'],
+      ['B2', '(508) 555-0100', '2 Elm St', 'Revere', '', '1'],
     ])
+  })
+
+  it('notas de entrega e bags depois das quatro colunas do programa', () => {
+    const [, l] = planilhaRota([parada({ delivery_notes: 'portão azul', bag_qty: 2 })], cozinha)
+    expect(l.slice(4)).toEqual(['portão azul', '2'])
   })
 
   it('sem cabeçalho: a primeira linha nunca é "Cliente, Telefone…"', () => {
