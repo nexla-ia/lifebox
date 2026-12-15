@@ -1387,20 +1387,15 @@ que vai para o servidor.
 O resumo escreve o tamanho na linha. Sem isso o mesmo prato em S e em L aparece
 como duas linhas iguais com preços diferentes.
 
-**Tamanho desativado continua no Personalizado da EQUIPE** (reunião de
-14/12/2026). A LifeBox descontinuou o Medium, mas ainda há clientes antigos
-nele. A regra mora no cadastro, não no código: `sizes.active = false` tira o
-tamanho do link e dos planos; se ele tiver preço em `custom_unit_prices`
-(Catálogo › Pedido Personalizado, coluna "· só equipe"), a ficha de lançar
-oferece o contador dele (`tamanhosPersonalizado`). Produção e Montagem leem
-TODOS os tamanhos — `fetchProducao` filtrava `active` e sumia com a coluna M
-— e mostram só os que aparecem na semana. Medium é azul na Produção, na
-Montagem e no selo da etiqueta, como na planilha dela.
-
-O link não oferece (`fn_link_catalogo` só manda tamanho ativo), mas a tela é
-do cliente: `fn_link_validar_itens` recusa item em tamanho desativado com
-LB422 (migration 20261214110000), e `link_test.sql` prova os dois lados — o
-link recusa, `fn_price_order` da equipe precifica.
+**Tamanho desativado não vende em lugar nenhum** (14/12/2026, revisto em
+15/12). Na reunião de 14/12 o Medium voltou ao Personalizado da equipe; no
+dia seguinte a LifeBox cancelou — não vai mais ter Medium. A ficha de lançar
+e o Catálogo mostram só `sizes.active`. O que ficou daquele dia: Produção e
+Montagem leem TODOS os tamanhos (`fetchProducao` filtrava `active` e sumiria
+com a coluna de um pedido antigo) e mostram só os que aparecem na semana, com
+Medium em azul; e o link, cuja tela é do cliente, recusa item em tamanho
+desativado no servidor (`fn_link_validar_itens`, LB422, migration
+20261214110000).
 
 ## Retirar plano
 

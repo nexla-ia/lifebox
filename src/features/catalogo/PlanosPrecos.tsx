@@ -21,9 +21,7 @@ import { EmptyState } from '../../ui/states'
 type Props = { catalogo: Catalogo; podeEditar: boolean; onSaved: () => void }
 
 export function PlanosPrecos({ catalogo, podeEditar, onSaved }: Props) {
-  const { sizes, tamanhosInativos, plans, planPrices, extraPrices, customPrices, settings, usoPlanos } = catalogo
-  // no Personalizado entram também os tamanhos desativados, em ordem
-  const tamanhosPersonalizado = [...sizes, ...tamanhosInativos].sort((a, b) => a.position - b.position)
+  const { sizes, plans, planPrices, extraPrices, customPrices, settings, usoPlanos } = catalogo
   const [criandoPlano, setCriandoPlano] = useState(false)
   // Extra é preço de pedido NOVO; plano inativo não recebe pedido novo.
   const ativos = plans.filter((p) => p.active)
@@ -143,16 +141,16 @@ export function PlanosPrecos({ catalogo, podeEditar, onSaved }: Props) {
 
       <Card
         titulo="✎ Pedido Personalizado"
-        nota="Unitário por tamanho, para pedidos fora da estrutura dos planos — 4, 8, 16 refeições, ou tamanhos misturados. Cobra tax e delivery. Tamanho desativado (só equipe) não aparece no link nem nos planos: com preço aqui, só a equipe lança nele."   /* §5.3 */
+        nota="Unitário por tamanho, para pedidos fora da estrutura dos planos — 4, 8, 16 refeições, ou tamanhos misturados. Cobra tax e delivery."   /* §5.3 */
       >
         <table className="w-full text-[13px]">
           <tbody>
             <tr>
               <Td className="font-semibold text-ink">Preço por refeição</Td>
-              {tamanhosPersonalizado.map((s) => (
+              {sizes.map((s) => (
                 <CelulaValor
                   key={s.id}
-                  rotulo={s.active ? s.name : `${s.name} · só equipe`}
+                  rotulo={s.name}
                   valor={customDe(s.id)}
                   podeEditar={podeEditar}
                   onSalvar={(c) => saveCustomPrice(s.id, c)}

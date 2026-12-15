@@ -837,11 +837,12 @@ Agora o selo segue a semana:
 - **Voltar no tempo também na Semana e na Produção:** as três telas têm ◀ ▶.
   Na semana passada a Semana mostra tudo, deixa acertar pagamento atrasado e
   não lança pedido novo.
-- **Medium no Personalizado:** o Medium continua desativado (fora do link e
-  dos planos), mas com preço em Catálogo › Pedido Personalizado ele aparece
-  na ficha de lançar da equipe, e conta na Produção (coluna M) e na Montagem,
-  em azul. **Falta vocês cadastrarem o preço do Medium** — enquanto não
-  houver preço, ele não aparece.
+- **Medium no Personalizado — cancelado em 15/12/2026.** Entrou em 14/12 e
+  saiu no dia seguinte: a LifeBox confirmou que não vai mais ter Medium. A
+  ficha de lançar e o Catálogo voltaram a mostrar só os tamanhos ativos. Fica
+  a trava do link (tamanho desativado é recusado, LB422), e a Produção e a
+  Montagem seguem lendo todos os tamanhos, para pedido antigo em Medium não
+  sumir da folha.
 - **Folha da cozinha no modelo "Boston":** Nº, cliente, telefone, endereço,
   cidade, pedido, notas, bag e gelo, com cabeçalho preto e nota em laranja.
   O **Montado** passou para a folha da cozinha (fora do papel) — saiu do

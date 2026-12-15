@@ -6,10 +6,6 @@ import type {
 
 export type Catalogo = {
   sizes: Size[]
-  /** os tamanhos desativados: não vendem em plano nem no link, mas podem ter
-   *  preço de Personalizado — é assim que o Medium continua existindo para
-   *  quem ainda pedia (14/12/2026) */
-  tamanhosInativos: Size[]
   plans: Plan[]
   planPrices: PlanPrice[]
   extraPrices: ExtraPrice[]
@@ -25,7 +21,7 @@ const num = (v: unknown, fallback: number) =>
 
 export async function fetchCatalogo(): Promise<{ data: Catalogo | null; error: { message: string } | null }> {
   const [sizes, plans, planPrices, extraPrices, customPrices, settings, uso] = await Promise.all([
-    supabase.from('sizes').select('*').order('position'),
+    supabase.from('sizes').select('*').eq('active', true).order('position'),
     // TODOS os planos, inclusive os inativos: senão quem desativa por engano
     // não tem onde reativar. Inativo vai para o fim. As telas que LANÇAM
     // pedido (Clientes, Pedidos) continuam pedindo só os ativos.
@@ -48,8 +44,7 @@ export async function fetchCatalogo(): Promise<{ data: Catalogo | null; error: {
   return {
     error: null,
     data: {
-      sizes: ((sizes.data ?? []) as Size[]).filter((s) => s.active),
-      tamanhosInativos: ((sizes.data ?? []) as Size[]).filter((s) => !s.active),
+      sizes: (sizes.data ?? []) as Size[],
       plans: (plans.data ?? []) as Plan[],
       planPrices: (planPrices.data ?? []) as PlanPrice[],
       extraPrices: (extraPrices.data ?? []) as ExtraPrice[],
