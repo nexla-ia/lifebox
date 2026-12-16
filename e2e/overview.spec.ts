@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import './env'
 import {
   criarFixturePedido, criarPedidoDireto, lerOverviewSemana, limparFixturePedido,
-  limparMeta,
+  devolverMeta, lerMeta,
 } from './supabaseTest'
 
 /** Overview · Módulo 2 (§10). Ref: protótipo 8a, 8b, 8c.
@@ -17,6 +17,8 @@ const senha = process.env.E2E_SENHA
 const marca = Date.now().toString().slice(-6)
 
 let fx: Awaited<ReturnType<typeof criarFixturePedido>> = null
+// a meta da semana é da cliente: guarda e devolve, nunca apaga
+let metaAntes: number | null | undefined = undefined
 /** A semana pode já ter pedido de verdade da LifeBox. O teste mede o que o
  *  PRÓPRIO pedido acrescenta — total absoluto quebraria no dia em que alguém
  *  usasse o sistema, sem haver bug. */
@@ -42,12 +44,13 @@ test.describe('overview', () => {
   test.beforeAll(async () => {
     antes = await lerOverviewSemana()
     fx = await criarFixturePedido(marca)
+    if (fx) metaAntes = await lerMeta(fx.isoCode)
     if (fx) await criarPedidoDireto(fx, 10, 5)
   })
   test.afterAll(async () => {
     if (fx) {
       await limparFixturePedido(marca, fx.telefone)
-      await limparMeta(fx.isoCode)
+      await devolverMeta(fx.isoCode, metaAntes)
     }
   })
 

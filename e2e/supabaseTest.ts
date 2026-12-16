@@ -298,10 +298,33 @@ export async function limparFixturePedido(marca: string, telefone: string) {
   await limparPorMarca(marca)
 }
 
-/** Remove a meta da semana criada por teste. */
-export async function limparMeta(isoCode: string) {
-  await rest(`goals?period_type=eq.week&period_key=eq.${encodeURIComponent(isoCode)}`,
-             { method: 'DELETE', headers: { Prefer: 'return=minimal' } })
+/** A meta da semana é da CLIENTE, não do teste: os specs que mexem nela
+ *  guardam a de antes (`lerMeta`) e a devolvem (`devolverMeta`). Até
+ *  16/12/2026 o afterAll APAGAVA a meta da semana corrente — a que ela tinha
+ *  digitado — e ela via a meta sumir sem saber por quê.
+ *
+ *  `undefined` = não deu para ler; aí o afterAll não mexe em nada, porque
+ *  apagar às cegas é exatamente o erro que isto conserta. */
+export async function lerMeta(isoCode: string): Promise<number | null | undefined> {
+  const r = await rest(`goals?select=amount_cents&period_type=eq.week&period_key=eq.${encodeURIComponent(isoCode)}`)
+  if (!r || !r.ok) return undefined
+  const [linha] = (await r.json()) as { amount_cents: number }[]
+  return linha ? linha.amount_cents : null
+}
+
+export async function devolverMeta(isoCode: string, antes: number | null | undefined) {
+  if (antes === undefined) return
+  const filtro = `period_type=eq.week&period_key=eq.${encodeURIComponent(isoCode)}`
+  const r = antes === null
+    ? await rest(`goals?${filtro}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } })
+    : await rest('goals?on_conflict=period_type,period_key', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify({ period_type: 'week', period_key: isoCode, amount_cents: antes }),
+      })
+  if (r && !r.ok) {
+    throw new Error(`não consegui devolver a meta de ${isoCode} (${r.status}): ${await r.text()}`)
+  }
 }
 
 /** Cria um pedido direto pela RPC, sem passar pela tela — para testes que

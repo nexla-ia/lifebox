@@ -271,6 +271,13 @@ qualquer quebra e não reproduz depois. Aconteceu duas vezes, em specs
 diferentes, sempre logo após um deploy. Espere alguns segundos; não adicione
 retry, que mascararia flake de verdade.
 
+- **Nem tudo que o teste grava é dele.** A meta da semana é da cliente, e
+  `overview.spec`/`painel.spec` gravavam uma meta de teste na semana corrente
+  e no `afterAll` APAGAVAM a meta daquela semana — a dela junto. Ela via a
+  meta "sumir" (relato de 16/12/2026, duas semanas seguidas). Hoje os dois
+  guardam a de antes (`lerMeta`) e a devolvem (`devolverMeta`); se não deu
+  para ler, não mexem.
+
 - **Rodada interrompida deixa massa ATIVA no link.** O `afterAll` não roda
   quando o processo morre. Em 09/12/2026 uma rodada cortada deixou "Plano
   911212", "Refeições 911212" e dois pratos de teste no menu da semana — e um
@@ -837,6 +844,15 @@ diferentes.** Pick-up não cobra delivery (§6.6) e não passa pelo ZIP: exigir
 área de entrega de quem se dispôs a buscar recusava pedido que a LifeBox
 consegue atender. Em pick-up o endereço do cadastro também não é sobrescrito —
 a pessoa pode retirar esta semana e receber na próxima.
+
+**Pick-up mostra ONDE retirar, e a forma de pagamento vem no FIM** (pedido
+da cliente, 16/12/2026). O aviso de retirada tinha só o horário; agora leva o
+endereço da cozinha, que já era cadastro (`settings.kitchen_address`,
+Configurações › Cutoff e cozinha) e chega ao link por `fn_link_catalogo`
+(migration 20261216100000). Sem a migration, a chave falta e o aviso fica só
+com o horário. A forma de pagamento saiu do passo 1 e foi para a revisão,
+logo acima de "Place order": escolher antes de saber o total era pedir no
+escuro. Continua opcional, como sempre foi.
 
 **Tamanho antes do plano** (reunião de 22/09/2026): o preço de cada plano
 depende do tamanho, então perguntar o plano primeiro era escolher no escuro.

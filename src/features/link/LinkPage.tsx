@@ -250,6 +250,7 @@ export function LinkPage() {
           onEditar={(p) => setPasso(p)}
           temEtapaBreakfast={temEtapaBreakfast}
           cupom={cupom} setCupom={setCupom}
+          setPagamento={(id) => setDados((d) => ({ ...d, payment_method_id: id }))}
           onConfirmar={confirmar} />
       )}
 

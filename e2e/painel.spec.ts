@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import './env'
 import {
-  criarFixturePedido, lerOverviewSemana, limparFixturePedido, limparMeta,
+  criarFixturePedido, lerOverviewSemana, limparFixturePedido, devolverMeta, lerMeta,
 } from './supabaseTest'
 
 /** Painel da Semana. Ref: protótipo 10a e 9a.
@@ -14,6 +14,8 @@ const senha = process.env.E2E_SENHA
 const marca = Date.now().toString().slice(-6)
 
 let fx: Awaited<ReturnType<typeof criarFixturePedido>> = null
+// a meta da semana é da cliente: guarda e devolve, nunca apaga
+let metaAntes: number | null | undefined = undefined
 // a semana é da cliente e pode já ter pedido dela: o teste mede o que o
 // próprio lançamento acrescenta, não o total da semana
 let antes = { total_cents: 0, pedidos: 0 }
@@ -25,11 +27,12 @@ test.describe('painel da semana', () => {
   test.beforeAll(async () => {
     antes = await lerOverviewSemana()
     fx = await criarFixturePedido(marca)
+    if (fx) metaAntes = await lerMeta(fx.isoCode)
   })
   test.afterAll(async () => {
     if (fx) {
       await limparFixturePedido(marca, fx.telefone)
-      await limparMeta(fx.isoCode)
+      await devolverMeta(fx.isoCode, metaAntes)
     }
   })
 

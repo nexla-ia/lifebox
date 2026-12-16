@@ -77,10 +77,21 @@ export type AdicionalLink = {
 
 export type Janela = { start: string; end: string } | null
 
+/** Onde retirar: `settings.kitchen_address`, o mesmo da planilha da rota.
+ *  Nulo até a migration 20261216100000 estar no banco, e a tela segue sem ele. */
+export type EnderecoCozinha = { street?: string; city?: string } | null
+
+/** "16 Irving St, Framingham" — ou null, se o cadastro estiver vazio. */
+export const enderecoCozinha = (e: EnderecoCozinha | undefined): string | null => {
+  const partes = [e?.street?.trim(), e?.city?.trim()].filter(Boolean)
+  return partes.length ? partes.join(', ') : null
+}
+
 export type CatalogoLink = {
   tax_rate: number
   delivery_fee_cents: number
   pickup_window: Janela
+  kitchen_address?: EnderecoCozinha
   delivery_window: Janela
   sizes: Tamanho[]
   plans: PlanoLink[]

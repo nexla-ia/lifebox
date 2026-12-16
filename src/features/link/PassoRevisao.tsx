@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { money } from '../../lib/supabase'
 import { linkWhatsApp } from '../../lib/telefone'
-import { ERRO, precificarLink, type CatalogoLink, type ItemPedido, type Preco } from './api'
+import { ERRO, enderecoCozinha, precificarLink, type CatalogoLink, type ItemPedido, type Preco } from './api'
 import type { DadosCliente } from './PassoIdentificacao'
 import type { Escolha } from './PassoEscolha'
 import { dataCurta, nome, type Idioma, type Textos } from './i18n'
-import { Aviso, BotaoPrincipal, Voltar } from './ui'
+import { Aviso, BotaoPrincipal, Grupo, Voltar } from './ui'
 
 /* Passo 5 · tela 6i.
  *
@@ -16,7 +16,7 @@ import { Aviso, BotaoPrincipal, Voltar } from './ui'
 export function PassoRevisao({
   t, lang, catalogo, dados, escolha, itens, semanaIso, entrega,
   onEditar, onConfirmar, confirmando, erro, onVoltar, temEtapaBreakfast,
-  cupom, setCupom,
+  cupom, setCupom, setPagamento,
 }: {
   t: Textos; lang: Idioma; catalogo: CatalogoLink
   dados: DadosCliente; escolha: Escolha; itens: ItemPedido[]
@@ -31,7 +31,11 @@ export function PassoRevisao({
   /** cupom APLICADO — mora no LinkPage porque vai junto no fechamento */
   cupom: string
   setCupom: (c: string) => void
+  /** a forma de pagamento é escolhida AQUI, no fim (pedido da cliente,
+   *  16/12/2026) — no passo 1 ela vinha antes de a pessoa saber o total */
+  setPagamento: (id: string) => void
 }) {
+  const enderecoRetirada = enderecoCozinha(catalogo.kitchen_address)
   const [preco, setPreco] = useState<Preco | null>(null)
   const [erroPreco, setErroPreco] = useState<string | null>(null)
   const [cupomDigitado, setCupomDigitado] = useState('')
@@ -208,17 +212,8 @@ export function PassoRevisao({
         {listaAddons && <>{listaAddons} · </>}
         {dados.first_name} {dados.last_name} ·{' '}
         {dados.fulfillment === 'pickup'
-          ? t.retirada
+          ? `${t.retirada}${enderecoRetirada ? ` · ${enderecoRetirada} (${t.cozinhaCentral})` : ''}`
           : `${dados.street_address}, ${dados.city}`}
-        {dados.payment_method_id && (
-          <>
-            {' · '}
-            {nome(
-              catalogo.payment_methods.find((f) => f.id === dados.payment_method_id)!,
-              lang,
-            )}
-          </>
-        )}
       </Bloco>
 
       {/* Cupom (pedido da cliente, 10/12/2026): o desconto é do servidor,
@@ -309,6 +304,24 @@ export function PassoRevisao({
               {money(preco.total_cents)}
             </span>
           </div>
+        </section>
+      )}
+
+      {catalogo.payment_methods.length > 0 && (
+        <section className="bg-surface border border-line rounded-xl px-4 py-3">
+          <Grupo label={t.formaPagamento}>
+            {catalogo.payment_methods.map((f) => (
+              <button key={f.id}
+                onClick={() => setPagamento(f.id)}
+                aria-pressed={dados.payment_method_id === f.id}
+                className={`rounded-lg px-4 py-2 text-[13px] border ${
+                  dados.payment_method_id === f.id
+                    ? 'bg-brand border-brand text-cream font-semibold'
+                    : 'bg-surface border-line-strong text-ink-2 hover:border-brand'}`}>
+                {nome(f, lang)}
+              </button>
+            ))}
+          </Grupo>
         </section>
       )}
 

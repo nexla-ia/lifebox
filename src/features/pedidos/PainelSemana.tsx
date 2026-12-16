@@ -247,6 +247,7 @@ function EditarMeta({
 }: { isoCode: string; atual: number | null; onSaved: () => void }) {
   const [editando, setEditando] = useState(false)
   const [texto, setTexto] = useState(atual ? moneyInput(atual) : '')
+  const [erro, setErro] = useState<string | null>(null)
 
   if (!editando) {
     return (
@@ -262,13 +263,17 @@ function EditarMeta({
         className="w-24 rounded-md px-2 py-1 text-[12px] text-ink bg-white outline-none tnum" />
       <button onClick={async () => {
         const c = parseMoney(texto)
-        if (c === null) return
-        await salvarMeta(isoCode, c)
+        if (c === null) { setErro('Valor inválido.'); return }
+        // gravar calado era o pior caso: a meta "salvava" e sumia no F5
+        const { error } = await salvarMeta(isoCode, c)
+        if (error) { setErro(error.message); return }
+        setErro(null)
         setEditando(false)
         onSaved()
       }} className="bg-lime text-brand rounded-md px-2.5 py-1 text-[11.5px] font-semibold">
         Salvar
       </button>
+      {erro && <span role="alert" className="text-[11px] text-danger self-center">{erro}</span>}
     </div>
   )
 }

@@ -4,9 +4,9 @@ import { formatarTelefone, normalizarTelefone } from '../../lib/telefone'
 import { apenasDigitos } from '../../lib/numero'
 import { normalizarZip } from '../../lib/zip'
 import {
-  consultarZipAtendido, identificar, type CatalogoLink, type Identificacao,
+  consultarZipAtendido, enderecoCozinha, identificar, type CatalogoLink, type Identificacao,
 } from './api'
-import { nome, type Idioma, type Textos } from './i18n'
+import { type Idioma, type Textos } from './i18n'
 import { Aviso, BotaoPrincipal, Campo, Grupo, inputCls } from './ui'
 
 /* Passo 1 · telas 6e (número conhecido), 6g (primeira vez), 6f (validação de
@@ -50,7 +50,7 @@ type EstadoZip =
   | { estado: 'fora' }
 
 export function PassoIdentificacao({
-  t, lang, catalogo, dados, setDados, onAvancar, onPedidoExistente, jaTemPedido,
+  t, catalogo, dados, setDados, onAvancar, onPedidoExistente, jaTemPedido,
 }: {
   t: Textos
   lang: Idioma
@@ -177,6 +177,7 @@ export function PassoIdentificacao({
   }, [dados.zip_code, dados.fulfillment, editandoEndereco])
 
   const retira = dados.fulfillment === 'pickup'
+  const enderecoRetirada = enderecoCozinha(catalogo.kitchen_address)
   // a cidade é da tabela quando o ZIP atendido trouxe uma; só aí o campo é
   // somente-leitura
   const cidadeDaTabela = zip.estado === 'atende' && zip.city !== ''
@@ -279,10 +280,21 @@ export function PassoIdentificacao({
           </Grupo>
 
           {/* §6.6 quem retira não precisa de endereço nem de ZIP atendido */}
-          {retira && catalogo.pickup_window && (
+          {retira && (catalogo.pickup_window || enderecoRetirada) && (
             <Aviso tom="info">
-              🏠 <strong>{t.janelaRetirada}:</strong>{' '}
-              {catalogo.pickup_window.start}–{catalogo.pickup_window.end}
+              {/* o endereço da cozinha é cadastro (pedido da cliente, 16/12/2026) */}
+              {enderecoRetirada && (
+                <div>
+                  📍 <strong>{t.enderecoRetirada}:</strong> {enderecoRetirada}{' '}
+                  ({t.cozinhaCentral})
+                </div>
+              )}
+              {catalogo.pickup_window && (
+                <div>
+                  🏠 <strong>{t.janelaRetirada}:</strong>{' '}
+                  {catalogo.pickup_window.start}–{catalogo.pickup_window.end}
+                </div>
+              )}
             </Aviso>
           )}
 
@@ -357,21 +369,6 @@ export function PassoIdentificacao({
               className={inputCls} />
           </Campo>}
 
-          {catalogo.payment_methods.length > 0 && (
-            <Grupo label={t.formaPagamento}>
-              {catalogo.payment_methods.map((f) => (
-                <button key={f.id}
-                  onClick={() => setDados({ ...dados, payment_method_id: f.id })}
-                  aria-pressed={dados.payment_method_id === f.id}
-                  className={`rounded-lg px-4 py-2 text-[13px] border ${
-                    dados.payment_method_id === f.id
-                      ? 'bg-brand border-brand text-cream font-semibold'
-                      : 'bg-surface border-line-strong text-ink-2 hover:border-brand'}`}>
-                  {nome(f, lang)}
-                </button>
-              ))}
-            </Grupo>
-          )}
         </>
       )}
 
