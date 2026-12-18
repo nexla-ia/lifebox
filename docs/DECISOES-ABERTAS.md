@@ -869,6 +869,19 @@ Agora o selo segue a semana:
 >    (como o "Sem pagamento"), é uma regra nova — precisamos que vocês
 >    decidam até quando aceita e o que acontece com a produção.
 
+## 34. 5 Sucos no Personalizado (17/12/2026) ✅ feito
+
+Vídeo de vocês: Personalizado com 5 marmitas Small, e ao pôr "5 Sucos" o
+resumo travava com "só pode ser vendido com um plano". O documento dizia que
+o pacote de 5 sucos vai "junto com um Fresh Plan", e o sistema lia ao pé da
+letra: Personalizado não é plano.
+
+**O que ficou:** o pacote de 5 sucos não se vende **sozinho** — vai junto com
+comida. Plano e Personalizado com pelo menos um prato aceitam; "Só
+adicionais" e Personalizado sem prato continuam recusando. Vale na ficha da
+equipe e no link. Se a ideia era outra (só com plano mesmo), é voltar a
+regra.
+
 ---
 
 ## Sobre o catálogo

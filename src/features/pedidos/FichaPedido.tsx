@@ -466,7 +466,7 @@ export function FichaPedido({ dados, clienteInicial, onCancelar, onCriado, edica
                       <div className="text-[11.5px] text-accent font-semibold tnum">
                         {money(a.price_cents)}
                         {a.requires_plan && (
-                          <span className="text-ink-muted font-normal"> · só com plano</span>
+                          <span className="text-ink-muted font-normal"> · só junto com refeições</span>
                         )}
                       </div>
                     </div>

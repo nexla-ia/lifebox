@@ -1403,6 +1403,13 @@ que vai para o servidor.
 O resumo escreve o tamanho na linha. Sem isso o mesmo prato em S e em L aparece
 como duas linhas iguais com preços diferentes.
 
+**Adicional "só com plano" vai no Personalizado com prato** (relato da
+cliente, 17/12/2026, em vídeo, migration 20261217100000). O §5.4 diz que o
+5 Juices vai "junto com um Fresh Plan", e `fn_price_order` recusava tudo que
+não fosse `kind = 'plan'`: Personalizado com 5 marmitas e os sucos travava o
+resumo. O que a regra barra é o suco SOZINHO — "Só adicionais" e
+Personalizado sem prato continuam recusando. DECISOES-ABERTAS item 34.
+
 **Tamanho desativado não vende em lugar nenhum** (14/12/2026, revisto em
 15/12). Na reunião de 14/12 o Medium voltou ao Personalizado da equipe; no
 dia seguinte a LifeBox cancelou — não vai mais ter Medium. A ficha de lançar

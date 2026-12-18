@@ -431,10 +431,12 @@ export function PassoAdicionais({
   podeRevisar: boolean
   passoN: number; passoTotal: number
 }) {
-  // §5.4: o que exige plano some do fluxo "Só Detox / adicionais" — e o
-  // servidor recusaria de qualquer jeito, então some antes de frustrar
+  // §5.4: o que exige plano não se vende SOZINHO. No link todo pedido é de
+  // refeição — plano ou Personalizado, que já passou pela escolha dos pratos
+  // (17/12/2026) —, então o adicional aparece nos dois; o servidor recusa o
+  // Personalizado sem prato.
   const visiveis: AdicionalLink[] = catalogo.addons.filter(
-    (a) => !a.requires_plan || escolha.kind === 'plan')
+    (a) => !a.requires_plan || escolha.kind === 'plan' || escolha.kind === 'custom')
 
   return (
     <div className="flex flex-col gap-4">

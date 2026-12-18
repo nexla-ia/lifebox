@@ -111,7 +111,7 @@ function ItemAdicional({
           {addon.charges_tax && <Selo tom="warn">cobra tax</Selo>}
           {addon.charges_delivery && <Selo tom="warn">cobra delivery</Selo>}
           {!addon.charges_tax && !addon.charges_delivery && <Selo tom="muted">sem tax · sem delivery</Selo>}
-          {addon.requires_plan && <Selo tom="leaf">só com plano</Selo>}
+          {addon.requires_plan && <Selo tom="leaf">só com refeições</Selo>}
           {addon.includes_meals_qty > 0 && (
             <Selo tom="ok">{addon.includes_meals_qty} refeições do menu</Selo>
           )}
@@ -277,7 +277,7 @@ function FormAdicional({
           Cobra delivery
         </Chave>
         <Chave marcado={!!f.requires_plan} onChange={(v) => setF({ ...f, requires_plan: v })}>
-          Só pode ser vendido junto com um plano
+          Não vende sozinho: só junto com refeições (plano ou Personalizado)
         </Chave>
       </div>
 

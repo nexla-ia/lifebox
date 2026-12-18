@@ -159,6 +159,26 @@ begin
     raise notice '  ok  recusado: %', sqlerrm;
   end;
 
+  -- 8b · ...mas vai no Personalizado com prato (relato da cliente, 17/12/2026):
+  -- o que a regra barra é o suco SOZINHO, e Personalizado é pedido de refeição
+  raise notice 'teste 8b · pacote que exige plano vai no Personalizado com prato';
+  r := fn_price_order('custom', null, v_s, v_s, 'delivery', jsonb_build_array(
+         jsonb_build_object('type','dish','dish_id',v_meal,'size_id',v_s,'qty',5),
+         jsonb_build_object('type','addon','addon_id',v_juices,'qty',1)));
+  perform assert_eq((select count(*)::int from jsonb_array_elements(r->'lines') l
+                      where l->>'addon_id' = v_juices::text), 1, 'o suco entra no pedido');
+
+  -- 8c · Personalizado SEM prato é o suco sozinho de outro jeito
+  raise notice 'teste 8c · Personalizado sem prato continua recusando';
+  begin
+    r := fn_price_order('custom', null, v_s, v_s, 'delivery', jsonb_build_array(
+           jsonb_build_object('type','addon','addon_id',v_juices,'qty',1)));
+    raise exception 'FALHOU: Personalizado sem prato deveria recusar o pacote';
+  exception when others then
+    if position('so pode ser vendido com um plano' in sqlerrm) = 0 then raise; end if;
+    raise notice '  ok  recusado: %', sqlerrm;
+  end;
+
   -- 9 · breakfast em tamanho diferente do plano (caso real na W37)
   raise notice 'teste 9 · breakfast em tamanho diferente do plano';
   r := fn_price_order('plan', v_plan, v_l, v_s, 'delivery', jsonb_build_array(

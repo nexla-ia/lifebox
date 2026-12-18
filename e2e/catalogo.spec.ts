@@ -134,14 +134,14 @@ test.describe('catálogo', () => {
       await page.getByLabel('Nome (PT) *').fill(`Sucos ${sufixo}`)
       await page.getByLabel('Nome (EN) *').fill(`Juices ${sufixo}`)
       await page.getByLabel('Preço *').fill('29.90')
-      await page.getByLabel('Só pode ser vendido junto com um plano').check()
+      await page.getByLabel('Não vende sozinho: só junto com refeições (plano ou Personalizado)').check()
       await page.getByRole('button', { name: 'Salvar adicional' }).click()
 
       const item = page.getByRole('listitem').filter({ hasText: `Sucos ${sufixo}` })
       await expect(item).toBeVisible({ timeout: 15_000 })
       await expect(item).toContainText('$29.90')
       await expect(item).toContainText('sem tax · sem delivery')
-      await expect(item).toContainText('só com plano')
+      await expect(item).toContainText('só com refeições')
     }
   })
 
