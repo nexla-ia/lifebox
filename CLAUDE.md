@@ -1403,6 +1403,14 @@ que vai para o servidor.
 O resumo escreve o tamanho na linha. Sem isso o mesmo prato em S e em L aparece
 como duas linhas iguais com preços diferentes.
 
+**O Catálogo avisa quando o Personalizado sai mais barato que um plano**
+(`catalogo/personalizado.ts`, relato da cliente, 18/12/2026: "10 refeições
+saem 125 e 11 personalizadas dão 119"). A conta estava certa. O unitário
+provisório do protótipo ($9.30) ficou no cadastro, abaixo da refeição de
+qualquer plano, e o link deixava o cliente escolher o mais barato. O aviso
+compara N refeições no Personalizado com o plano de N, antes de tax e
+entrega, e mostra o mínimo por tamanho. Não decide preço: o valor é cadastro.
+
 **Adicional "só com plano" vai no Personalizado com prato** (relato da
 cliente, 17/12/2026, em vídeo, migration 20261217100000). O §5.4 diz que o
 5 Juices vai "junto com um Fresh Plan", e `fn_price_order` recusava tudo que

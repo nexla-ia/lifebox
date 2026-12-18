@@ -8,6 +8,9 @@ import {
   type Catalogo,
 } from './api'
 import { EmptyState } from '../../ui/states'
+import {
+  personalizadoMaisBarato, unitarioMinimo, type ComparacaoPersonalizado,
+} from './personalizado'
 
 /* Preços do catálogo. Ref: protótipo 5a (Administrador) e 5b (Operação).
  *
@@ -160,7 +163,51 @@ export function PlanosPrecos({ catalogo, podeEditar, onSaved }: Props) {
             </tr>
           </tbody>
         </table>
+        <AvisoPersonalizado
+          comparacoes={personalizadoMaisBarato(sizes, ativos, precoDe, customDe)}
+          minimos={sizes.map((s) => ({ size: s, cents: unitarioMinimo(s, ativos, precoDe) }))}
+        />
       </Card>
+    </div>
+  )
+}
+
+/* Ver personalizado.ts. Fica dentro do cartão, colado no valor que o causa:
+ * aviso no topo da tela seria lido como problema do sistema, não do cadastro. */
+function AvisoPersonalizado({
+  comparacoes, minimos,
+}: {
+  comparacoes: ComparacaoPersonalizado[]
+  minimos: { size: Size; cents: number | null }[]
+}) {
+  if (comparacoes.length === 0) return null
+  const tamanhos = minimos.filter((m) =>
+    m.cents !== null && comparacoes.some((c) => c.size.id === m.size.id))
+  return (
+    <div role="alert" className="m-3 rounded-lg border border-warn-line bg-warn-bg px-3 py-2.5 text-[12.5px] text-ink">
+      <p className="font-semibold text-warn">⚠️ O Personalizado está saindo mais barato que os planos</p>
+      <ul className="mt-1 list-disc pl-5">
+        {comparacoes.map((c) => (
+          <li key={`${c.size.id}-${c.plano.id}`}>
+            {c.refeicoes} refeições {c.size.name}: <b className="tnum">{money(c.personalizadoCents)}</b> no
+            Personalizado, <b className="tnum">{money(c.planoCents)}</b> no plano {c.plano.name_pt}
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5 text-ink-muted">
+        Valores antes do tax e da entrega, que entram iguais nos dois. Pelo link o cliente escolhe o
+        Personalizado e paga a diferença a menos.
+        {tamanhos.length > 0 && (
+          <> Para não ficar abaixo de nenhum plano, o preço por refeição tem de ser pelo menos{' '}
+            {tamanhos.map((m, i) => (
+              <span key={m.size.id}>
+                {i > 0 && (i === tamanhos.length - 1 ? ' e ' : ', ')}
+                <b className="tnum">{money(m.cents!)}</b> no {m.size.name}
+              </span>
+            ))}.
+          </>
+        )}
+      </p>
     </div>
   )
 }
@@ -400,9 +447,15 @@ function CelulaValor({
       setErro(true)
       return
     }
+    // Erro do servidor fica com o campo aberto e vermelho: fechar como se
+    // tivesse salvo é o clique sem efeito que a equipe não percebe.
     const { error } = await onSalvar(cents)
+    if (error) {
+      setErro(true)
+      return
+    }
     setEditando(false)
-    if (!error) onSaved()
+    onSaved()
   }
 
   return (

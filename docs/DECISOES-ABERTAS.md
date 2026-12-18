@@ -162,6 +162,16 @@ pedido.
 **Como estamos agora:** usando **Small $9.30** e **Large $11.50**, que são os
 valores que apareciam na tela aprovada. Não temos confirmação de que são reais.
 
+**18/12/2026 — virou problema.** Ninguém trocou o valor, e o Personalizado
+passou a sair mais barato que os planos: 11 Small davam $119.46 e o plano de
+10, $124.97. A refeição custa $10.75 no plano de 10 e $11.20 no de 5; o
+Personalizado, $9.30. Na W50 e na W51 foram 16 pedidos Personalizados, e o
+link oferece a opção ao cliente. A conta do sistema está certa: o que falta
+é o valor. O Catálogo agora avisa quando o Personalizado fica abaixo de algum
+plano e diz o mínimo por tamanho (hoje $11.20 Small e $13.01 Large). **Quem
+decide o valor é a LifeBox**, em Catálogo › Planos e preços › Pedido
+Personalizado. Pedido já lançado não muda: guarda o preço da hora (§2).
+
 ---
 
 ## 6. Retirada (pick-up) cobra a taxa de entrega?
