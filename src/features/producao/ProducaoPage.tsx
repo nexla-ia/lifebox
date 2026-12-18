@@ -242,9 +242,14 @@ function Agregada({ weekId, ehCozinha, iso }: {
         <div className={`print:hidden ${ehCozinha
           ? 'bg-warn-bg border-2 border-warn-strong rounded-lg px-4 py-2.5 text-[14px] font-semibold text-warn'
           : 'bg-warn-bg border border-warn-line rounded-lg px-4 py-2.5 text-[12.5px] text-warn'}`}>
-          ⏰ <strong>Recontagem pós-cutoff.</strong> Entraram pedidos depois da contagem de
-          quinta: {recontagem.map((l) => `${l.dish_name_pt} (${l.size_code}) +${l.qty_post_cutoff}`)
-            .join(' · ')}. Reimprima a folha.
+          {/* "já estão somados" (relato da cliente, 18/12/2026): a frase antiga não
+              dizia se o +2 estava dentro do número da tabela ou se era para somar
+              à mão. Está dentro — v_production soma todos os pedidos ativos. */}
+          ⏰ <strong>Recontagem pós-cutoff.</strong> Entraram pedidos depois do fechamento:{' '}
+          {recontagem.map((l) => `${l.dish_name_pt} (${l.size_code}) +${l.qty_post_cutoff}`)
+            .join(' · ')}.{' '}
+          <strong>Já estão somados nos números abaixo.</strong> Se a folha foi impressa antes
+          deles, reimprima.
         </div>
       )}
       {/* A recontagem pós-cutoff NÃO vai para o papel, nem em uma linha
