@@ -241,16 +241,17 @@ export function FormCliente({ dados, cliente, nomeInicial, onCancelar, onSalvo }
       </div>
 
       <label>
-        <span className={rot}>🚚 Instruções de entrega</span>
+        <span className={rot}>🚚 Instruções de entrega <span className="font-normal text-ink-muted">· só na folha do driver</span></span>
         <input className={campo} value={notasEntrega}
                onChange={(e) => setNotasEntrega(e.target.value)}
                placeholder="Ex.: deixar na porta lateral" />
       </label>
 
-      {/* §6.8: vai direto para o topo da folha da cozinha, por isso o destaque */}
+      {/* §6.8 mandava para o topo da folha da cozinha; desde 11/12/2026 fica no
+          escritório (o que dela vai à bancada já virou prato escolhido) */}
       <label className="block">
         <span className="text-[11px] font-bold text-warn">
-          🔪 Kitchen Notes <span className="font-normal text-ink-muted">· restrições e alergias, vão para a cozinha</span>
+          🔪 Kitchen Notes <span className="font-normal text-ink-muted">· restrições e alergias, para quem escolhe os pratos (ficam no escritório)</span>
         </span>
         <input
           aria-label="Kitchen Notes"
@@ -262,7 +263,7 @@ export function FormCliente({ dados, cliente, nomeInicial, onCancelar, onSalvo }
       </label>
 
       <label>
-        <span className={rot}>🗒️ Observações internas</span>
+        <span className={rot}>📦 Notas para a cozinha <span className="font-normal text-ink-muted">· só na folha da cozinha da Montagem</span></span>
         <input className={campo} value={notasInternas}
                onChange={(e) => setNotasInternas(e.target.value)} />
       </label>

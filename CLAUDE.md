@@ -1013,8 +1013,10 @@ bag e gelo** (telefone, endereço e cidade saíram em 20/12/2026, a pedido
 dela: quem monta não usa), cabeçalho preto e nota com fundo
 laranja também no papel (`print-color-adjust: exact`) — e o **Montado** mora
 nela (fora do papel), porque é a folha de quem monta e ela pediu para tirá-lo
-do driver. Notas na cozinha: entrega, montagem do cadastro e a observação do
-pedido. O *Driver* fica com endereço e a troca de rota, **bags, gelo,
+do driver. Notas na cozinha: a nota da cozinha do cadastro (`office_notes`,
+"📦 Notas para a cozinha") e a observação do pedido — **sem a de entrega**,
+que desde 20/12/2026 é só do driver (relato da cliente: "a cozinha vê notas
+que eram para o driver"). Cada nota tem uma folha só. O *Driver* fica com endereço e a troca de rota, **bags, gelo,
 Coletar** e as notas de entrega, sem o pedido. Bags e gelo aparecem nas duas,
 o mesmo dado. A visão e a rota moram na URL, então imprimir a folha de uma
 rota é mandar um link.
@@ -1074,6 +1076,12 @@ para ela ("se mover um, o outro move lá também"). A ordem do trajeto sempre
 foi uma só, `delivery_seq`, para as duas folhas; o que faltava era a OUTRA
 tela, no tablet da cozinha, saber que mudou. Não atualiza com um campo em
 foco, senão o número de bags que a pessoa digita seria reescrito.
+
+**Etiqueta da bag: nome maior e desenho mais alto** (vídeo da cliente,
+20/12/2026). Nome e parada passaram de 9 para 11pt, para o driver ler; nome
+comprido desce para 10 ou 9pt em vez de virar "…". Impresso, o topo ficava
+em branco e o logo encostava no recorte de baixo: o conteúdo de cada
+etiqueta subiu 0,06". A grade da folha não mudou.
 
 **Etiquetas das bags por rota, com o número da parada** (mesma reunião): o
 botão da Montagem leva `?rota=` da aba aberta, a página troca de rota ou mostra

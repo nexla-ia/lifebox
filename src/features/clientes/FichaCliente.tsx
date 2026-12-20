@@ -101,7 +101,7 @@ export function FichaCliente({
 
             <div className="mt-3 bg-surface-alt border border-line-soft rounded-lg px-3 py-2">
               <NotaCliente cliente={cliente} campo="delivery_notes" onMudou={onMudou}
-                titulo="🚚 Instruções de entrega" dica="saem na folha do driver"
+                titulo="🚚 Instruções de entrega" dica="saem só na folha do driver — a cozinha não vê"
                 tituloCls="text-[10.5px] font-semibold text-ink-muted" textoCls="text-[12.5px] text-ink" />
             </div>
           </Bloco>
@@ -187,7 +187,7 @@ export function FichaCliente({
 
           <div className="bg-surface border border-line rounded-xl px-4 py-3">
             <NotaCliente cliente={cliente} campo="office_notes" onMudou={onMudou}
-              titulo="Observações internas / montagem" dica="saem nas notas do pedido na Montagem"
+              titulo="📦 Notas para a cozinha" dica="saem só na folha da cozinha da Montagem — o driver não vê"
               tituloCls="text-[13px] font-bold text-brand" textoCls="text-[12.5px] text-ink leading-relaxed" />
           </div>
         </div>

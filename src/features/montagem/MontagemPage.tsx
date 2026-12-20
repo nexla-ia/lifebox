@@ -478,7 +478,7 @@ function Linha({
       rotulo={`${p.gelo ? 'Desmarcar' : 'Marcar'} gelo de ${p.cliente}`} />
   )
   const temNota = cozinha
-    ? Boolean(p.delivery_notes || p.office_notes || p.observacao)
+    ? Boolean(p.office_notes || p.observacao)
     : Boolean(p.delivery_notes)
 
   return (
@@ -572,10 +572,12 @@ function Linha({
           batido — na tela e no papel */}
       <td className={`px-3 py-2 text-[11.5px] leading-snug align-top ${
         temNota ? 'bg-[#FFE3BF] text-ink' : 'text-ink-3'}`}>
-        {p.delivery_notes && <div>🚚 {p.delivery_notes}</div>}
-        {/* nota de escritório é recado interno de montagem — não vai na folha
-            do carro, que a pessoa lê na porta do cliente */}
-        {cozinha && p.office_notes && <div>🗒️ {p.office_notes}</div>}
+        {/* Cada folha vê só a SUA nota (pedido da cliente, 20/12/2026: "a
+            cozinha vê notas que eram para o driver"). Entrega é do driver;
+            a nota da cozinha (office_notes) é recado de montagem e não vai
+            para o carro. Até 20/12 a cozinha via as duas misturadas. */}
+        {!cozinha && p.delivery_notes && <div>🚚 {p.delivery_notes}</div>}
+        {cozinha && p.office_notes && <div>📦 {p.office_notes}</div>}
         {/* a observação do PEDIDO é de quem monta a sacola (quais sucos do
             kit, por exemplo): vai na folha da cozinha, em destaque */}
         {cozinha && p.observacao && <div className="font-semibold">📝 {p.observacao}</div>}

@@ -21,49 +21,58 @@ import { AVERY_BAG, etiquetasPorBag, linhasDaBag, type EtiquetaBag } from './reg
  * recomeça em cada rota — para a sacola casar com a linha da folha.
  *
  * Medidas do modelo dela (PNG de 789×300, 300 dpi): logo à esquerda com 0,5"
- * de largura; à direita o nome, um traço, e as linhas do que vai dentro. */
+ * de largura; à direita o nome, um traço, e as linhas do que vai dentro.
+ *
+ * Tudo subiu 0,06" em 20/12/2026 (vídeo da cliente): impresso, o topo da
+ * etiqueta ficava em branco e o logo encostava no recorte de baixo. A grade
+ * da folha não mudou — é o desenho dentro de cada etiqueta que sobe, e a
+ * sobra passa para o pé. */
 
 function Bag({ e }: { e: EtiquetaBag }) {
   // a etiqueta tem 1" de altura: com muitos adicionais a letra diminui em vez
   // de a última linha sumir por baixo do recorte
   const n = e.linhas.length
   const fonte = n <= 3 ? 7.5 : n === 4 ? 6.5 : 5.5
+  // Nome e parada maiores para o driver ler (pedido da cliente, 20/12/2026:
+  // "uns 2 números"). Nome comprido desce um ponto por vez em vez de virar
+  // "…" — o que já cabia em 9pt continua inteiro.
+  const fonteNome = e.cliente.length <= 17 ? 11 : e.cliente.length <= 20 ? 10 : 9
 
   return (
     <div data-testid="etiqueta-bag" style={{
       position: 'absolute', inset: 0, fontFamily: FONTE, color: TINTA, background: '#fff',
     }}>
       <img src={logo} alt="LifeBox" style={{
-        position: 'absolute', left: '0.147in', top: '0.207in', width: '0.5in',
+        position: 'absolute', left: '0.147in', top: '0.147in', width: '0.5in',
       }} />
       <div style={{
-        position: 'absolute', left: '0.807in', right: '0.1in', top: '0.12in', height: '0.28in',
+        position: 'absolute', left: '0.807in', right: '0.1in', top: '0.06in', height: '0.28in',
         display: 'flex', alignItems: 'flex-end', gap: '0.06in',
       }}>
         {e.seq != null && (
           <span data-campo="parada" style={{
-            flexShrink: 0, fontSize: '9pt', fontWeight: 700, lineHeight: 1.1,
+            flexShrink: 0, fontSize: '11pt', fontWeight: 700, lineHeight: 1.1,
           }}>{e.seq}.</span>
         )}
         <span data-campo="cliente" style={{
           flex: 1, minWidth: 0,
-          fontSize: '9pt', fontWeight: 700, lineHeight: 1.1,
+          fontSize: `${fonteNome}pt`, fontWeight: 700, lineHeight: 1.1,
           whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
         }}>{e.cliente}</span>
         {/* nome comprido corta com "…", a numeração nunca: é ela que diz
             que existe outra sacola */}
         {e.bag && (
           <span data-campo="numero-bag" style={{
-            flexShrink: 0, fontSize: '7.5pt', fontWeight: 700, lineHeight: 1.1,
+            flexShrink: 0, fontSize: '9pt', fontWeight: 700, lineHeight: 1.1,
           }}>{e.bag.n}/{e.bag.de}</span>
         )}
       </div>
       <div style={{
-        position: 'absolute', left: '0.807in', right: '0.1in', top: '0.433in',
+        position: 'absolute', left: '0.807in', right: '0.1in', top: '0.373in',
         borderTop: '1px solid #CFDCD3',
       }} />
       <div style={{
-        position: 'absolute', left: '0.807in', right: '0.1in', top: '0.48in', bottom: '0.06in',
+        position: 'absolute', left: '0.807in', right: '0.1in', top: '0.42in', bottom: '0.12in',
         display: 'flex', flexDirection: 'column', gap: '0.025in',
       }}>
         {e.linhas.map((l, i) => (
