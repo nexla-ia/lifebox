@@ -256,8 +256,8 @@ function Folha({ weekId, entrega, iso, passada, navegacao }: {
           <p className="text-[11.5px] text-ink-muted print:hidden">
             {visao === 'cozinha' ? (
               <>
-                A folha da cozinha segue a planilha da equipe: cliente, contato,
-                endereço, o pedido, as notas, bag e gelo. Marcar{' '}
+                A folha da cozinha segue a planilha da equipe: cliente, o pedido,
+                as notas, bag e gelo. Marcar{' '}
                 <strong className="text-ink-2">Montado</strong> registra o envio das bags no
                 controle. Um bloco por tamanho:{' '}
                 <strong className="text-late-text">Large</strong> em laranja,{' '}
@@ -283,10 +283,12 @@ function Folha({ weekId, entrega, iso, passada, navegacao }: {
 /* ------------------------------------------------------------------ tabela */
 
 /* A folha da COZINHA segue a planilha dela (reunião de 14/12/2026, aba
- * "Boston" da W49): Nº, cliente, telefone, endereço, cidade, o pedido, as
- * notas, bag e gelo — cabeçalho preto e nota com fundo laranja, também no
- * papel. É a folha de quem monta a sacola, e por isso o Montado mora nela:
- * até 14/12 ficava na do driver, e ela pediu para tirar de lá.
+ * "Boston" da W49): Nº, cliente, o pedido, as notas, bag e gelo — cabeçalho
+ * preto e nota com fundo laranja, também no papel. Telefone, endereço e
+ * cidade saíram em 20/12/2026, a pedido dela: quem monta a sacola não usa.
+ * Continuam na folha do driver e no Excel da rota. É a folha de quem monta
+ * a sacola, e por isso o Montado mora nela: até 14/12 ficava na do driver,
+ * e ela pediu para tirar de lá.
  *
  * A do DRIVER fica com o que é da rua: endereço, a troca de rota, bags, gelo,
  * o que coletar e as notas de entrega. */
@@ -348,9 +350,7 @@ function Tabela({
           <tr className="bg-surface-alt text-[10px] uppercase tracking-wide text-ink-muted">
             <th className={`w-8 text-center py-2 ${th}`}>#</th>
             <th className={`text-left px-3 min-w-40 ${th}`}>Cliente</th>
-            {cozinha && <th className={`text-left px-3 w-32 ${th}`}>Telefone</th>}
-            {(cozinha || !pickup) && <th className={`text-left px-3 min-w-40 ${th}`}>Endereço</th>}
-            {cozinha && <th className={`text-left px-3 w-28 ${th}`}>Cidade</th>}
+            {!cozinha && !pickup && <th className={`text-left px-3 min-w-40 ${th}`}>Endereço</th>}
             {cozinha && <th className={`text-left px-3 min-w-72 ${th}`}>Pedido</th>}
             {!cozinha && !pickup && <th className={`w-14 text-center ${th}`}>Bags</th>}
             {!cozinha && <th className={`w-12 text-center ${th}`}>Gelo</th>}
@@ -514,17 +514,6 @@ function Linha({
           {pickup && <Selo tom="accent">RETIRA NA COZINHA</Selo>}
         </div>
       </td>
-
-      {cozinha && (
-        <td className="px-3 py-2 align-top text-ink-2 tnum whitespace-nowrap">{formatarTelefone(p.telefone)}</td>
-      )}
-
-      {cozinha && (
-        <td className="px-3 py-2 align-top text-ink-2">{p.endereco ?? '—'}</td>
-      )}
-      {cozinha && (
-        <td className="px-3 py-2 align-top text-ink-2">{p.cidade ?? ''}</td>
-      )}
 
       {!cozinha && !pickup && (
         <td className="px-3 py-2 text-ink-2 align-top">

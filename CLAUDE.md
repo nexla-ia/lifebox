@@ -1008,8 +1008,9 @@ cozinha (pick-up).
 
 **Duas folhas, e as duas são para imprimir** (reunião de 22/09/2026; colunas
 revistas em 11/12 e de novo em 14/12/2026, com a planilha "W49" dela). A
-*Cozinha* segue a aba "Boston" do modelo: **Nº, cliente, telefone, endereço,
-cidade, o pedido, as notas, bag e gelo**, cabeçalho preto e nota com fundo
+*Cozinha* segue a aba "Boston" do modelo: **Nº, cliente, o pedido, as notas,
+bag e gelo** (telefone, endereço e cidade saíram em 20/12/2026, a pedido
+dela: quem monta não usa), cabeçalho preto e nota com fundo
 laranja também no papel (`print-color-adjust: exact`) — e o **Montado** mora
 nela (fora do papel), porque é a folha de quem monta e ela pediu para tirá-lo
 do driver. Notas na cozinha: entrega, montagem do cadastro e a observação do
