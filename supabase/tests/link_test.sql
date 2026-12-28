@@ -146,6 +146,17 @@ begin
   perform assert_eq(fn_link_zip('02118')->>'city', 'Boston', 'cidade do cadastro');
   perform assert_eq((fn_link_zip('99999')->>'atende')::boolean, false, 'ZIP fora da area');
 
+  raise notice 'cidades (bot do WhatsApp): agrupa a mesma tabela';
+  perform assert_eq(jsonb_typeof(fn_link_cidades()->'cidades'), 'array', 'objeto com a lista, nao array solto');
+  perform assert_eq((select count(*) from jsonb_array_elements(fn_link_cidades()->'cidades') e
+                     where e->>'city' = 'Boston' and e->'zips' ? '02118')::int, 1, 'Boston uma vez, com o ZIP atendido');
+  perform assert_eq((select count(*) from jsonb_array_elements(fn_link_cidades()->'cidades') e
+                     where e ? 'route_id' or e ? 'rota')::int, 0, 'rota nao sai');
+  perform assert_eq((select count(*) from jsonb_array_elements(fn_link_cidades()->'cidades') e,
+                            jsonb_array_elements_text(e->'zips') zz
+                      where (fn_link_zip(zz)->>'atende')::boolean is not true)::int, 0,
+                    'todo ZIP da lista o link atende');
+
   raise notice 'identificacao (telas 6e, 6g)';
   perform assert_eq((fn_link_identificar('+15550100002')->>'conhecido')::boolean, false,
                     'numero novo');
@@ -630,7 +641,7 @@ begin
    where n.nspname = 'public'
      and has_function_privilege('anon', p.oid, 'execute')
      and p.proname not in (
-       'fn_link_semana','fn_link_catalogo','fn_link_zip','fn_link_identificar',
+       'fn_link_semana','fn_link_catalogo','fn_link_zip','fn_link_cidades','fn_link_identificar',
        'fn_link_precificar','fn_link_criar_pedido',
        'fn_convite','fn_aceitar_convite',
        -- a RLS chama estas tres, e a policy roda com o privilegio de QUEM

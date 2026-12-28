@@ -995,6 +995,43 @@ chegado. A faixa na Semana lista os que não saíram, com botão de reenvio.
 reais viraram "falhou", inclusive um que já estava PAGO — a mensagem obviamente
 chegou. Alarme que a equipe não consegue resolver é pior que nenhum.
 
+## Bot do WhatsApp (n8n)
+
+Mora no n8n, fluxo **"lifebox - bot"**, não no repositório. Lê o sistema pelas
+mesmas funções anônimas do link (`fn_link_semana`, `fn_link_catalogo`,
+`fn_link_cidades`, `fn_link_zip`), então preço, cardápio, cutoff e área de
+entrega nunca ficam escritos no prompt: o princípio do catálogo vale para ele
+também.
+
+**A área de entrega vai como LISTA no prompt, não como ferramenta**
+(`fn_link_cidades`, migration 20261228100000). Com ferramenta, o modelo
+respondia de cabeça em uma de cada quatro perguntas, e nos testes disse "sim"
+para Jamaica Plain, cujo ZIP a LifeBox não atende. Além da lista, o fluxo
+confere em código as cidades e os ZIPs citados na mensagem e escreve o
+resultado no prompt. Os bairros de Boston (Dorchester, JP…) são um mapa
+bairro → ZIP no código do n8n: geografia, não cadastro. Quem decide se entrega
+continua sendo `zip_codes`. A função devolve um OBJETO porque o nó HTTP do n8n
+parte array em itens. Sem a função, o fluxo volta às ferramentas.
+
+**A Evolution manda os eventos para UM endereço só.** Apontada para o bot, ela
+deixaria de alimentar o "Lifebox › Recebe-comprovante". Por isso o bot repassa
+cada evento para `/webhook/recebe`.
+
+Quando a equipe responde uma conversa, o bot sai dela (`lifebox:pausa:<chave>`
+no Redis, 12 h). O que o próprio bot enviou fica em `lifebox:sent:<id>`, senão o
+eco da Evolution contaria como resposta da equipe. Se a resposta promete que "a
+equipe responde" sem ter chamado `chamar_equipe`, o aviso sai mesmo assim: o
+modelo esquece a ferramenta, e sem ela ninguém fica sabendo. A saudação de
+primeiro contato é montada pelo fluxo, não pelo modelo, que errava gênero e
+idioma.
+
+**Ensaio sem mandar WhatsApp:** copie o fluxo com os nós que falam com a
+Evolution desligados (nó desligado passa o dado adiante sem fazer a
+requisição), prefixo próprio nas chaves do Redis e TTL curto, e uma limpeza da
+memória no Postgres no fim. Mande payload no formato `messages.upsert` e leia
+as execuções pela API. Nunca teste na instância de verdade: uma mensagem errada
+vai para cliente real. Pontos que dependem da LifeBox: DECISOES-ABERTAS item 35.
+
 ## Montagem e bags
 
 Marcar **Montado** e registrar o envio da bag são a mesma operação

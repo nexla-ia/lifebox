@@ -892,6 +892,43 @@ adicionais" e Personalizado sem prato continuam recusando. Vale na ficha da
 equipe e no link. Se a ideia era outra (só com plano mesmo), é voltar a
 regra.
 
+## 35. Bot do WhatsApp, a Letícia (28/12/2026) — pontos para vocês confirmarem
+
+A Letícia responde no WhatsApp da LifeBox quando a equipe não está (segunda a
+sexta fora das 9h–18h, e o fim de semana inteiro). Preço, cardápio, fechamento,
+entrega, retirada e cidades atendidas ela lê do sistema, ao vivo: mudou na
+tela, ela já fala o novo. O que ela não sabe, passa para vocês com um aviso na
+conversa "Você" do WhatsApp da LifeBox, e quando alguém da equipe responde a
+conversa ela sai dela por 12 horas.
+
+Diferenças entre os exemplos de conversa e o que está cadastrado. Ela fala o
+que está no sistema; se o certo é o texto, é corrigir o cadastro:
+
+1. **Fechamento dos pedidos:** o sistema fecha **sexta 18h**; o texto de vocês
+   diz quinta 6 PM.
+2. **Janela de entrega:** o sistema diz **12h30 às 20h**; o texto diz 1 a 8 PM.
+3. **Preço:** todos os planos saem **$0,12 acima** da arte (5 Small: $69,92 no
+   sistema, $69,80 na arte).
+4. **Bairros de Boston sem ZIP cadastrado:** Jamaica Plain (02130),
+   Charlestown (02129), Mattapan (02126), Hyde Park (02136), Roslindale (02131)
+   e West Roxbury (02132). Ela responde que não entregamos e oferece a
+   retirada. Se entregam, é cadastrar o ZIP em Configurações.
+5. **Green #2** aparece no texto do Detox e não está entre os sucos do
+   cadastro.
+6. **Mínimo de 5 refeições no Personalizado:** é regra do texto de vocês; o
+   sistema não trava. Ela fala o mínimo.
+
+O que ela não sabe e hoje passa para vocês. Com a resposta, ela passa a
+responder sozinha:
+
+7. Quanto tempo a marmita dura na geladeira, e se pode congelar.
+8. Quantos gramas tem o Large. Ela diz só que é a porção maior.
+
+E uma escolha:
+
+9. **O nome "Letícia"** veio do prompt antigo do fluxo. Se é o nome de alguém
+   da equipe, é melhor trocar, para o cliente não achar que falou com ela.
+
 ---
 
 ## Sobre o catálogo
