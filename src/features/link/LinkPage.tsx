@@ -4,7 +4,7 @@ import { money } from '../../lib/supabase'
 import { useQuery } from '../../lib/useQuery'
 import { ErrorState, Loading } from '../../ui/states'
 import {
-  codigoDoErro, criarPedidoLink, fetchCatalogoLink, fetchSemanaLink,
+  ERRO, codigoDoErro, criarPedidoLink, fetchCatalogoLink, fetchSemanaLink,
   type Identificacao,
 } from './api'
 import {
@@ -155,6 +155,7 @@ export function LinkPage() {
         cod === 'LB425' ? t.cupomInvalido
           : cod === 'LB429' ? t.erroLimite
           : cod === 'LB423' ? t.erroFechado
+          : cod === ERRO.semFormaPagamento ? t.erroPagamento
           : cod === 'LB422' ? t.naoEntregamos
           : cod === 'LB400' ? t.erroTelefone
           : error?.message ?? t.erroGenerico,

@@ -163,6 +163,8 @@ export const ERRO = {
   muitasTentativas: 'LB429',
   /** cupom que não existe ou foi desligado */
   cupomInvalido: 'LB425',
+  /** forma de pagamento faltando ou desligada (migration 20261229100000) */
+  semFormaPagamento: 'LB426',
 } as const
 
 export type CodigoErro = (typeof ERRO)[keyof typeof ERRO] | 'desconhecido'

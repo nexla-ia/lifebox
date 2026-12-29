@@ -100,6 +100,17 @@ async function irParaOPlano(page: Page) {
   await b.click()
 }
 
+/** A forma de pagamento é obrigatória (migration 20261229100000): sem ela a
+ *  confirmação no WhatsApp saía com "Como pagar" vazio. Confere que o botão
+ *  diz o que falta e escolhe a primeira forma que o link oferece. */
+async function escolherPagamento(page: Page) {
+  const fechar = page.getByRole('button', { name: 'Place order' })
+  await expect(fechar).toBeDisabled()
+  await expect(page.getByText('Still to choose: payment method')).toBeVisible()
+  await page.getByRole('group', { name: 'Payment method' }).getByRole('button').first().click()
+  await expect(fechar).toBeEnabled()
+}
+
 test.describe('link público', () => {
   test.describe.configure({ mode: 'serial' })
 
@@ -253,6 +264,7 @@ test.describe('link público', () => {
     // e o rótulo saiu do catálogo em inglês, não do name_snapshot em português
     await expect(page.getByText(`Suco ${marca}`)).toHaveCount(0)
 
+    await escolherPagamento(page)
     await page.getByRole('button', { name: 'Place order' }).click()
     await expect(page.getByRole('heading', { name: 'Order placed!' }))
       .toBeVisible({ timeout: 20_000 })
@@ -453,6 +465,7 @@ test.describe('link público', () => {
     await expect(page.getByLabel('Total')).toHaveText('$133.84')
 
     // o pedido grava o que a revisão mostrou: o servidor recalcula com o cupom
+    await escolherPagamento(page)
     await page.getByRole('button', { name: 'Place order' }).click()
     await expect(page.getByRole('heading', { name: 'Order placed!' }))
       .toBeVisible({ timeout: 20_000 })

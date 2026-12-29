@@ -55,6 +55,11 @@ begin
   v_w := fn_semana_atual();
   select menu_id into v_menu from weeks where id = v_w;
   insert into menu_dishes (menu_id, dish_id, active) values (v_menu, v_d1, true);
+
+  -- A forma de pagamento é obrigatória no link quando há forma ativa (LB426).
+  -- Os testes daqui até o bloco $pagamento$ são de outras regras, então
+  -- correm sem forma nenhuma; o bloco cria as suas. O rollback devolve as reais.
+  update payment_methods set active = false where active;
 end $fx$;
 
 -- ------------------------------------------------------------------ testes
@@ -571,6 +576,97 @@ begin
   raise notice 'MINIMO POR ZIP OK';
 end $minimo$;
 
+-- --------------------------------------- forma de pagamento (29/12/2026)
+-- O W53-0001 chegou ao cliente com "Como pagar" vazio: no link a forma era
+-- opcional e a mensagem só conhece a forma ESCOLHIDA.
+do $pagamento$
+declare
+  v_plan uuid; v_s uuid; v_d uuid; v_pm uuid; v_o uuid; r jsonb; v_txt text; v_itens jsonb;
+begin
+  select id into v_plan from plans  where name_en = 'TEST LINK';
+  select id into v_s    from sizes  where code = 'S';
+  select id into v_d    from dishes where name_en = 'Link dish';
+  v_itens := jsonb_build_array(jsonb_build_object('type','dish','dish_id',v_d,'qty',5));
+  -- os blocos de cima já fecharam pedidos; o limite por IP não é o assunto aqui
+  delete from public_requests where created_at <= now();
+
+  insert into payment_methods (name_pt, name_en, instructions_pt, instructions_en, active, position)
+    values ('Zelle teste', 'Zelle test', 'Zelle para (508) 555-0100', null, true, 1);
+  insert into payment_methods (name_pt, name_en, instructions_pt, pay_link, active, position)
+    values ('Venmo teste', 'Venmo test', '@teste', 'https://venmo.example/{numero_pedido}', true, 2)
+    returning id into v_pm;
+  insert into payment_methods (name_pt, name_en, instructions_pt, active, position)
+    values ('Desligada teste', 'Off test', 'nao aparece', false, 3);
+
+  raise notice 'pagamento: com forma ativa, o link exige a escolha';
+  begin
+    perform fn_link_criar_pedido(jsonb_build_object(
+      'phone','+15550100071','first_name','Sem Forma',
+      'street_address','1 Test St','zip_code','02118',
+      'kind','plan','plan_id',v_plan,'size_id',v_s,'items',v_itens));
+    raise exception 'FALHOU: fechou pedido sem forma de pagamento';
+  exception when sqlstate 'LB426' then raise notice '  ok  recusa sem forma (%)', sqlerrm;
+  end;
+  begin
+    perform fn_link_criar_pedido(jsonb_build_object(
+      'phone','+15550100071','first_name','Forma Desligada',
+      'street_address','1 Test St','zip_code','02118',
+      'payment_method_id', (select id from payment_methods where name_pt = 'Desligada teste'),
+      'kind','plan','plan_id',v_plan,'size_id',v_s,'items',v_itens));
+    raise exception 'FALHOU: aceitou forma desligada';
+  exception when sqlstate 'LB426' then raise notice '  ok  recusa forma desligada';
+  end;
+
+  raise notice 'pagamento: parceiro nao paga, entao nao escolhe';
+  insert into customers (first_name, phone_e164, is_partner)
+    values ('Parceiro Pagto', '+15550100072', true);
+  r := fn_link_criar_pedido(jsonb_build_object(
+    'phone','+15550100072','first_name','Parceiro Pagto',
+    'street_address','1 Test St','zip_code','02118',
+    'kind','plan','plan_id',v_plan,'size_id',v_s,'items',v_itens));
+  perform assert_eq(r->>'code' is not null, true, 'parceiro fecha sem forma');
+
+  raise notice 'pagamento: com a forma escolhida, a mensagem traz o como pagar dela';
+  r := fn_link_criar_pedido(jsonb_build_object(
+    'phone','+15550100071','first_name','Com Forma',
+    'street_address','1 Test St','zip_code','02118','payment_method_id', v_pm,
+    'kind','plan','plan_id',v_plan,'size_id',v_s,'items',v_itens));
+  select id into v_o from orders where code = r->>'code';
+  v_txt := fn_mensagem_pedido(v_o, 'pt')->>'texto';
+  perform assert_eq(position('@teste' in v_txt) > 0, true, 'instrucao da forma escolhida');
+  perform assert_eq(position('https://venmo.example/' || (r->>'code') in v_txt) > 0, true,
+                    'link com o numero do pedido');
+  perform assert_eq(position('Zelle teste' in v_txt), 0, 'so a escolhida');
+
+  raise notice 'pagamento: pedido SEM forma lista todas as ativas';
+  update orders set payment_method_id = null where id = v_o;
+  v_txt := fn_mensagem_pedido(v_o, 'pt')->>'texto';
+  perform assert_eq(position('Zelle para (508) 555-0100' in v_txt) > 0, true, 'lista o Zelle');
+  perform assert_eq(position('@teste' in v_txt) > 0, true, 'lista o Venmo');
+  perform assert_eq(position('nao aparece' in v_txt), 0, 'forma desligada fica de fora');
+  perform assert_eq(position(' ·  · ' in v_txt), 0, 'sem o ponto duplo da forma vazia');
+  perform assert_eq(position('{' in v_txt), 0, 'nenhuma variavel por substituir');
+  -- em ingles, a instrucao que falta cai para a do portugues
+  perform assert_eq(position('(508) 555-0100' in (fn_mensagem_pedido(v_o, 'en')->>'texto')) > 0,
+                    true, 'en sem instrucao usa a do portugues');
+
+  raise notice 'pagamento: o bot le as formas por fn_link_pagamento';
+  r := fn_link_pagamento();
+  perform assert_eq(jsonb_typeof(r->'formas'), 'array', 'objeto com a lista');
+  perform assert_eq((select count(*)::int from jsonb_array_elements(r->'formas') e
+                      where e->>'name_pt' = 'Desligada teste'), 0, 'desligada nao sai');
+  perform assert_eq((select count(*)::int from jsonb_array_elements(r->'formas') e
+                      where e ? 'recipient_keys'), 0, 'chaves do comprovante nao saem');
+  perform assert_eq((select e->>'pay_link' from jsonb_array_elements(r->'formas') e
+                      where e->>'name_pt' = 'Venmo teste'), null,
+                    'link com {numero_pedido} nao sai cru');
+  perform assert_eq((select e->>'instructions_en' from jsonb_array_elements(r->'formas') e
+                      where e->>'name_pt' = 'Zelle teste'), 'Zelle para (508) 555-0100',
+                    'instrucao en cai para a pt');
+
+  raise notice 'FORMA DE PAGAMENTO OK';
+end $pagamento$;
+
 -- ---------------------------------------------------- a porta e so a funcao
 -- Os dois ambientes barram o anon de formas diferentes, e as duas valem:
 -- no cluster local ele nao tem GRANT e leva 42501; no Supabase o bootstrap ja
@@ -628,6 +724,7 @@ begin
   perform fn_link_semana();
   perform fn_link_catalogo();
   perform fn_link_zip('02118');
+  perform fn_link_pagamento();
 
   reset role;
 
@@ -641,7 +738,7 @@ begin
    where n.nspname = 'public'
      and has_function_privilege('anon', p.oid, 'execute')
      and p.proname not in (
-       'fn_link_semana','fn_link_catalogo','fn_link_zip','fn_link_cidades','fn_link_identificar',
+       'fn_link_semana','fn_link_catalogo','fn_link_zip','fn_link_cidades','fn_link_pagamento','fn_link_identificar',
        'fn_link_precificar','fn_link_criar_pedido',
        'fn_convite','fn_aceitar_convite',
        -- a RLS chama estas tres, e a policy roda com o privilegio de QUEM

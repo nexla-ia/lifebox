@@ -48,6 +48,7 @@ export const T = {
     enderecoRetirada: 'Pick-up address',
     cozinhaCentral: 'CENTRAL KITCHEN',
     formaPagamento: 'Payment method',
+    formaPagamentoFalta: 'payment method',
     escolherPlano: 'Choose your plan',
     entregamos: 'Delivery available',
     naoEntregamos: 'We do not deliver to this ZIP yet.',
@@ -181,6 +182,7 @@ export const T = {
     erroGenerico: 'Something went wrong. Please try again.',
     erroLimite: 'Too many attempts. Please wait a few minutes.',
     erroFechado: 'Orders for this week just closed.',
+    erroPagamento: 'Choose how you want to pay.',
     voltar: 'Back',
   },
 
@@ -217,6 +219,7 @@ export const T = {
     enderecoRetirada: 'Endereço de retirada',
     cozinhaCentral: 'COZINHA CENTRAL',
     formaPagamento: 'Forma de pagamento',
+    formaPagamentoFalta: 'forma de pagamento',
     escolherPlano: 'Escolher plano',
     entregamos: 'Entregamos na sua região',
     naoEntregamos: 'Ainda não entregamos nesse ZIP.',
@@ -334,6 +337,7 @@ export const T = {
     erroGenerico: 'Algo deu errado. Tente de novo.',
     erroLimite: 'Muitas tentativas. Aguarde alguns minutos.',
     erroFechado: 'Os pedidos desta semana acabaram de fechar.',
+    erroPagamento: 'Escolha a forma de pagamento.',
     voltar: 'Voltar',
   },
 } satisfies Record<Idioma, Record<string, string>>

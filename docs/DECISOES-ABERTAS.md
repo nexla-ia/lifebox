@@ -892,42 +892,69 @@ adicionais" e Personalizado sem prato continuam recusando. Vale na ficha da
 equipe e no link. Se a ideia era outra (só com plano mesmo), é voltar a
 regra.
 
-## 35. Bot do WhatsApp, a Letícia (28/12/2026) — pontos para vocês confirmarem
+## 35. Bot do WhatsApp, a Dani (28/12/2026, revisto em 29/12) — pontos para vocês confirmarem
 
-A Letícia responde no WhatsApp da LifeBox quando a equipe não está (segunda a
-sexta fora das 9h–18h, e o fim de semana inteiro). Preço, cardápio, fechamento,
-entrega, retirada e cidades atendidas ela lê do sistema, ao vivo: mudou na
-tela, ela já fala o novo. O que ela não sabe, passa para vocês com um aviso na
-conversa "Você" do WhatsApp da LifeBox, e quando alguém da equipe responde a
-conversa ela sai dela por 12 horas.
+A Dani responde no WhatsApp da LifeBox quando a equipe não está (segunda a
+sexta fora das 9h–18h, e o fim de semana inteiro). Desde 29/12 ela segue o
+documento "LifeBox: treinamento da IA de atendimento": o roteiro do cliente
+novo, as frases de vocês com os mesmos emojis, o prazo por dia da semana
+(quinta 6 PM fecha o site; até sexta 6 PM é encaixe, que ela anota e passa para
+vocês; depois disso ela já fala do domingo seguinte) e a mensagem automática
+de escritório fechado.
 
-Diferenças entre os exemplos de conversa e o que está cadastrado. Ela fala o
-que está no sistema; se o certo é o texto, é corrigir o cadastro:
+Preço, cardápio, fechamento, entrega, retirada, cidades atendidas e dados de
+pagamento ela lê do sistema, ao vivo: mudou na tela, ela já fala o novo. O que
+ela não sabe, passa para vocês com o aviso "🙋🏻‍♀️ A IA precisa de vocês" na
+conversa "Você" do WhatsApp da LifeBox. Quando alguém da equipe responde a
+conversa, ela sai dela por 12 horas.
 
-1. **Fechamento dos pedidos:** o sistema fecha **sexta 18h**; o texto de vocês
-   diz quinta 6 PM.
-2. **Janela de entrega:** o sistema diz **12h30 às 20h**; o texto diz 1 a 8 PM.
+**Cidade fora da lista:** ela não diz sim nem não. Responde "Deixa eu
+confirmar com a equipe…" e avisa vocês. Cape Cod vai direto para a lista de
+espera.
+
+Diferenças entre o documento e o que está cadastrado. Ela fala o que está no
+sistema; se o certo é o documento, é corrigir o cadastro:
+
+1. **Janela de entrega:** o sistema diz **12h30 às 20h**; o documento diz 1 a
+   8 PM. É uma configuração sem tela; nos avisem que nós mudamos.
+2. **Retirada:** o sistema diz **domingo, 10h às 13h**; o documento diz
+   domingo depois das 3 PM.
 3. **Preço:** todos os planos saem **$0,12 acima** da arte (5 Small: $69,92 no
    sistema, $69,80 na arte).
-4. **Bairros de Boston sem ZIP cadastrado:** Jamaica Plain (02130),
+4. **Link do Venmo:** o cadastro tem `venmo.com/u/LifeboxFoods`; o documento
+   usa um link `kommo.cc`. Qual é o certo?
+5. **Cidades só no sistema:** Beverly, Chestnut Hill, Everett e Reading estão
+   cadastradas e não estão na lista do documento. Se não entregam lá, é
+   desligar o ZIP em Configurações.
+6. **Bairros de Boston sem ZIP cadastrado:** Jamaica Plain (02130),
    Charlestown (02129), Mattapan (02126), Hyde Park (02136), Roslindale (02131)
-   e West Roxbury (02132). Ela responde que não entregamos e oferece a
-   retirada. Se entregam, é cadastrar o ZIP em Configurações.
-5. **Green #2** aparece no texto do Detox e não está entre os sucos do
+   e West Roxbury (02132). Ela avisa vocês em vez de responder. Se entregam, é
+   cadastrar o ZIP em Configurações.
+7. **Green #2** aparece no texto do Detox e não está entre os sucos do
    cadastro.
-6. **Mínimo de 5 refeições no Personalizado:** é regra do texto de vocês; o
-   sistema não trava. Ela fala o mínimo.
+8. **Mínimo de 5 refeições no Personalizado:** é regra do documento; o sistema
+   não trava. Ela fala o mínimo.
+
+**Formas de pagamento (Configurações › Formas de pagamento):** é de lá que saem
+os dados da mensagem de confirmação e o que a Dani responde.
+- **Cartão** está sem instrução e sem link: quem escolhe cartão recebe a
+  confirmação sem dizer o que fazer. Sugestão de instrução: "A equipe vai te
+  mandar o link de pagamento do cartão por aqui."
+- **Zelle** tem o número no campo de link. Ele vai melhor na instrução, com o
+  nome de quem recebe: "(774) 707-6570 (Lifebox Foods LLC)".
+- **Cartão e Zelle não têm o texto em inglês.** Sem ele, quem pede em inglês
+  recebe a instrução em português.
 
 O que ela não sabe e hoje passa para vocês. Com a resposta, ela passa a
 responder sozinha:
 
-7. Quanto tempo a marmita dura na geladeira, e se pode congelar.
-8. Quantos gramas tem o Large. Ela diz só que é a porção maior.
+9. Quanto tempo a marmita dura na geladeira, e se pode congelar.
+10. Quantos gramas tem o Large. Ela diz só que é a porção maior.
 
-E uma escolha:
-
-9. **O nome "Letícia"** veio do prompt antigo do fluxo. Se é o nome de alguém
-   da equipe, é melhor trocar, para o cliente não achar que falou com ela.
+Ainda não feito, e combinado para as próximas etapas: o flyer dos planos como
+imagem (hoje ela manda a tabela em texto), o menu da semana seguinte abrindo
+na sexta 6 PM, o botão de ligar e desligar a Dani na plataforma, a consulta do
+pedido pelo telefone e o registro das bags pela conversa.
 
 ---
 

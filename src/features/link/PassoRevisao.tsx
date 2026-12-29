@@ -36,6 +36,8 @@ export function PassoRevisao({
   setPagamento: (id: string) => void
 }) {
   const enderecoRetirada = enderecoCozinha(catalogo.kitchen_address)
+  const faltaPagamento = catalogo.payment_methods.length > 0
+    && !catalogo.payment_methods.some((f) => f.id === dados.payment_method_id)
   const [preco, setPreco] = useState<Preco | null>(null)
   const [erroPreco, setErroPreco] = useState<string | null>(null)
   const [cupomDigitado, setCupomDigitado] = useState('')
@@ -327,8 +329,17 @@ export function PassoRevisao({
 
       {erro && <Aviso tom="danger">{erro}</Aviso>}
 
+      {/* sem forma escolhida, a confirmação no WhatsApp saía com "Como pagar"
+          vazio (28/12/2026). O servidor recusa também (LB426); aqui o botão
+          diz o que falta em vez de ficar apagado sem explicação */}
+      {faltaPagamento && (
+        <p className="text-[11.5px] text-ink-muted text-center">
+          {t.faltam} {t.formaPagamentoFalta}
+        </p>
+      )}
+
       <BotaoPrincipal onClick={onConfirmar}
-        disabled={!preco || confirmando}>
+        disabled={!preco || confirmando || faltaPagamento}>
         {confirmando ? t.enviando : t.confirmar}
       </BotaoPrincipal>
 

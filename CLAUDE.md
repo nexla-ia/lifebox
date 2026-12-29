@@ -852,7 +852,23 @@ Configurações › Cutoff e cozinha) e chega ao link por `fn_link_catalogo`
 (migration 20261216100000). Sem a migration, a chave falta e o aviso fica só
 com o horário. A forma de pagamento saiu do passo 1 e foi para a revisão,
 logo acima de "Place order": escolher antes de saber o total era pedir no
-escuro. Continua opcional, como sempre foi.
+escuro.
+
+**A forma de pagamento é obrigatória desde 29/12/2026** (migration
+20261229100000, relato da cliente: a confirmação do W53-0001 saiu com "🔑 Como
+pagar" vazio e "$69.92 · · aguardando pagamento"). Era opcional, e 41 de 126
+pedidos do mês não tinham forma nenhuma: a mensagem não tinha o que mostrar.
+A revisão diz "Still to choose: payment method" e o botão espera; o servidor
+recusa com **LB426** (`fn_link_criar_pedido`) — não LB400, que a tela do link
+lê como erro de telefone. Parceiro não escolhe: não paga. Sem nenhuma forma
+ativa a trava não existe, senão o link fecharia por falta de cadastro.
+
+Para o pedido que já nasceu sem forma (os antigos, os da equipe),
+`fn_mensagem_pedido` lista TODAS as ativas em "Como pagar", em vez de nada. O
+inglês cai no português quando falta a tradução, e o " ·  · " de variável
+vazia some. `fn_link_pagamento` dá ao bot as formas com os dados — sem
+`recipient_keys`, que é da conferência do comprovante, e sem o link que leva
+`{numero_pedido}`, que só existe depois do pedido.
 
 **Tamanho antes do plano** (reunião de 22/09/2026): o preço de cada plano
 depende do tamanho, então perguntar o plano primeiro era escolher no escuro.
@@ -1031,6 +1047,45 @@ requisição), prefixo próprio nas chaves do Redis e TTL curto, e uma limpeza d
 memória no Postgres no fim. Mande payload no formato `messages.upsert` e leia
 as execuções pela API. Nunca teste na instância de verdade: uma mensagem errada
 vai para cliente real. Pontos que dependem da LifeBox: DECISOES-ABERTAS item 35.
+
+**A IA se chama Dani e segue o documento de treinamento da cliente**
+("LifeBox: treinamento da IA de atendimento", 28/12/2026, no Drive dela): o
+roteiro do cliente novo em quatro passos, as frases dela com os mesmos
+emojis, e a bateria "Testes antes de ligar", que é por onde se confere uma
+mudança no prompt. As frases vão no prompt já com data, janela e link; o que
+é cadastro continua vindo do sistema.
+
+O prazo tem **três estados**, decididos pela hora: site aberto; **encaixe**
+(fechou, mas até `ENCAIXE_ATE` — sexta 18h, no CONFIG do fluxo — a equipe
+ainda tenta incluir, e ela anota e avisa); e **próxima** (já fala do domingo
+seguinte). No encaixe a confirmação da cidade NÃO diz a data: "a próxima
+entrega é dia 3" contradizia o "vou ver se dá tempo" do balão seguinte.
+
+Fora do horário, problema e reclamação recebem a **mensagem automática**
+("🤖 Mensagem automática… alguém da equipe vai verificar às 9 AM"), uma vez
+por conversa; o balão que começa com 🤖 tira o cumprimento do fluxo. O nome
+entra como `[nome]` no texto fixo e o primeiro nome só no fim do prompt:
+nome no meio quebraria o cache de prompt da OpenAI, que vale para o começo
+igual. Nome de perfil com número ou palavra de negócio ("Nails by…") não vira
+nome.
+
+Três coisas que a bateria pegou e que valem para mexer no prompt:
+
+- **Exemplo concreto vaza.** A cozinha fica em Framingham, e o modelo pôs
+  "Framingham" como cidade de quem nunca disse cidade, no aviso para a
+  equipe. A descrição do campo diz agora que só vale a cidade que a PESSOA
+  escreveu.
+- **Campo obrigatório na ferramenta derruba a resposta inteira.** Faltou
+  `resumo` numa chamada de `chamar_equipe` e o n8n recusou com "did not match
+  expected schema": a cliente recebeu "tive um probleminha". Só `motivo` é
+  obrigatório; o aviso se vira sem o resto.
+- **Ele copia a própria primeira resposta.** "Quanto custa?" depois da tabela
+  reenviava menu e cidade. A regra da conversa em andamento manda ler o que
+  já foi mandado e não repetir.
+
+No fluxo de TESTE dá para fixar a hora (`simularAgora`) e a semana
+(`simularSemana`), e simular as funções que ainda não estão no Supabase
+(`simularCidades`, `simularPagamento`). No bot de verdade nada disso é lido.
 
 ## Montagem e bags
 
