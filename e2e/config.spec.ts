@@ -102,7 +102,9 @@ test.describe('configurações', () => {
 
     await page.getByLabel('Dia do cutoff').selectOption('3')
     await page.getByLabel('Hora do cutoff').fill('16:30')
-    await page.getByRole('button', { name: 'Salvar' }).click()
+    // exact: a aba tem também "Salvar horários" e "Salvar endereço", e o nome
+    // casa por substring
+    await page.getByRole('button', { name: 'Salvar', exact: true }).click()
 
     // o aviso é o que diz à equipe que a semana ABERTA passou a valer o novo
     // horário — sem ele, parece que só a próxima muda

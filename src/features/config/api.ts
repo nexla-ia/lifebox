@@ -121,6 +121,37 @@ export async function salvarEnderecoCozinha(street: string, city: string) {
   return { error: null }
 }
 
+// ---------------------------------- janelas de domingo (29/12/2026)
+/** Entrega e retirada, como o link e o bot as leem (`fn_link_catalogo`).
+ *  Até 29/12 eram configuração sem tela: a equipe pedia e alguém mudava no
+ *  banco — e a retirada ficou 10h–13h no link enquanto a cozinha atendia das
+ *  15h às 21h. */
+export type Janela = { start: string; end: string }
+export type JanelasDomingo = { entrega: Janela; retirada: Janela }
+
+export async function fetchJanelas() {
+  const { data, error } = await supabase
+    .from('settings').select('key, value').in('key', ['delivery_window', 'pickup_window'])
+  if (error) return { data: null, error: { message: error.message } }
+  const ler = (k: string): Janela => {
+    const v = ((data ?? []).find((r) => r.key === k)?.value ?? {}) as Partial<Janela>
+    return { start: v.start ?? '', end: v.end ?? '' }
+  }
+  return { data: { entrega: ler('delivery_window'), retirada: ler('pickup_window') }, error: null }
+}
+
+/** As duas numa chamada, e confere as duas linhas que voltaram: sem ser
+ *  Administrador, a RLS devolve zero linhas e nenhum erro. */
+export async function salvarJanelas(j: JanelasDomingo) {
+  const { data, error } = await supabase.from('settings').upsert([
+    { key: 'delivery_window', value: j.entrega },
+    { key: 'pickup_window', value: j.retirada },
+  ]).select('key')
+  if (error) return { error: { message: error.message } }
+  if ((data?.length ?? 0) < 2) return { error: { message: 'Só o Administrador muda as janelas de domingo.' } }
+  return { error: null }
+}
+
 // ------------------------------------------------ formas de pagamento (9d)
 export type FormaPagamento = {
   id: string

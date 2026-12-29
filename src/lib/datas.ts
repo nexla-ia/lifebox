@@ -39,3 +39,17 @@ export function semanaIso(a: number, m: number, d: number): string {
   const semana = Math.ceil(((dia.getTime() - Date.UTC(anoIso, 0, 1)) / 86400000 + 1) / 7)
   return `${anoIso}-W${String(semana).padStart(2, '0')}`
 }
+
+/** 'YYYY-MM-DD' + n dias, pelo calendário (UTC só para a conta, que não tem
+ *  horário de verão no meio). n negativo volta. */
+export function somarDias(iso: string, n: number): string {
+  const [a, m, d] = iso.slice(0, 10).split('-').map(Number)
+  const dia = new Date(Date.UTC(a, m - 1, d + n))
+  return dia.toISOString().slice(0, 10)
+}
+
+/** A semana ISO de 'YYYY-MM-DD'. */
+export function semanaIsoDe(iso: string): string {
+  const [a, m, d] = iso.slice(0, 10).split('-').map(Number)
+  return semanaIso(a, m, d)
+}

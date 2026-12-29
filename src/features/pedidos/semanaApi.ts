@@ -1,5 +1,6 @@
 import type { Rascunho } from './api'
 import { supabase } from '../../lib/supabase'
+import { somarDias } from '../../lib/datas'
 
 /* Dados do painel da Semana. Ref: protótipo 10a e 9a.
  *
@@ -51,7 +52,19 @@ export type LinhaPedido = {
     valor_alterado: boolean
     paid_amount_cents: number
   } | null
+  /** Só no cartão sem pedido: a semana ('2026-W52') do último pedido ativo
+   *  antes desta, olhando as últimas `SEMANAS_ULTIMO_PEDIDO`. Separa, em
+   *  Aguardando seleção, quem acabou de receber de quem já vinha sem pedir —
+   *  a mensagem de segunda é diferente para cada um (áudio da cliente,
+   *  29/12/2026). */
+  ultimo_pedido?: string | null
 }
+
+/** Quantas semanas para trás o cartão procura o último pedido. A Aguardando
+ *  só traz quem pediu nas últimas `aguardando_semanas` (4) ou deu Skip na
+ *  anterior; oito cobre isso com folga e não chega perto do teto de mil
+ *  linhas do PostgREST, que cortaria a resposta sem erro. */
+const SEMANAS_ULTIMO_PEDIDO = 8
 
 export type PainelSemana = {
   resumo: ResumoSemana
@@ -72,7 +85,7 @@ const PERIODO_META = (iso: string) => iso   // '2026-W39'
  *  caladas: o segundo pedido da mesma pessoa não aparecia no quadro, e o
  *  pedido CANCELADO continuava na coluna de pagamento, porque o atalho segue
  *  apontando para ele. Agora os pedidos vêm de `orders`, sem os cancelados. */
-export async function fetchPainel(weekId: string, isoCode: string) {
+export async function fetchPainel(weekId: string, isoCode: string, inicioSemana: string) {
   // "Aguardando seleção" = quem comprou há pouco e ainda não pediu. A função
   // só insere quem falta e nunca sobrescreve, então rodar a cada abertura é
   // barato. Best-effort, como a conferência de avisos: se falhar, o quadro
@@ -163,6 +176,32 @@ export async function fetchPainel(weekId: string, isoCode: string) {
       },
     }))
   })
+
+  // O último pedido de quem está sem pedido nesta semana. Pedido cancelado
+  // não conta: a pessoa não recebeu nada.
+  const semPedido = [...new Set(linhas.filter((l) => !l.order).map((l) => l.customer_id))]
+  if (semPedido.length > 0) {
+    const anteriores = await supabase
+      .from('orders')
+      .select('customer_id, weeks!inner(iso_code, starts_on)')
+      .in('customer_id', semPedido)
+      .is('canceled_at', null)
+      .lt('weeks.starts_on', inicioSemana)
+      .gte('weeks.starts_on', somarDias(inicioSemana, -7 * SEMANAS_ULTIMO_PEDIDO))
+    if (anteriores.error) return { data: null, error: { message: anteriores.error.message } }
+    const ultimo = new Map<string, { iso: string; inicio: string }>()
+    for (const o of anteriores.data as unknown as {
+      customer_id: string; weeks: { iso_code: string; starts_on: string }
+    }[]) {
+      const atual = ultimo.get(o.customer_id)
+      if (!atual || o.weeks.starts_on > atual.inicio) {
+        ultimo.set(o.customer_id, { iso: o.weeks.iso_code, inicio: o.weeks.starts_on })
+      }
+    }
+    for (const l of linhas) {
+      if (!l.order) l.ultimo_pedido = ultimo.get(l.customer_id)?.iso ?? null
+    }
+  }
 
   return {
     error: null,

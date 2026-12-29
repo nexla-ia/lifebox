@@ -15,6 +15,7 @@ import {
 import { definirStatusSemana, dispensarDaSemana } from '../clientes/api'
 import { useAuth } from '../../lib/auth'
 import { BagsDoCliente } from '../montagem/BagsDoCliente'
+import { semanaIsoDe, somarDias } from '../../lib/datas'
 
 /* Painel da Semana. Ref: protótipo 10a (painel) e 9a (modo planilha).
  *
@@ -52,7 +53,7 @@ export function PainelSemana({
   weekId, isoCode, inicioSemana, podeEditarMeta, onNovoPedido, onAbrirPedido, passada = false,
 }: Props) {
   const { data, loading, error, reload } = useQuery(
-    () => fetchPainel(weekId, isoCode), [weekId, isoCode])
+    () => fetchPainel(weekId, isoCode, inicioSemana), [weekId, isoCode, inicioSemana])
   // A faixa "Sem pagamento" mora AQUI, não dentro dela: o quadro e a faixa
   // olham o mesmo pedido, e recarregar um sem o outro deixou a cliente com o
   // pedido em Confirmado no quadro e "Sem pagamento" em cima, com o botão
@@ -377,6 +378,8 @@ function Quadro({ linhas, onMudou, onAbrir, inicioSemana, weekId, onNovoPedido, 
           ? 'aguardando_pagamento' : l.order?.payment_status) === id)
 
   const fora = linhas.filter((l) => FORA_DO_TOTAL.includes(l.order_status))
+  // a semana de antes desta, '2026-W52': é ela que separa os dois grupos
+  const anterior = semanaIsoDe(somarDias(inicioSemana, -7))
 
   return (
     <section>
@@ -402,9 +405,29 @@ function Quadro({ linhas, onMudou, onAbrir, inicioSemana, weekId, onNovoPedido, 
                 <p className="border border-dashed border-line rounded-lg py-5 text-center text-[11.5px] text-ink-muted">
                   vazio
                 </p>
-              ) : (
+              ) : c.id === 'sem_pedido' ? (
                 // rolagem DENTRO da coluna (14/12/2026): Aguardando chegou a
                 // 61 cartões e empurrava o resto da tela para muito abaixo
+                <div className="flex flex-col gap-2 max-h-[70vh] overflow-y-auto pr-0.5 -mr-0.5">
+                  {gruposAguardando(lista, anterior).map((g) => g.lista.length > 0 && (
+                    <div key={g.id} className="flex flex-col gap-2">
+                      {/* o título acompanha a rolagem: com 60 cartões, o
+                          segundo grupo começa bem abaixo da dobra */}
+                      <h3 className="sticky top-0 z-[1] bg-muted-bg py-0.5 flex justify-between items-baseline gap-2 text-[11px] font-bold text-ink-3">
+                        <span>{g.titulo}</span>
+                        <span className="tnum">{g.lista.length}</span>
+                      </h3>
+                      <ul className="flex flex-col gap-2">
+                        {g.lista.map((l) => (
+                          <CartaoPedido key={l.customer_id} linha={l} nota={g.nota(l)}
+                                        coluna={c.id} onMudou={onMudou} onAbrir={onAbrir}
+                                        inicioSemana={inicioSemana} weekId={weekId} onNovoPedido={onNovoPedido} />
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              ) : (
                 <ul className="flex flex-col gap-2 max-h-[70vh] overflow-y-auto pr-0.5 -mr-0.5">
                   {lista.map((l) => (
                     // a chave é o PEDIDO, não a pessoa: o mesmo cliente pode
@@ -473,6 +496,27 @@ function Quadro({ linhas, onMudou, onAbrir, inicioSemana, weekId, onNovoPedido, 
   )
 }
 
+/** Aguardando seleção em dois grupos (áudio da cliente, 29/12/2026). Na
+ *  segunda, quem RECEBEU no domingo ganha o "chegou tudo certinho?", e o menu
+ *  vai com outra conversa para quem já vinha sem pedir — para separar, ela
+ *  abria a semana anterior e conferia um por um. Quem não recebeu vem do
+ *  pedido mais recente para o mais antigo: é a ordem de quem está mais perto
+ *  de voltar. */
+function gruposAguardando(lista: LinhaPedido[], anterior: string) {
+  const curta = (iso: string) => iso.slice(5)   // '2026-W52' → 'W52'
+  const porNome = (a: LinhaPedido, b: LinhaPedido) => a.cliente.localeCompare(b.cliente, 'pt-BR')
+  const recebeu = lista.filter((l) => l.ultimo_pedido === anterior).sort(porNome)
+  const naoRecebeu = lista.filter((l) => l.ultimo_pedido !== anterior).sort((a, b) =>
+    (b.ultimo_pedido ?? '').localeCompare(a.ultimo_pedido ?? '') || porNome(a, b))
+  return [
+    { id: 'recebeu', titulo: `📦 Recebeu na ${curta(anterior)}`, lista: recebeu,
+      nota: () => undefined },
+    { id: 'nao_recebeu', titulo: `Sem pedido na ${curta(anterior)}`, lista: naoRecebeu,
+      nota: (l: LinhaPedido) => (l.ultimo_pedido
+        ? `último pedido ${curta(l.ultimo_pedido)}` : 'sem pedido recente') },
+  ]
+}
+
 const PROXIMO: Record<string, string> = {
   aguardando_pagamento: 'comprovante_recebido',
   comprovante_recebido: 'confirmado',
@@ -537,9 +581,11 @@ async function dispensar(linha: LinhaPedido, weekId: string): Promise<string | n
 }
 
 function CartaoPedido({
-  linha, coluna, onMudou, onAbrir, inicioSemana, weekId, onNovoPedido,
+  linha, coluna, onMudou, onAbrir, inicioSemana, weekId, onNovoPedido, nota,
 }: {
   linha: LinhaPedido; coluna: string; onMudou: () => void
+  /** etiqueta a mais no cartão (o último pedido, em Aguardando seleção) */
+  nota?: string
   onAbrir: (orderId: string) => void
   inicioSemana: string; weekId: string; onNovoPedido: (clienteId?: string) => void
 }) {
@@ -596,6 +642,11 @@ function CartaoPedido({
         <span className="bg-muted-bg text-ink-3 rounded-full px-2 py-0.5 text-[10px] font-semibold">
           {rotuloStatus(linha.order_status)}
         </span>
+        {nota && (
+          <span className="border border-line text-ink-3 rounded-full px-2 py-0.5 text-[10px]">
+            {nota}
+          </span>
+        )}
         {linha.order?.post_cutoff && (
           <span className="bg-late text-white rounded-full px-2 py-0.5 text-[9.5px] font-bold">
             pós-cutoff

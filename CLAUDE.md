@@ -589,6 +589,18 @@ de status (`AcoesCliente`), as mesmas regras da ficha do cliente. Desfazer
 um Skip apaga a linha e a próxima abertura a repõe como Aguardando — é de
 propósito.
 
+**Aguardando seleção vem em dois grupos: quem recebeu na semana anterior e
+quem não** (áudio da cliente, 29/12/2026). Na segunda, quem recebeu ganha o
+"chegou tudo certinho?" e o menu vai com outra conversa para quem já vinha sem
+pedir; para separar, ela abria a semana anterior e conferia um por um. O grupo
+sai do último pedido ATIVO de cada pessoa nas oito semanas anteriores
+(`ultimo_pedido` em `fetchPainel`, consulta a `orders`, sem função nova), e o
+cartão do segundo grupo diz qual foi. Oito semanas, e não o histórico inteiro,
+por causa do teto de mil linhas do PostgREST, que corta a resposta sem erro.
+Quem não respondeu até o fechamento **continua como está**: a pessoa volta à
+primeira coluna na semana seguinte de qualquer jeito, e é isso que a planilha
+dela chamava de follow-up.
+
 **Apagar o cartão de Aguardando é DISPENSAR, não apagar a linha**
 (`fn_dispensar_da_semana`, migration 20261211140000, pedido da cliente,
 11/12/2026). Apagar só a linha não adiantaria: a próxima abertura a recriaria.
@@ -746,6 +758,12 @@ fechadas intactas.
 **RLS barra UPDATE devolvendo zero linhas, sem erro.** Toda ação de tela que
 depende de papel precisa de guard explícito no servidor, senão a Operação
 "salva" e nada muda. `fn_salvar_cutoff` levanta `LB403`.
+
+**Horários de domingo se mudam na tela** (Cutoff e cozinha, 29/12/2026).
+`delivery_window` e `pickup_window` existiam desde o começo, lidos pelo link e
+pelo bot por `fn_link_catalogo`, mas sem tela: a retirada ficou 10h–13h no link
+enquanto a cozinha atendia das 15h às 21h. As duas chaves vão num upsert só, que
+confere as duas linhas que voltaram.
 
 `recipient_keys` da forma de pagamento é a lista contra a qual a conferência do
 comprovante checa o destinatário (§9.3): chave faltando manda o comprovante

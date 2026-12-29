@@ -913,23 +913,23 @@ confirmar com a equipe…" e avisa vocês. Cape Cod vai direto para a lista de
 espera.
 
 Diferenças entre o documento e o que está cadastrado. Ela fala o que está no
-sistema; se o certo é o documento, é corrigir o cadastro:
+sistema; se o certo é o documento, é corrigir o cadastro. **Respondido por
+vocês em 29/12** nos itens 1 a 5:
 
-1. **Janela de entrega:** o sistema diz **12h30 às 20h**; o documento diz 1 a
-   8 PM. É uma configuração sem tela; nos avisem que nós mudamos.
-2. **Retirada:** o sistema diz **domingo, 10h às 13h**; o documento diz
-   domingo depois das 3 PM.
+1. **Janela de entrega:** fica **12h30 às 20h**, como já estava no sistema. ✅
+2. **Retirada:** passa a ser **domingo, 15h às 21h** (estava 10h às 13h). Desde
+   29/12 os dois horários se mudam na tela, em Configurações › Cutoff e
+   cozinha › Horários de domingo.
 3. **Preço:** todos os planos saem **$0,12 acima** da arte (5 Small: $69,92 no
-   sistema, $69,80 na arte).
-4. **Link do Venmo:** o cadastro tem `venmo.com/u/LifeboxFoods`; o documento
-   usa um link `kommo.cc`. Qual é o certo?
-5. **Cidades só no sistema:** Beverly, Chestnut Hill, Everett e Reading estão
-   cadastradas e não estão na lista do documento. Se não entregam lá, é
-   desligar o ZIP em Configurações.
+   sistema, $69,80 na arte). Vocês revisam os planos na próxima semana.
+4. **Link do Venmo:** fica o `venmo.com/u/LifeboxFoods`, que já é o do
+   cadastro: o Kommo não é mais usado. ✅
+5. **Cidades só no sistema:** Beverly, Chestnut Hill, Everett e Reading são
+   atendidas; faltavam no documento. ✅
 6. **Bairros de Boston sem ZIP cadastrado:** Jamaica Plain (02130),
    Charlestown (02129), Mattapan (02126), Hyde Park (02136), Roslindale (02131)
    e West Roxbury (02132). Ela avisa vocês em vez de responder. Se entregam, é
-   cadastrar o ZIP em Configurações.
+   cadastrar o ZIP em Configurações. *Ainda sem resposta.*
 7. **Green #2** aparece no texto do Detox e não está entre os sucos do
    cadastro.
 8. **Mínimo de 5 refeições no Personalizado:** é regra do documento; o sistema

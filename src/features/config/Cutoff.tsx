@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '../../lib/useQuery'
 import { ErrorState, Loading } from '../../ui/states'
-import { fetchCutoff, fetchEnderecoCozinha, salvarCutoff, salvarEnderecoCozinha } from './api'
+import {
+  fetchCutoff, fetchEnderecoCozinha, fetchJanelas, salvarCutoff, salvarEnderecoCozinha, salvarJanelas,
+  type Janela,
+} from './api'
 
 /* Configurações · Cutoff da semana. Ref: protótipo 9d.
  *
@@ -101,6 +104,8 @@ export function Cutoff({ podeEditar }: { podeEditar: boolean }) {
         selo <strong>pós-cutoff</strong>, e a cozinha recebe a recontagem.
       </section>
 
+      <JanelasDomingo podeEditar={podeEditar} />
+
       <EnderecoCozinha podeEditar={podeEditar} />
 
       <p className="text-[11.5px] text-ink-muted leading-relaxed">
@@ -109,6 +114,88 @@ export function Cutoff({ podeEditar }: { podeEditar: boolean }) {
         estavam — o pedido antigo continua explicável pelo cutoff que valia na época.
       </p>
     </div>
+  )
+}
+
+/** Entrega e retirada de domingo. O link mostra a da retirada a quem escolhe
+ *  retirar, e o bot do WhatsApp fala as duas — lendo daqui, ao vivo. */
+function JanelasDomingo({ podeEditar }: { podeEditar: boolean }) {
+  const { data, loading, error, reload } = useQuery(fetchJanelas, [])
+  const [entrega, setEntrega] = useState<Janela>({ start: '', end: '' })
+  const [retirada, setRetirada] = useState<Janela>({ start: '', end: '' })
+  const [salvando, setSalvando] = useState(false)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (data) { setEntrega(data.entrega); setRetirada(data.retirada) }
+  }, [data])
+
+  if (loading) return <Loading shape="cards" label="Carregando as janelas de domingo…" />
+  if (error) return <ErrorState message={error} onRetry={reload} />
+
+  const igual = (a: Janela, b: Janela) => a.start === b.start && a.end === b.end
+  const mudou = data ? !igual(entrega, data.entrega) || !igual(retirada, data.retirada) : false
+  // "HH:MM" compara como texto; fim antes do começo é engano de digitação
+  const valida = (j: Janela) => Boolean(j.start && j.end && j.start < j.end)
+  const problema = !valida(entrega) ? 'A entrega precisa de início e fim, com o fim depois do início.'
+    : !valida(retirada) ? 'A retirada precisa de início e fim, com o fim depois do início.' : null
+
+  async function salvar() {
+    setSalvando(true); setErro(null); setAviso(null)
+    const { error } = await salvarJanelas({ entrega, retirada })
+    setSalvando(false)
+    if (error) { setErro(error.message); return }
+    setAviso('Salvo. O link e a atendente do WhatsApp passam a usar o horário novo.')
+    reload()
+  }
+
+  const hora = 'border border-line-strong rounded-lg px-3 py-2 text-[16px] md:text-[13px] bg-surface-alt outline-none focus:border-brand tnum disabled:text-ink-muted'
+  const linha = (rotulo: string, j: Janela, set: (j: Janela) => void) => (
+    <div className="flex gap-3 flex-wrap items-end">
+      <span className="text-[12px] font-semibold text-ink-2 w-20 pb-2">{rotulo}</span>
+      <label className="flex flex-col gap-1">
+        <span className="text-[11.5px] font-semibold text-ink-2">Das</span>
+        <input type="time" value={j.start} disabled={!podeEditar} aria-label={`${rotulo}: início`}
+          onChange={(e) => set({ ...j, start: e.target.value })} className={hora} />
+      </label>
+      <label className="flex flex-col gap-1">
+        <span className="text-[11.5px] font-semibold text-ink-2">Até</span>
+        <input type="time" value={j.end} disabled={!podeEditar} aria-label={`${rotulo}: fim`}
+          onChange={(e) => set({ ...j, end: e.target.value })} className={hora} />
+      </label>
+    </div>
+  )
+
+  return (
+    <section className="bg-surface border border-line rounded-xl px-4 py-4 flex flex-col gap-3">
+      <h2 className="text-[13.5px] font-bold text-brand">Horários de domingo</h2>
+      <p className="text-[11.5px] text-ink-3 leading-relaxed">
+        O link mostra o horário da retirada a quem escolhe retirar na cozinha, e a
+        atendente do WhatsApp responde os dois a partir daqui.
+      </p>
+      {linha('Entrega', entrega, setEntrega)}
+      {linha('Retirada', retirada, setRetirada)}
+      {podeEditar && (
+        <div className="flex gap-3 items-center flex-wrap">
+          <button onClick={salvar} disabled={!mudou || salvando || Boolean(problema)}
+            className="bg-brand hover:bg-brand-hover disabled:bg-line-strong text-cream rounded-lg px-4 py-2 text-[12.5px] font-semibold">
+            {salvando ? 'Salvando…' : 'Salvar horários'}
+          </button>
+          {mudou && problema && <span className="text-[11.5px] text-danger">{problema}</span>}
+        </div>
+      )}
+      {aviso && (
+        <div role="status" className="bg-ok-bg border border-ok-line text-ok rounded-lg px-3 py-2 text-[12px]">
+          ✅ {aviso}
+        </div>
+      )}
+      {erro && (
+        <div role="alert" className="bg-danger-bg border border-danger-line text-danger rounded-lg px-3 py-2 text-[12px]">
+          {erro}
+        </div>
+      )}
+    </section>
   )
 }
 
