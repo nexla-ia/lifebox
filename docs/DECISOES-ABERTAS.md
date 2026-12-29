@@ -956,6 +956,25 @@ imagem (hoje ela manda a tabela em texto), o menu da semana seguinte abrindo
 na sexta 6 PM, o botão de ligar e desligar a Dani na plataforma, a consulta do
 pedido pelo telefone e o registro das bags pela conversa.
 
+## 36. CRM: quando a pessoa vira lead e quando vira cliente (29/12/2026)
+
+Respostas de vocês para a caixa de conversas do WhatsApp (plano em
+`docs/PLANO-CRM-ETAPA1.md`):
+
+- **Lead:** a pessoa vira lead no primeiro "oi" no WhatsApp, quando ainda não é
+  cliente.
+- **Conversão:** conta quando o pedido é **pago**, não quando é feito. Pedido
+  feito e não pago não converte, nem o cancelado por falta de pagamento. A
+  conversão entra na semana desse pedido.
+- **Quem atende na caixa:** a Danny e, quase sempre, a Letícia. A caixa abre
+  para o Administrador e para a Operação; a Cozinha não vê.
+
+**Isto muda uma regra do documento do projeto.** Ele dizia que a conversão
+conta "na semana em que o pedido foi feito, mesmo antes do pagamento", e que
+o pedido cancelado por falta de pagamento contava como convertido. Vale agora
+o que vocês decidiram: só pedido pago converte. Se um pagamento for desfeito
+por engano e não sobrar outro pedido pago, a conversão sai junto.
+
 ---
 
 ## Sobre o catálogo

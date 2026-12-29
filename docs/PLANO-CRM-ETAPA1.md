@@ -1,6 +1,7 @@
 # CRM, etapa 1: caixa de conversas e lead automático
 
-Plano de 29/12/2026, ainda **não implementado**. Modelo: as telas de
+Plano de 29/12/2026, ainda **não implementado**. As decisões da cliente
+estão no item 36 de `DECISOES-ABERTAS.md`. Modelo: as telas de
 Conversas e CRM do CliniSac (`nexla-ia/CliniSac`), simplificadas. Requisitos
 da cliente no documento "CRM da LifeBox" (Drive dela).
 
@@ -101,19 +102,32 @@ Na primeira mensagem **recebida** de um número:
 A **origem** do lead do WhatsApp é configuração (`settings`, escolhida em
 Configurações › Origens), não nome fixo no código.
 
-### Conversão
+### Conversão: no pedido PAGO (decidido em 29/12)
 
-O primeiro pedido do cliente marca `converted_at` e `converted_week_id` no
-lead do telefone dele e liga `customer_id`. Fica dentro de `fn_create_order`,
-na mesma transação. **Depende da Dani:** conversão no pedido feito (o que diz
-o documento-mestre) ou no pedido pago (o que diz o documento do CRM).
+A Danny respondeu: a pessoa é lead desde o primeiro "oi", e vira cliente quando
+o pedido é **pago**. Isso revoga o §6.4 para leads, que contava o pedido feito
+e até o cancelado por falta de pagamento (DECISOES-ABERTAS item 36).
+
+- O gatilho fica em `orders`, na mudança de `payment_status` para
+  `confirmado` ou `parcial`, e não em `fn_create_order`. Ele marca
+  `converted_at` e `converted_week_id` (a semana DO PEDIDO, não a do dia em
+  que se pagou) no lead do telefone e liga `customer_id`.
+- Parceria nasce confirmada com $0 e não converte, porque não houve
+  pagamento.
+- Pagamento desfeito (o clique errado no quadro) desfaz a conversão se não
+  sobrar outro pedido pago da pessoa. Por isso a conversão é recalculada a
+  partir dos pedidos, e não carimbada uma vez.
+- O `fn_overview_leads` já lê `converted_week_id` e não muda.
 
 ### RLS
 
-A equipe lê as duas tabelas. A Cozinha não lê nada, e o anon também não.
-Escrita só pelas funções. **Depende da Dani:** se a Operação também atende na
-caixa ou só o Administrador. O padrão proposto é as duas, porque é a Operação
-que conversa com cliente no dia a dia.
+Administrador e Operação leem as duas tabelas. A Cozinha não lê nada, e o
+anon também não. Escrita só pelas funções. Decidido em 29/12: quem atende é a
+Danny (Administrador) e, quase sempre, a Letícia (Operação).
+
+**Cada uma precisa entrar com o próprio login.** "Em atendimento" mostra QUEM
+assumiu. Com uma conta dividida, todas as conversas diriam o mesmo nome. Em
+29/12 o convite da Letícia e o da Danny estavam pendentes, nunca aceitos.
 
 ## n8n
 
