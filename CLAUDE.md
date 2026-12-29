@@ -1040,7 +1040,8 @@ também.
 **A área de entrega vai como LISTA no prompt, não como ferramenta**
 (`fn_link_cidades`, migration 20261228100000). Com ferramenta, o modelo
 respondia de cabeça em uma de cada quatro perguntas, e nos testes disse "sim"
-para Jamaica Plain, cujo ZIP a LifeBox não atende. Além da lista, o fluxo
+para Jamaica Plain, cujo ZIP a LifeBox ainda não atendia (entrou em
+29/12/2026). Além da lista, o fluxo
 confere em código as cidades e os ZIPs citados na mensagem e escreve o
 resultado no prompt. Os bairros de Boston (Dorchester, JP…) são um mapa
 bairro → ZIP no código do n8n: geografia, não cadastro. Quem decide se entrega

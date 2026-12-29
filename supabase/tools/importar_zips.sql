@@ -14,9 +14,11 @@
 --   · Os outros "códigos especiais" (ZIP de universidade, empresa, órgão):
 --     o PDF diz que exigem conferir o endereço.
 --   · Natick (01760): consta como "Depende".
---   · Bairros de Boston fora da aba (Charlestown, East Boston, Hyde Park,
---     Jamaica Plain, Mattapan, Roslindale, West Roxbury): "confirme a
---     cobertura".
+--   · East Boston, que estava fora da aba: "confirme a cobertura".
+--
+-- Charlestown, Hyde Park, Jamaica Plain, Mattapan, Roslindale e West Roxbury
+-- também estavam fora da aba e entraram em 29/12/2026, quando a LifeBox
+-- confirmou que entrega neles (DECISOES-ABERTAS item 35).
 --
 -- Só INSERE. ZIP que já existe fica como está — cidade, rota, ativo e pedido
 -- mínimo podem ter sido acertados à mão na tela, e uma planilha não passa
@@ -75,13 +77,17 @@ select city, rota, unnest(zips) from (values
   ('Burlington',      'Boston', array['01803']),
   ('Cambridge',       'Boston', array['02138','02139','02140','02141','02142']),
   ('Chelmsford',      'Boston', array['01824','01863']),
+  ('Charlestown',     'Boston', array['02129']),
   ('Chelsea',         'Boston', array['02150']),
   ('Dorchester',      'Boston', array['02121','02122','02124','02125']),
   ('Dracut',          'Boston', array['01826']),
+  ('Hyde Park',       'Boston', array['02136']),
+  ('Jamaica Plain',   'Boston', array['02130']),
   ('Lexington',       'Boston', array['02420','02421']),
   ('Lowell',          'Boston', array['01850','01851','01852','01854']),
   ('Lynn',            'Boston', array['01901','01902','01904','01905']),
   ('Malden',          'Boston', array['02148']),
+  ('Mattapan',        'Boston', array['02126']),
   ('Medford',         'Boston', array['02155']),
   ('Melrose',         'Boston', array['02176']),
   ('Newton',          'Boston', array['02458','02459','02460','02461','02462','02464',
@@ -89,6 +95,7 @@ select city, rota, unnest(zips) from (values
   ('North Billerica', 'Boston', array['01862']),
   ('Peabody',         'Boston', array['01960']),
   ('Revere',          'Boston', array['02151']),
+  ('Roslindale',      'Boston', array['02131']),
   ('Roxbury',         'Boston', array['02119','02120']),
   ('Salem',           'Boston', array['01970']),
   ('Saugus',          'Boston', array['01906']),
@@ -99,6 +106,7 @@ select city, rota, unnest(zips) from (values
   ('Waltham',         'Boston', array['02451','02452','02453']),
   ('Watertown',       'Boston', array['02472']),
   ('Wellesley',       'Boston', array['02481','02482']),
+  ('West Roxbury',    'Boston', array['02132']),
   ('Wilmington',      'Boston', array['01887']),
   ('Woburn',          'Boston', array['01801']),
   -- Marlborough

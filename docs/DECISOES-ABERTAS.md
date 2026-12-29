@@ -914,7 +914,7 @@ espera.
 
 Diferenças entre o documento e o que está cadastrado. Ela fala o que está no
 sistema; se o certo é o documento, é corrigir o cadastro. **Respondido por
-vocês em 29/12** nos itens 1 a 5:
+vocês em 29/12** nos itens 1 a 6:
 
 1. **Janela de entrega:** fica **12h30 às 20h**, como já estava no sistema. ✅
 2. **Retirada:** passa a ser **domingo, 15h às 21h** (estava 10h às 13h). Desde
@@ -926,10 +926,10 @@ vocês em 29/12** nos itens 1 a 5:
    cadastro: o Kommo não é mais usado. ✅
 5. **Cidades só no sistema:** Beverly, Chestnut Hill, Everett e Reading são
    atendidas; faltavam no documento. ✅
-6. **Bairros de Boston sem ZIP cadastrado:** Jamaica Plain (02130),
-   Charlestown (02129), Mattapan (02126), Hyde Park (02136), Roslindale (02131)
-   e West Roxbury (02132). Ela avisa vocês em vez de responder. Se entregam, é
-   cadastrar o ZIP em Configurações. *Ainda sem resposta.*
+6. **Bairros de Boston:** Jamaica Plain (02130), Charlestown (02129),
+   Mattapan (02126), Hyde Park (02136), Roslindale (02131) e West Roxbury
+   (02132) estão cadastrados desde 29/12, na rota Boston, a pedido de vocês. O
+   link aceita pedido deles e a Dani já os conta como área de entrega. ✅
 7. **Green #2** aparece no texto do Detox e não está entre os sucos do
    cadastro.
 8. **Mínimo de 5 refeições no Personalizado:** é regra do documento; o sistema
