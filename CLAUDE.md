@@ -1195,20 +1195,30 @@ O liga/desliga da Dani **não está na tela** enquanto o bot não estiver ligado
 nasce pelo n8n, e mexer numa de verdade tiraria um cliente da Dani.
 
 **Os fluxos do n8n são "lifebox - entrada" e "lifebox - enviar"** (30/12/2026,
-nascem inativos). Os dois usam as credenciais "lifebox" que já existiam (a do
-Supabase com a service_role e a da Evolution), então nenhuma chave passa por
-fora do n8n. A entrada repassa o evento CRU para `/webhook/recebe` antes de
-tudo, e o comprovante não percebe a troca. O envio confere o
-`x-lifebox-segredo` lendo `segredos` com a mesma credencial. O endereço dos
-dois não vai para o repositório: o caminho aleatório é a única proteção, como
-o do `/webhook/recebe`.
+ligados no mesmo dia, com a Evolution apontada para a entrada). Os dois usam
+as credenciais "lifebox" que já existiam (a do Supabase com a service_role e a
+da Evolution), então nenhuma chave passa por fora do n8n. A entrada repassa o
+`messages.upsert` CRU para `/webhook/recebe` antes de tudo, e o comprovante
+não percebe a troca. O envio confere o `x-lifebox-segredo` lendo `segredos`
+com a mesma credencial. O endereço dos dois não vai para o repositório: o
+caminho aleatório é a única proteção, como o do `/webhook/recebe`.
+
+**A Evolution não manda `messages.upsert` do que sai pela API**, só do que sai
+pelo celular. O que a API manda volta como `send.message`, que é um evento à
+parte no webhook (`SEND_MESSAGE`). Sem ele, a confirmação de pedido ficava
+pendente sem eco, e em 10 minutos a caixa dizia "não foi enviada" sobre uma
+mensagem que o cliente já tinha respondido (30/12/2026, seis no primeiro dia).
+A entrada trata o `send.message` como mensagem nossa e não baixa o anexo
+de novo: quem mandou já o subiu. O comprovante não recebe esse evento. Hoje
+só dois fluxos mandam pela API dessa instância, e os dois registram antes
+de enviar: o Confirma-pedido do "Lifebox" e o "lifebox - enviar". Fluxo novo
+que mande sem registrar aparece na caixa como resposta da equipe e cala a
+Dani.
 
 O que eles não fazem: **responder citando** (o nó da Evolution não tem o
-campo, e por isso a tela não oferece), e a foto mandada pela caixa sobe DUAS
-vezes no bucket, porque o eco é baixado antes de o banco reconhecê-lo. Para
-ligar a Dani, o bot tem de sair do Redis: tirar o próprio "Repassar" (senão o
-comprovante recebe tudo em dobro) e registrar cada envio com
-`fn_wa_registrar_envio` + `fn_wa_status`.
+campo, e por isso a tela não oferece). Para ligar a Dani, o bot tem de sair
+do Redis: tirar o próprio "Repassar" (senão o comprovante recebe tudo em
+dobro) e registrar cada envio com `fn_wa_registrar_envio` + `fn_wa_status`.
 
 ## Montagem e bags
 

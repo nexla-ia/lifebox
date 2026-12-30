@@ -6,10 +6,14 @@ das migrations, 741 linhas nos dois sentidos, e a suíte SQL passando lá. A
 Dani nasce desligada e o envio também. Em 30/12/2026: a tela `/conversas` e a
 migration 20261230100000 (nome da equipe, eco tolerante a espaço, confirmação
 do pedido registrada), aplicada e conferida no mesmo dia (743 linhas
-idênticas, suíte SQL passando), e os fluxos do n8n de entrada e envio,
-inativos. A tela foi exercitada contra o Supabase com uma conversa de teste,
+idênticas, suíte SQL passando), e os fluxos do n8n de entrada e envio.
+A tela foi exercitada contra o Supabase com uma conversa de teste,
 apagada no fim: abrir, ler, receber ao vivo, assumir, responder, anexar,
-finalizar, devolver, Operação vendo o nome de quem atende, e o celular. As decisões da cliente
+finalizar, devolver, Operação vendo o nome de quem atende, e o celular.
+**Passo 4 feito em 30/12/2026:** os dois fluxos ligados, a Evolution apontada
+para a entrada e `webhook_wa_enviar` preenchido, e a caixa recebe as conversas
+de verdade. No mesmo dia entrou o `SEND_MESSAGE` no webhook: sem ele, o eco da
+confirmação de pedido não chegava (ver CLAUDE.md). As decisões da cliente
 estão no item 36 de `DECISOES-ABERTAS.md`. Modelo: as telas de
 Conversas e CRM do CliniSac (`nexla-ia/CliniSac`), simplificadas. Requisitos
 da cliente no documento "CRM da LifeBox" (Drive dela).
@@ -204,6 +208,7 @@ tela e motivo de finalização.
 3. Tela no ar. Ela abre vazia, e isso é esperado: ainda não chega mensagem.
 4. Com o seu ok, apontar a Evolution para a entrada. A partir daí as
    mensagens novas entram. O histórico de antes não vem: a Evolution não
-   devolve conversa antiga de forma confiável.
+   devolve conversa antiga de forma confiável. Feito em 30/12/2026, com
+   `MESSAGES_UPSERT` e `SEND_MESSAGE` ligados no webhook.
 5. Ligar a Dani é outra decisão. A caixa funciona com ela desligada, e todas
    as conversas ficam na Recepção para a equipe.
