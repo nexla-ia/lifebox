@@ -212,3 +212,6 @@ tela e motivo de finalização.
    `MESSAGES_UPSERT` e `SEND_MESSAGE` ligados no webhook.
 5. Ligar a Dani é outra decisão. A caixa funciona com ela desligada, e todas
    as conversas ficam na Recepção para a equipe.
+   Em 30/12/2026 o bot passou a receber pela entrada e a registrar cada
+   envio, e o botão de ligar e desligar entrou no cabeçalho da caixa. Ele
+   continua desligado até a equipe ligar.

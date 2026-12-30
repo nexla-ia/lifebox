@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '../../lib/useQuery'
 import { EmptyState, ErrorState, Loading } from '../../ui/states'
 import { conferirEnvios, conversaDoCliente, escutarCaixa, fetchCaixa, type Conversa } from './api'
-import { ABAS, casaBusca, ehEstado, nomeDaConversa, quandoNaLista, type Estado } from './formato'
+import { ABAS, casaBusca, ehEstado, nomeDaConversa, QUANDO_A_DANI_RESPONDE, quandoNaLista, type Estado } from './formato'
+import { ChaveDaDani } from './ChaveDaDani'
 import { PainelConversa } from './PainelConversa'
 
 /* Caixa de conversas do WhatsApp (CRM, etapa 1). Ref: docs/PLANO-CRM-ETAPA1.md.
@@ -104,15 +105,7 @@ export function ConversasPage() {
     <div className="h-[calc(100dvh-3rem)] md:h-dvh flex flex-col">
       <header className="px-5 pt-4 pb-3 flex items-center gap-3 flex-wrap border-b border-line bg-cream">
         <h1 className="text-base font-bold text-brand">Conversas</h1>
-        <span
-          className={`text-[11.5px] rounded-full px-2.5 py-0.5 border ${
-            data.botAtivo ? 'bg-ok-bg border-ok-line text-ok' : 'bg-muted-bg border-line text-ink-3'}`}
-          title={data.botAtivo
-            ? 'A Dani responde quem está na Recepção.'
-            : 'A Dani não responde ninguém: toda conversa fica com a equipe.'}
-        >
-          🤖 Dani {data.botAtivo ? 'ligada' : 'desligada'}
-        </span>
+        <ChaveDaDani ligada={data.botAtivo} onMudou={reload} />
         <div className="flex-1" />
         <input
           aria-label="Buscar conversa"
@@ -149,9 +142,11 @@ export function ConversasPage() {
             ))}
           </nav>
 
-          {aba === 'recepcao' && !data.botAtivo && conversas.length > 0 && (
+          {aba === 'recepcao' && conversas.length > 0 && (
             <p className="px-4 py-2 text-[11.5px] text-ink-3 bg-surface-alt border-b border-line">
-              A Dani está desligada: estas conversas esperam alguém da equipe.
+              {data.botAtivo
+                ? `A Dani responde estas conversas ${QUANDO_A_DANI_RESPONDE}. No resto do tempo, elas esperam a equipe.`
+                : 'A Dani está desligada: estas conversas esperam alguém da equipe.'}
             </p>
           )}
 

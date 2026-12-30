@@ -163,6 +163,13 @@ export async function conversaDoCliente(cliente: string): Promise<string | null>
   return (p.data?.id as string | undefined) ?? null
 }
 
+/** Liga ou desliga a Dani (`fn_wa_definir_bot`: equipe, com registro no
+ *  audit_log de quem mexeu). */
+export async function definirDani(ligada: boolean): Promise<string | null> {
+  const { error } = await supabase.rpc('fn_wa_definir_bot', { p_ativo: ligada })
+  return error ? error.message : null
+}
+
 /** Avisa quando algo muda na caixa. O Realtime respeita a RLS: a Cozinha não
  *  recebe nada. Devolve a função que desliga. */
 export function escutarCaixa(aoMudar: (tabela: 'conversa' | 'mensagem', conversa: string | null) => void) {

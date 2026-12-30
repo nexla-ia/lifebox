@@ -15,6 +15,12 @@ export const ABAS: { id: Estado; rotulo: string }[] = [
 export const ehEstado = (v: string | null): v is Estado =>
   v === 'recepcao' || v === 'atendimento' || v === 'finalizada'
 
+/** Quando a Dani responde, ligada: fora do horário da equipe (item 35 das
+ *  DECISOES). O horário mora no fluxo do n8n ("lifebox - bot", CONFIG
+ *  HORARIO_EQUIPE do nó Normalizar), não no banco; mudou lá, muda aqui. */
+export const QUANDO_A_DANI_RESPONDE =
+  'quando a equipe não está: de segunda a sexta antes das 9h e depois das 18h, e o fim de semana inteiro'
+
 /** O fuso da operação: quem lê a caixa está em Boston. */
 const FUSO = 'America/New_York'
 

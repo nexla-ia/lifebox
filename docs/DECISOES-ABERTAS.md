@@ -911,6 +911,13 @@ ela não sabe, passa para vocês com o aviso "🙋🏻‍♀️ A IA precisa de 
 conversa "Você" do WhatsApp da LifeBox. Quando alguém da equipe responde a
 conversa, ela sai dela por 12 horas.
 
+**Desde 30/12/2026 ela está ligada à caixa de Conversas, e começa
+DESLIGADA.** Quem liga é a equipe, no botão "Ligar a Dani" do cabeçalho de
+Conversas (Administrador e Operação; fica registrado quem mexeu). Ligada, ela
+responde as conversas da Recepção no horário acima; conversa Em atendimento
+fica com quem assumiu. Desligar vale na hora, até para uma resposta que ela
+esteja escrevendo.
+
 **Cidade fora da lista:** ela não diz sim nem não. Responde "Deixa eu
 confirmar com a equipe…" e avisa vocês. Cape Cod vai direto para a lista de
 espera.
@@ -956,7 +963,7 @@ responder sozinha:
 
 Ainda não feito, e combinado para as próximas etapas: o flyer dos planos como
 imagem (hoje ela manda a tabela em texto), o menu da semana seguinte abrindo
-na sexta 6 PM, o botão de ligar e desligar a Dani na plataforma, a consulta do
+na sexta 6 PM, a consulta do
 pedido pelo telefone e o registro das bags pela conversa.
 
 ## 36. CRM: quando a pessoa vira lead e quando vira cliente (29/12/2026)

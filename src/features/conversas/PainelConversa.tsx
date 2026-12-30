@@ -122,7 +122,9 @@ export function PainelConversa({ conversa: c, equipe, botAtivo, versao, onVoltar
   const souEu = c.assigned_to === profile?.id
 
   const situacao = c.state === 'recepcao'
-    ? (botAtivo ? 'Na Recepção: a Dani responde.' : 'Na Recepção, esperando a equipe (a Dani está desligada).')
+    ? (botAtivo
+        ? 'Na Recepção: a Dani responde fora do horário da equipe.'
+        : 'Na Recepção, esperando a equipe (a Dani está desligada).')
     : c.state === 'atendimento'
       ? (responsavel
           ? `Em atendimento com ${souEu ? 'você' : responsavel}${c.assigned_at ? ` desde ${quandoNaLista(c.assigned_at)}` : ''}.`

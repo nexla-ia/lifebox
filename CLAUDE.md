@@ -1071,13 +1071,34 @@ bairro → ZIP no código do n8n: geografia, não cadastro. Quem decide se entre
 continua sendo `zip_codes`. A função devolve um OBJETO porque o nó HTTP do n8n
 parte array em itens. Sem a função, o fluxo volta às ferramentas.
 
-**A Evolution manda os eventos para UM endereço só.** Apontada para o bot, ela
-deixaria de alimentar o "Lifebox › Recebe-comprovante". Por isso o bot repassa
-cada evento para `/webhook/recebe`.
+**A mensagem chega ao bot pela caixa de Conversas, não pela Evolution**
+(30/12/2026). A Evolution manda os eventos para UM endereço só, o da "lifebox -
+entrada", que grava a mensagem e só a repassa ao bot quando `fn_wa_receber`
+devolve `bot: true` (conversa na Recepção e `wa_bot_ativo` ligado), com o id da
+conversa junto. Antes de mandar, o bot confere de novo no banco o estado da
+conversa e a chave: se alguém assumiu, ou desligou a Dani, enquanto ela
+pensava, nada sai. O horário (fora do expediente da equipe) continua no CONFIG
+do fluxo.
 
-Quando a equipe responde uma conversa, o bot sai dela (`lifebox:pausa:<chave>`
-no Redis, 12 h). O que o próprio bot enviou fica em `lifebox:sent:<id>`, senão o
-eco da Evolution contaria como resposta da equipe. Se a resposta promete que "a
+Quem diz que a equipe assumiu é o banco: responder pela caixa ou pelo celular
+põe a conversa em atendimento, e ela volta para a Dani depois de
+`wa_atendimento_horas` sem resposta da equipe. A pausa e a marca de envio que
+moravam no Redis saíram; ele ficou com o buffer e a última conversa. **Cada
+balão é registrado antes de sair** (`fn_wa_registrar_envio` → envio →
+`fn_wa_status`), senão o eco contaria como resposta da equipe. O registro vai
+um por vez, porque em paralelo os balões nasciam fora de ordem na caixa, e
+**não repete em caso de falha**: o nó copiado da entrada tinha `retryOnFail`,
+e no ensaio um INSERT repetido depois de uma resposta ruim gravou cada balão
+três vezes.
+
+Duas do nó HTTP do n8n, pagas no mesmo ensaio: a resposta
+`application/vnd.pgrst.object+json` chega como TEXTO em `data`, porque o nó
+não a reconhece como JSON (força `responseFormat: json`), e rpc que devolve
+escalar (`"uuid"`) é recusada no modo JSON (usa `text`). A primeira passou o
+primeiro cenário pelo motivo errado: a Dani ficava calada porque não lia a
+chave, não porque a chave estava desligada.
+
+Se a resposta promete que "a
 equipe responde" sem ter chamado `chamar_equipe`, o aviso sai mesmo assim: o
 modelo esquece a ferramenta, e sem ela ninguém fica sabendo. A saudação de
 primeiro contato é montada pelo fluxo, não pelo modelo, que errava gênero e
@@ -1086,8 +1107,11 @@ idioma.
 **Ensaio sem mandar WhatsApp:** copie o fluxo com os nós que falam com a
 Evolution desligados (nó desligado passa o dado adiante sem fazer a
 requisição), prefixo próprio nas chaves do Redis e TTL curto, e uma limpeza da
-memória no Postgres no fim. Mande payload no formato `messages.upsert` e leia
-as execuções pela API. Nunca teste na instância de verdade: uma mensagem errada
+memória no Postgres no fim. Na cópia, o "Dani ligada?" lê uma chave de
+`settings` só do ensaio, e o envio ao cliente vira um Code que devolve id
+falso, para o registro e a confirmação rodarem de verdade. Mande payload no
+formato `messages.upsert`, com `lifebox.conversation_id` de uma conversa
+criada por `fn_wa_receber` com telefone +1555, e leia as execuções pela API. Nunca teste na instância de verdade: uma mensagem errada
 vai para cliente real. Pontos que dependem da LifeBox: DECISOES-ABERTAS item 35.
 
 **A IA se chama Dani e segue o documento de treinamento da cliente**
@@ -1192,11 +1216,17 @@ texto **sem contar espaço e quebra de linha** (`fn_wa_texto_igual`): o
 WhatsApp pode devolver sem a quebra do fim, e eco que não casa vira "a equipe
 respondeu".
 
-O liga/desliga da Dani **não está na tela** enquanto o bot não estiver ligado
-à caixa: um botão que não muda nada é pior que nenhum. A tela mostra o estado.
+**O liga/desliga da Dani está no cabeçalho da caixa** (`ChaveDaDani`,
+30/12/2026), para Administrador e Operação, por `fn_wa_definir_bot`, que grava
+quem mexeu no `audit_log`. O fluxo fica sempre conectado e ativo; a chave é
+lida a cada mensagem, e desligar vale até para a resposta que ela estiver
+escrevendo. Nasce desligada. Ligada, ela responde só fora do horário da
+equipe, e a tela diz isso: o horário mora no CONFIG do n8n e o texto em
+`QUANDO_A_DANI_RESPONDE`; mudou um, muda o outro.
 
 `e2e/conversas.spec.ts` só LÊ. Assumir e responder ficam no SQL: a conversa só
-nasce pelo n8n, e mexer numa de verdade tiraria um cliente da Dani.
+nasce pelo n8n, e mexer numa de verdade tiraria um cliente da Dani. O botão
+da Dani ele confere sem clicar, pelo mesmo motivo.
 
 **Os fluxos do n8n são "lifebox - entrada" e "lifebox - enviar"** (30/12/2026,
 ligados no mesmo dia, com a Evolution apontada para a entrada). Os dois usam
@@ -1214,15 +1244,15 @@ pendente sem eco, e em 10 minutos a caixa dizia "não foi enviada" sobre uma
 mensagem que o cliente já tinha respondido (30/12/2026, seis no primeiro dia).
 A entrada trata o `send.message` como mensagem nossa e não baixa o anexo
 de novo: quem mandou já o subiu. O comprovante não recebe esse evento. Hoje
-só dois fluxos mandam pela API dessa instância, e os dois registram antes
-de enviar: o Confirma-pedido do "Lifebox" e o "lifebox - enviar". Fluxo novo
+três fluxos mandam pela API dessa instância, e os três registram antes de
+enviar: o Confirma-pedido do "Lifebox", o "lifebox - enviar" e o bot. Os
+avisos do bot para a equipe vão para a conversa "Você" e não são registrados:
+a entrada os descarta pela marca invisível. Fluxo novo
 que mande sem registrar aparece na caixa como resposta da equipe e cala a
 Dani.
 
 O que eles não fazem: **responder citando** (o nó da Evolution não tem o
-campo, e por isso a tela não oferece). Para ligar a Dani, o bot tem de sair
-do Redis: tirar o próprio "Repassar" (senão o comprovante recebe tudo em
-dobro) e registrar cada envio com `fn_wa_registrar_envio` + `fn_wa_status`.
+campo, e por isso a tela não oferece).
 
 ## CRM, etapa 2: funil, lembretes e origem
 

@@ -8,7 +8,11 @@ import './env'
  *  conversa só nasce pelo n8n (fn_wa_receber é da service_role), então o e2e
  *  não tem como montar uma de teste — e mexer numa conversa de verdade seria
  *  tirar um cliente da Dani ou responder a ele. Essas regras estão provadas em
- *  supabase/tests/conversas_test.sql, com a Operação chamando cada função. */
+ *  supabase/tests/conversas_test.sql, com a Operação chamando cada função.
+ *
+ *  O botão de ligar e desligar a Dani também não é clicado: ligaria a IA para
+ *  os clientes de verdade. O teste confere que ele está lá, para os dois
+ *  perfis, dizendo o contrário do estado. */
 
 const PERFIS = [
   { nome: 'Administrador', email: process.env.E2E_EMAIL, senha: process.env.E2E_SENHA },
@@ -36,7 +40,11 @@ for (const p of PERFIS) {
       await expect(page.locator('#menu-lateral')).toContainText('Conversas')
       await page.locator('#menu-lateral').getByRole('link', { name: /Conversas/ }).click()
       await expect(page.getByRole('heading', { name: 'Conversas' })).toBeVisible()
-      await expect(page.getByText(/^🤖 Dani (ligada|desligada)$/)).toBeVisible()
+      const selo = page.getByText(/^🤖 Dani (ligada|desligada)$/)
+      await expect(selo).toBeVisible()
+      // exact: "Desligar a Dani" contém "ligar a Dani", e o nome casa por substring
+      const acao = (await selo.textContent())?.includes('desligada') ? 'Ligar a Dani' : 'Desligar a Dani'
+      await expect(page.getByRole('button', { name: acao, exact: true })).toBeVisible()
 
       const abas = page.getByRole('navigation', { name: 'Abas da caixa' })
       for (const aba of ['Recepção', 'Em atendimento', 'Finalizadas']) {
