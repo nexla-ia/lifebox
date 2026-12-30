@@ -1106,6 +1106,53 @@ No fluxo de TESTE dá para fixar a hora (`simularAgora`) e a semana
 (`simularSemana`), e simular as funções que ainda não estão no Supabase
 (`simularCidades`, `simularPagamento`). No bot de verdade nada disso é lido.
 
+## Caixa de conversas (CRM, etapa 1)
+
+Plano em `docs/PLANO-CRM-ETAPA1.md`; decisões da cliente no item 36 das
+DECISOES. Modelo: as telas de Conversas e CRM do CliniSac, sem setores. A
+conversa tem só três estados: `recepcao` (a Dani responde), `atendimento` (a
+equipe assumiu) e `finalizada`. Migration 20261229120000.
+
+**Quem grava é o n8n, com a service_role** (`fn_wa_receber`,
+`fn_wa_registrar_envio`, `fn_wa_status`). A equipe só chama as funções da
+tela, e cada uma tem o guarda de papel dentro. A resposta da equipe sai pelo
+banco (`fn_wa_enviar` → pg_net → fluxo de envio do n8n), com o segredo de
+`segredos` no cabeçalho. Essa tabela tem RLS sem policy nenhuma, porque
+`settings` a equipe lê. A chave da Evolution nunca chega ao navegador: no
+CliniSac ela vai no corpo de um webhook aberto.
+
+**O eco é o ponto delicado.** Tudo o que a LifeBox manda volta da Evolution
+como `fromMe`, e um `fromMe` que o sistema não reconhece é lido como a equipe
+respondendo pelo celular. Isso põe a conversa em atendimento e cala a Dani.
+Por isso quem manda REGISTRA antes (`fn_wa_registrar_envio`, linha pendente).
+O eco que chega antes da confirmação casa com essa linha pelo texto, e o que
+chega depois casa pelo `provider_id`, que é único. Envio que não passa por
+esse registro aparece como resposta da equipe.
+
+**O lead nasce na primeira mensagem RECEBIDA** de quem não é cliente, num
+gatilho que engole o próprio erro (a mensagem nunca cai por causa do lead).
+Conversa aberta por envio `sistema` não gera lead: a resposta ao menu de
+segunda não é gente nova, e foi esse o problema do CliniSac com os lembretes.
+A **conversão é no pedido PAGO** e se RECALCULA a partir dos pedidos
+(`fn_lead_conversao`, gatilho em `orders`): pagamento desfeito, cancelado ou
+apagado desfaz a conversão, e Parceria de $0 não conta.
+
+**Telefone:** a Evolution entrega celular brasileiro sem o nono dígito, e o
+cadastro pode estar com ou sem ele. A conversa nasce com o 9
+(`fn_wa_telefone`), e todo cruzamento com cliente e lead usa
+`fn_telefone_variantes`. Grupo, transmissão e `@lid` sem telefone resolvido
+são ignorados. O n8n é quem resolve o `@lid` para o número.
+
+**A Dani só responde se `bot: true`**, que `fn_wa_receber` devolve: a
+conversa está na Recepção e `settings.wa_bot_ativo` está ligado (nasce
+desligado). Em atendimento sem mensagem da equipe por `wa_atendimento_horas`
+(12), a conversa volta para a Dani na próxima mensagem, sem pg_cron.
+
+No teste, as funções do n8n rodam como o dono, não como service_role. No
+cluster local a service_role não tem grant nas tabelas antigas (no Supabase
+tem, por default privileges), e quem pode chamá-las já é provado por
+`has_function_privilege`.
+
 ## Montagem e bags
 
 Marcar **Montado** e registrar o envio da bag são a mesma operação

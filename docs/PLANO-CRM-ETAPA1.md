@@ -1,6 +1,9 @@
 # CRM, etapa 1: caixa de conversas e lead automático
 
-Plano de 29/12/2026, ainda **não implementado**. As decisões da cliente
+Plano de 29/12/2026. **Banco aplicado no Supabase em 29/12/2026**
+(migration 20261229120000, teste `conversas_test.sql`): esquema idêntico ao
+das migrations, 741 linhas nos dois sentidos, e a suíte SQL passando lá. A
+Dani nasce desligada e o envio também; n8n e telas ainda não. As decisões da cliente
 estão no item 36 de `DECISOES-ABERTAS.md`. Modelo: as telas de
 Conversas e CRM do CliniSac (`nexla-ia/CliniSac`), simplificadas. Requisitos
 da cliente no documento "CRM da LifeBox" (Drive dela).
