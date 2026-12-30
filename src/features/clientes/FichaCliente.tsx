@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { money } from '../../lib/supabase'
 import { formatarTelefone, linkWhatsApp } from '../../lib/telefone'
 import { useQuery } from '../../lib/useQuery'
@@ -63,6 +64,11 @@ export function FichaCliente({
           className="bg-surface border border-line-strong hover:border-brand text-ink-2 rounded-lg px-4 py-2 text-[12.5px] font-semibold">
           Editar
         </button>
+        {/* a conversa guardada na caixa; o WhatsApp ao lado abre o app */}
+        <Link to={`/conversas?cliente=${cliente.id}`}
+          className="bg-surface border border-line-strong hover:border-brand text-ink-2 rounded-lg px-4 py-2 text-[12.5px] font-semibold">
+          💬 Abrir conversa
+        </Link>
         <a href={linkWhatsApp(cliente.phone_e164)} target="_blank" rel="noreferrer"
           className="bg-brand hover:bg-brand-hover text-cream rounded-lg px-4 py-2 text-[12.5px] font-semibold">
           WhatsApp

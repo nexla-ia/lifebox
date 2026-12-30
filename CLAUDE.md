@@ -1153,6 +1153,44 @@ cluster local a service_role não tem grant nas tabelas antigas (no Supabase
 tem, por default privileges), e quem pode chamá-las já é provado por
 `has_function_privilege`.
 
+**A tela (`/conversas`, migration 20261230100000).** A lista vem inteira numa
+consulta (centenas de conversas, não milhares), e abas e busca saem dela; no
+teto de mil linhas do PostgREST a tela avisa. Aba, conversa aberta e busca
+moram na URL. Atualiza pelo Realtime e, se o canal cair, a cada 15s como a
+Montagem. O nome de quem atende vem de `fn_wa_equipe`: `profiles` só deixa
+cada um ler a própria linha, e a Letícia veria "Em atendimento" sem saber com
+quem.
+
+**A confirmação do pedido também é registrada antes** (`fn_notificar_pedido`),
+pelo mesmo motivo do eco, e o fluxo "Lifebox" do n8n não muda. Só com
+`webhook_wa_enviar` preenchido: antes de a caixa receber, nenhum eco chega, e
+cada pedido ganharia uma falha falsa depois de 10 minutos. O eco casa pelo
+texto **sem contar espaço e quebra de linha** (`fn_wa_texto_igual`): o
+WhatsApp pode devolver sem a quebra do fim, e eco que não casa vira "a equipe
+respondeu".
+
+O liga/desliga da Dani **não está na tela** enquanto o bot não estiver ligado
+à caixa: um botão que não muda nada é pior que nenhum. A tela mostra o estado.
+
+`e2e/conversas.spec.ts` só LÊ. Assumir e responder ficam no SQL: a conversa só
+nasce pelo n8n, e mexer numa de verdade tiraria um cliente da Dani.
+
+**Os fluxos do n8n são "lifebox - entrada" e "lifebox - enviar"** (30/12/2026,
+nascem inativos). Os dois usam as credenciais "lifebox" que já existiam (a do
+Supabase com a service_role e a da Evolution), então nenhuma chave passa por
+fora do n8n. A entrada repassa o evento CRU para `/webhook/recebe` antes de
+tudo, e o comprovante não percebe a troca. O envio confere o
+`x-lifebox-segredo` lendo `segredos` com a mesma credencial. O endereço dos
+dois não vai para o repositório: o caminho aleatório é a única proteção, como
+o do `/webhook/recebe`.
+
+O que eles não fazem: **responder citando** (o nó da Evolution não tem o
+campo, e por isso a tela não oferece), e a foto mandada pela caixa sobe DUAS
+vezes no bucket, porque o eco é baixado antes de o banco reconhecê-lo. Para
+ligar a Dani, o bot tem de sair do Redis: tirar o próprio "Repassar" (senão o
+comprovante recebe tudo em dobro) e registrar cada envio com
+`fn_wa_registrar_envio` + `fn_wa_status`.
+
 ## Montagem e bags
 
 Marcar **Montado** e registrar o envio da bag são a mesma operação

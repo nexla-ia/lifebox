@@ -15,6 +15,7 @@ export type Screen = {
 export const SCREENS: Screen[] = [
   { path: '/overview',  label: 'Overview',         icon: '📊', roles: ['admin'] },
   { path: '/semana',    label: 'Semana',           icon: '📅', roles: ['admin', 'operacao'] },
+  { path: '/conversas', label: 'Conversas',        icon: '💬', roles: ['admin', 'operacao'] },
   { path: '/clientes',  label: 'Clientes',         icon: '👤', roles: ['admin', 'operacao'] },
   { path: '/catalogo',  label: 'Catálogo e menus', icon: '🍽️', roles: ['admin', 'operacao'] },
   { path: '/producao',  label: 'Produção',         icon: '🔪', roles: ['admin', 'operacao', 'cozinha'] },

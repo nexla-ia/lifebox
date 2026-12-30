@@ -53,6 +53,7 @@ const MEDIR = `(() => {
 const TELAS = [
   ['/overview', 'Overview'],
   ['/semana', 'Semana'],
+  ['/conversas', 'Conversas'],
   ['/clientes', 'Clientes'],
   ['/catalogo', 'Catálogo'],
   ['/catalogo?aba=menus', 'Catálogo · menus'],

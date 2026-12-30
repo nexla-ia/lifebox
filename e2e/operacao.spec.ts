@@ -17,7 +17,8 @@ import {
  * pessoa vê uma tela vazia e acha que o sistema quebrou — e se o guarda
  * segurar mas a RLS não, basta o navegador para passar por cima.
  *
- * §3: Operação tem Semana, Clientes, Catálogo (lê preço, edita prato e menu),
+ * §3: Operação tem Semana, Conversas (29/12/2026: a Letícia é quem mais
+ * atende), Clientes, Catálogo (lê preço, edita prato e menu),
  * Produção, Montagem e Bags. NÃO tem Overview nem Configurações, e não edita
  * preço, metas nem mensagens.
  *
@@ -30,7 +31,7 @@ import {
 const email = process.env.E2E_OPERACAO_EMAIL
 const senha = process.env.E2E_OPERACAO_SENHA
 
-const PERMITIDAS = ['Semana', 'Clientes', 'Catálogo', 'Produção', 'Montagem', 'Bags']
+const PERMITIDAS = ['Semana', 'Conversas', 'Clientes', 'Catálogo', 'Produção', 'Montagem', 'Bags']
 const PROIBIDAS = ['Overview', 'Configurações']
 
 async function entrar(page: Page) {

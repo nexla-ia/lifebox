@@ -3,7 +3,13 @@
 Plano de 29/12/2026. **Banco aplicado no Supabase em 29/12/2026**
 (migration 20261229120000, teste `conversas_test.sql`): esquema idêntico ao
 das migrations, 741 linhas nos dois sentidos, e a suíte SQL passando lá. A
-Dani nasce desligada e o envio também; n8n e telas ainda não. As decisões da cliente
+Dani nasce desligada e o envio também. Em 30/12/2026: a tela `/conversas` e a
+migration 20261230100000 (nome da equipe, eco tolerante a espaço, confirmação
+do pedido registrada), aplicada e conferida no mesmo dia (743 linhas
+idênticas, suíte SQL passando), e os fluxos do n8n de entrada e envio,
+inativos. A tela foi exercitada contra o Supabase com uma conversa de teste,
+apagada no fim: abrir, ler, receber ao vivo, assumir, responder, anexar,
+finalizar, devolver, Operação vendo o nome de quem atende, e o celular. As decisões da cliente
 estão no item 36 de `DECISOES-ABERTAS.md`. Modelo: as telas de
 Conversas e CRM do CliniSac (`nexla-ia/CliniSac`), simplificadas. Requisitos
 da cliente no documento "CRM da LifeBox" (Drive dela).

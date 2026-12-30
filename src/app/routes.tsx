@@ -9,6 +9,7 @@ import { EmDesenvolvimento } from './pages/EmDesenvolvimento'
 import { CatalogoPage } from '../features/catalogo/CatalogoPage'
 import { ConfigPage } from '../features/config/ConfigPage'
 import { ClientesPage } from '../features/clientes/ClientesPage'
+import { ConversasPage } from '../features/conversas/ConversasPage'
 import { SemanaPage } from '../features/pedidos/SemanaPage'
 import { ProducaoPage } from '../features/producao/ProducaoPage'
 import { MontagemPage } from '../features/montagem/MontagemPage'
@@ -108,6 +109,7 @@ export function AppRoutes() {
                   : s.path === '/catalogo' ? <CatalogoPage />
                   : s.path === '/config' ? <ConfigPage />
                   : s.path === '/clientes' ? <ClientesPage />
+                  : s.path === '/conversas' ? <ConversasPage />
                   : s.path === '/semana' ? <SemanaPage />
                   : s.path === '/producao' ? <ProducaoPage />
                   : s.path === '/montagem' ? <MontagemPage />

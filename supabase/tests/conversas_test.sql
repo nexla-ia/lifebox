@@ -406,6 +406,79 @@ begin
                     'pedido apagado sai da conversao');
 end $t$;
 
+-- ====================================================== a tela (20261230100000)
+do $t$
+declare v_n int;
+begin
+  raise notice 'equipe: a Operação vê o nome de quem atende, a Cozinha não';
+  perform set_config('request.jwt.claim.sub', 'a1a1a1a1-0000-0000-0000-000000000002', true);
+  set local role authenticated;
+  perform assert_eq((select nome from fn_wa_equipe() where id = 'a1a1a1a1-0000-0000-0000-000000000001'),
+                    'Admin Conversas', 'Operacao le o nome do Administrador');
+  reset role;
+  perform set_config('request.jwt.claim.sub', 'a1a1a1a1-0000-0000-0000-000000000003', true);
+  set local role authenticated;
+  begin
+    select count(*) into v_n from fn_wa_equipe();
+    raise exception 'FALHOU Cozinha leu a equipe';
+  exception when sqlstate 'LB403' then
+    raise notice '  ok  Cozinha nao le a equipe (LB403)';
+  end;
+  reset role;
+  perform assert_eq(has_function_privilege('anon', 'fn_wa_equipe()', 'execute'), false, 'anon nao le a equipe');
+end $t$;
+
+do $t$
+declare v_msg uuid; r jsonb; v_estado wa_estado;
+begin
+  raise notice 'eco: espaço e quebra de linha não separam o envio do eco';
+  v_msg := fn_wa_registrar_envio(jsonb_build_object(
+    'phone', '+15555550404', 'author', 'bot', 'body', E'Oi!\nTudo bem?'));
+  v_estado := (select state from wa_conversations where phone_e164 = '+15555550404');
+  r := fn_wa_receber(jsonb_build_object(
+    'phone', '15555550404', 'from_me', true, 'provider_id', 'ECO-ESPACO-1',
+    'body', E'Oi!  Tudo bem?\n'));
+  perform assert_eq((r->>'duplicada')::boolean, true, 'eco com espaco diferente casa');
+  perform assert_eq((r->>'message_id')::uuid, v_msg, 'e casa com a linha registrada');
+  perform assert_eq((select author from wa_messages where id = v_msg), 'bot', 'continua sendo da Dani');
+  perform assert_eq((select state from wa_conversations where phone_e164 = '+15555550404'), v_estado,
+                    'e a conversa nao vai para a equipe');
+  perform assert_eq(fn_wa_texto_igual('a b', 'ab'), false, 'texto diferente continua diferente');
+end $t$;
+
+do $t$
+declare v_o uuid; v_texto text; v_antes int; v_estado wa_estado; r jsonb; v_msg uuid;
+begin
+  raise notice 'confirmação do pedido: registrada na caixa só com a caixa ligada';
+  select id into v_o from orders where code = 'CONV-0002';
+  update settings set value = '"http://n8n.test/webhook/confirma-pedido"'
+   where key = 'webhook_order_confirmation';
+  update settings set value = '""' where key = 'webhook_wa_enviar';
+  v_antes := (select count(*) from wa_messages where author = 'sistema');
+
+  perform fn_notificar_pedido(v_o);
+  perform assert_eq((select count(*)::int from wa_messages where author = 'sistema'), v_antes,
+                    'caixa desligada: nada registrado (nao vira falha falsa)');
+
+  update settings set value = '"http://n8n.test/webhook/enviar"' where key = 'webhook_wa_enviar';
+  perform fn_notificar_pedido(v_o);
+  v_texto := fn_mensagem_pedido(v_o, 'pt')->>'texto';
+  select id into v_msg from wa_messages
+   where author = 'sistema' and status = 'pendente'
+     and conversation_id = (select id from wa_conversations where phone_e164 = '+15555550101')
+   order by created_at desc limit 1;
+  perform assert_eq(v_msg is not null, true, 'caixa ligada: a confirmacao fica registrada');
+  perform assert_eq((select body from wa_messages where id = v_msg), v_texto, 'com o texto que vai para o cliente');
+
+  v_estado := (select state from wa_conversations where phone_e164 = '+15555550101');
+  r := fn_wa_receber(jsonb_build_object(
+    'phone', '15555550101', 'from_me', true, 'provider_id', 'ECO-CONFIRMA-1', 'body', v_texto));
+  perform assert_eq((r->>'message_id')::uuid, v_msg, 'o eco da confirmacao casa com o registro');
+  perform assert_eq((select status from wa_messages where id = v_msg), 'enviada', 'e fecha o envio');
+  perform assert_eq((select state from wa_conversations where phone_e164 = '+15555550101'), v_estado,
+                    'a confirmacao nao poe a conversa Em atendimento');
+end $t$;
+
 do $t$ begin raise notice 'CONVERSAS OK'; end $t$;
 
 rollback;
