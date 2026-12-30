@@ -123,15 +123,46 @@ export function noFuso(instante: string): { dia: string; hora: string } {
   return { dia: `${v('year')}-${v('month')}-${v('day')}`, hora: `${v('hour')}:${v('minute')}` }
 }
 
+/** Uma rotina de envio automático (wa_rotinas), do jeito que a Agenda precisa. */
+export type EnvioAgendado = { key: string; ativa: boolean; dias: number[]; hora: string }
+
+const ENVIO_ROTULO: Record<string, string> = {
+  menu: 'Envio automático: menu da semana',
+  lembrete: 'Envio automático: lembrete de escolher os pratos',
+  ultimo_dia: 'Envio automático: último dia para pedir',
+}
+
 /** As rotinas que a plataforma já tem, tiradas da própria semana: o cutoff
  *  cadastrado, a conferência de pagamentos de sexta (§6.4) e a entrega de
- *  domingo. Os envios automáticos de menu e de lembrete entram aqui quando
- *  existirem; mostrar antes seria prometer o que não sai. */
-export function rotinasDasSemanas(lista: SemanaDaAgenda[]): Rotina[] {
+ *  domingo. E os envios automáticos LIGADOS, na mesma regra do relógio
+ *  (fn_envio_tick): nos dias da rotina, só antes do fechamento, e no dia do
+ *  fechamento o "último dia", se ligado, toma o lugar do lembrete. A cobrança
+ *  não entra: quem manda é a equipe. */
+export function rotinasDasSemanas(lista: SemanaDaAgenda[], envios: EnvioAgendado[] = []): Rotina[] {
+  const ligada = (k: string) => envios.find((e) => e.key === k && e.ativa)
   return lista.flatMap((w) => {
     const corte = noFuso(w.cutoff_at)
     const cod = w.iso_code.replace(/^\d+-/, '')
+    const antesDoCorte = (dia: string, hora: string) =>
+      dia < corte.dia || (dia === corte.dia && hora < corte.hora)
+    const automaticos: Rotina[] = []
+    for (const k of ['menu', 'lembrete'] as const) {
+      const e = ligada(k)
+      if (!e) continue
+      for (const n of [...e.dias].sort()) {
+        const dia = somarDias(w.starts_on, n - 1)
+        const hora = e.hora.slice(0, 5)
+        if (!antesDoCorte(dia, hora)) continue
+        if (k === 'lembrete' && dia === corte.dia && ligada('ultimo_dia')) continue
+        automaticos.push({ dia, hora, rotulo: ENVIO_ROTULO[k], icone: '📣' })
+      }
+    }
+    const u = ligada('ultimo_dia')
+    if (u && antesDoCorte(corte.dia, u.hora.slice(0, 5))) {
+      automaticos.push({ dia: corte.dia, hora: u.hora.slice(0, 5), rotulo: ENVIO_ROTULO.ultimo_dia, icone: '📣' })
+    }
     return [
+      ...automaticos,
       { dia: corte.dia, hora: corte.hora, rotulo: `Cutoff da ${cod}: o link fecha`, icone: '⏰' },
       { dia: somarDias(w.starts_on, 4), hora: null, rotulo: 'Rotina de sexta: pedidos sem pagamento', icone: '💵' },
       { dia: w.ends_on, hora: null, rotulo: `Entrega e retirada da ${cod}`, icone: '🚚' },

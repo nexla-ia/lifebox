@@ -12,6 +12,7 @@ import { SeletorRota } from './SeletorRota'
 import { BagsDoCliente } from '../montagem/BagsDoCliente'
 import { SeloStatus, SeloLead } from './selos'
 import { LembretesDaPessoa } from '../crm/Lembretes'
+import { EnviosDoCliente } from '../envios/EnviosDoCliente'
 
 /* Ficha do cliente. Ref: protótipo 4b.
  *
@@ -171,6 +172,11 @@ export function FichaCliente({
 
           <Bloco titulo="Próximos passos" nota="lembretes do atendimento">
             <LembretesDaPessoa pessoa={{ cliente: cliente.id }} />
+          </Bloco>
+
+          <Bloco titulo="Envios automáticos" nota="menu, lembretes e cobrança pelo WhatsApp">
+            <EnviosDoCliente clienteId={cliente.id} semEnvios={cliente.wa_sem_envios_at ?? null}
+              onMudou={onMudou} />
           </Bloco>
 
           <Bloco titulo="Plano e tamanho">

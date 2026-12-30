@@ -44,7 +44,10 @@ export function AgendaPage() {
       porDia.set(l.due_on, [...(porDia.get(l.due_on) ?? []), l])
     }
     const rotinas = new Map<string, Rotina[]>()
-    for (const r of rotinasDasSemanas(data?.semanas ?? [])) {
+    // dentro do dia, pela hora; sem hora vai para o fim
+    const todas = rotinasDasSemanas(data?.semanas ?? [], data?.envios ?? [])
+      .sort((a, b) => (a.hora ?? '99').localeCompare(b.hora ?? '99'))
+    for (const r of todas) {
       if (r.dia < de || r.dia > ate) continue
       rotinas.set(r.dia, [...(rotinas.get(r.dia) ?? []), r])
     }

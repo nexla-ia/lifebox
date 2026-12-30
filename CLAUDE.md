@@ -1292,11 +1292,67 @@ lead simplesmente deixaria de nascer.
 **A Agenda é lista por dia, não grade de sete colunas.** No celular a grade
 viraria sete caixas de 50px, e no computador cada coluna teria uns 150px
 para nome, nota e quatro ações. As rotinas saem da própria semana (cutoff
-cadastrado, sexta, domingo); os envios automáticos entram quando a etapa 3
-existir: mostrar antes seria prometer o que não sai.
+cadastrado, sexta, domingo) e dos envios automáticos LIGADOS, na regra do
+relógio (etapa 3): o que está desligado não aparece, que seria prometer o que
+não sai.
 
 O instante do primeiro contato vem em UTC: o dia que a tela mostra sai de
 `noFuso()`, não de `slice(0, 10)`, que à noite em Boston daria o dia seguinte.
+
+## CRM, etapa 3: envios automáticos
+
+Plano em `docs/PLANO-CRM-ETAPA3.md`; padrões no item 40 das DECISOES.
+Migration 20261231120000. Tela `/envios`, o "📲 Cobrar" da Semana e o bloco
+"Envios automáticos" da ficha do cliente.
+
+**Quem manda é o banco, e o relógio é o n8n** ("lifebox - disparos", a cada
+minuto, porque o projeto não tem pg_cron). `fn_envio_tick` decide tudo:
+cria a rodada da rotina que está na hora, e manda NO MÁXIMO uma mensagem por
+chamada, no sistema inteiro. O intervalo sorteado mora em
+`wa_disparos.proximo_em`, e a trava do intervalo mínimo olha o último envio
+de QUALQUER rodada: menu e cobrança no mesmo dia não saem lado a lado. Dois
+relógios ao mesmo tempo esbarram no advisory lock. O tick grava a hora em
+`settings.wa_envio_relogio`, e a tela avisa quando ele para com gente na fila:
+sem isso, "fila parada" e "relógio parado" teriam a mesma cara.
+
+**Cada mensagem passa pela IA, e a IA vê só o modelo.** A variação é pedida
+com as `{variáveis}` ainda entre chaves e conferida em
+`fn_envio_variacao_valida` (as mesmas variáveis, nenhum número, link, `$` ou
+chave solta que o modelo não tinha, tamanho parecido). O que passa dali vai
+para o cliente sem ninguém ler, por isso a conferência é do banco e a do n8n
+é só para poupar uma volta. Recusada duas vezes, a pessoa recebe o modelo.
+**Sem resposta nenhuma, a fila espera**: setenta mensagens iguais seriam o
+padrão que o ritmo existe para evitar. O item volta à IA em 10 minutos.
+
+**Antes de cada envio a pessoa é conferida de novo** (`fn_envio_motivo`),
+porque entre a criação da rodada e a vez dela passam horas. O motivo de quem
+sai fica no item, e é o que a ficha e a tela mostram. "Está falando com a
+equipe" é conversa em atendimento com resposta da equipe dentro de
+`wa_atendimento_horas`: mandar o menu no meio de um atendimento atravessaria a
+conversa.
+
+**O envio é o mesmo da resposta da equipe**: `fn_wa_registrar_envio` com
+autor `sistema` e o pg_net para o "lifebox - enviar". Registrar antes é o que
+faz o eco não ser lido como a equipe respondendo (seção da caixa).
+
+Fora da janela do dia, o tick cancela a sobra: o dia seguinte tem a própria
+rotina, e cobrança às 22h é pior que nenhuma. Pelo mesmo motivo
+`fn_envio_salvar_rotina` recusa ligar rotina com hora depois do fim da janela
+(ela nunca sairia, calada), e `fn_envio_cobrar` recusa fora da janela.
+
+`fn_envio_publico` ("Ver quem recebe agora") chama
+`fn_preencher_aguardando_interno`: a primeira coluna se enche ao abrir a
+Semana, e sem isso a lista da segunda de manhã sairia vazia. Foi pelo mesmo
+motivo que `fn_preencher_aguardando` virou `security definer` com guarda: o
+tick roda como o dono, e a Semana como a equipe.
+
+**Teste SQL do relógio**: `now()` é fixo dentro da transação, então o teste
+anda no tempo mexendo em `proximo_em` e `enviado_em` em vez de esperar. As
+chamadas ao pg_net ficam em `net.chamadas` no stub local e nunca saem no
+Supabase, porque o rollback desfaz a fila do pg_net.
+
+`e2e/envios.spec.ts` só LÊ. Ligar rotina, salvar ritmo ou mandar cobrança
+mandaria WhatsApp para cliente de verdade pelas horas seguintes.
 
 ## Montagem e bags
 

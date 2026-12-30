@@ -101,4 +101,34 @@ describe('rotinas da agenda', () => {
     ])
     expect(r[0].rotulo).toBe('Cutoff da W53: o link fecha')
   })
+
+  it('os envios automáticos ligados entram na regra do relógio: só antes do fechamento', () => {
+    const semana = [{
+      iso_code: '2026-W53', starts_on: '2026-12-28', ends_on: '2027-01-03',
+      cutoff_at: '2027-01-01T23:00:00+00:00', // sexta 18:00 em Boston
+    }]
+    const envios = [
+      { key: 'menu', ativa: true, dias: [1], hora: '10:00:00' },
+      // sábado já passou do fechamento; sexta às 19h também
+      { key: 'lembrete', ativa: true, dias: [6, 3, 5], hora: '19:00:00' },
+      { key: 'cobranca', ativa: true, dias: [], hora: '10:00:00' },
+    ]
+    const auto = (e: typeof envios) =>
+      rotinasDasSemanas(semana, e).filter((x) => x.icone === '📣').map((x) => [x.dia, x.hora, x.rotulo])
+    expect(auto(envios)).toEqual([
+      ['2026-12-28', '10:00', 'Envio automático: menu da semana'],
+      ['2026-12-30', '19:00', 'Envio automático: lembrete de escolher os pratos'],
+    ])
+    // ligado, o último dia toma o lugar do lembrete no dia do fechamento
+    const comUltimo = [...envios.slice(0, 1),
+      { key: 'lembrete', ativa: true, dias: [3, 5], hora: '11:00:00' },
+      { key: 'ultimo_dia', ativa: true, dias: [], hora: '10:00:00' }]
+    expect(auto(comUltimo).map((x) => [x[0], x[2]])).toEqual([
+      ['2026-12-28', 'Envio automático: menu da semana'],
+      ['2026-12-30', 'Envio automático: lembrete de escolher os pratos'],
+      ['2027-01-01', 'Envio automático: último dia para pedir'],
+    ])
+    // desligada não aparece
+    expect(auto([{ key: 'menu', ativa: false, dias: [1], hora: '10:00:00' }])).toEqual([])
+  })
 })

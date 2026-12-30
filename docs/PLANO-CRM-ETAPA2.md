@@ -35,10 +35,10 @@ dela), blocos 1, 2 e 4; os padrões adotados estão no item 38 de
 
 ## O que falta
 
-- [ ] **Importar a semana do último pedido da planilha**
+- [x] **Importar a semana do último pedido da planilha**
   (`supabase/tools/importar_ultima_semana.sql`). Sem isso a Reativação tem 3
   pessoas; a planilha tem 255, das quais 202 nunca pediram pelo sistema.
-- [ ] **Passar o anúncio no fluxo "lifebox - entrada"**: em Normalizar e
+- [x] **Passar o anúncio no fluxo "lifebox - entrada"** (30/12/2026): em Normalizar e
   Montar payload, `ad` a partir de `contextInfo.externalAdReply` (title,
   body, source_id, source_url, source_type, ctwa_clid). `fn_wa_receber` já
   grava; sem o fluxo, o anúncio só se reconhece pela frase.
@@ -47,9 +47,8 @@ dela), blocos 1, 2 e 4; os padrões adotados estão no item 38 de
 
 ## Próximas etapas
 
-- **Etapa 3, envios automáticos** (bloco 3 do documento): link do menu na
-  segunda para a primeira coluna, lembretes de seleção de terça a quinta e
-  cobrança manual. Entram na Agenda como rotina quando existirem.
+- **Etapa 3, envios automáticos** (bloco 3 do documento): em
+  `docs/PLANO-CRM-ETAPA3.md`.
 - **Etapa 4, indicadores no Overview** (bloco 5).
 - Pedidos de 30/12 (item 39): mensagens rápidas na caixa e checkout do
   Stripe para cartão.

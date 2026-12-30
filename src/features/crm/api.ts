@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase'
+import type { EnvioAgendado } from './formato'
 
 /* CRM, etapa 2 · migration 20261231100000. Lê as tabelas e as funções de
  * lista; toda escrita passa por função com o guarda de papel dentro (a RLS
@@ -66,8 +67,10 @@ export type SemanaDaAgenda = { iso_code: string; starts_on: string; ends_on: str
 /** A agenda de `de` a `ate`: os abertos até `ate` (os vencidos vêm junto,
  *  porque são o que mais importa), os feitos dentro do período, e as semanas
  *  que tocam o período, de onde saem as rotinas. */
-export async function fetchAgenda(de: string, ate: string): R<{ lembretes: Lembrete[]; semanas: SemanaDaAgenda[] }> {
-  const [l, w] = await Promise.all([
+export async function fetchAgenda(de: string, ate: string): R<{
+  lembretes: Lembrete[]; semanas: SemanaDaAgenda[]; envios: EnvioAgendado[]
+}> {
+  const [l, w, e] = await Promise.all([
     supabase.from('crm_lembretes').select(COLUNAS_LEMBRETE)
       .lte('due_on', ate)
       .or(`done_at.is.null,due_on.gte.${de}`)
@@ -75,6 +78,7 @@ export async function fetchAgenda(de: string, ate: string): R<{ lembretes: Lembr
       .limit(1000),
     supabase.from('weeks').select('iso_code, starts_on, ends_on, cutoff_at')
       .lte('starts_on', ate).gte('ends_on', de).order('starts_on'),
+    supabase.from('wa_rotinas').select('key, ativa, dias, hora').eq('ativa', true),
   ])
   const erro = l.error ?? w.error
   if (erro) return { data: null, error: { message: erro.message } }
@@ -82,6 +86,9 @@ export async function fetchAgenda(de: string, ate: string): R<{ lembretes: Lembr
     data: {
       lembretes: (l.data ?? []) as unknown as Lembrete[],
       semanas: (w.data ?? []) as SemanaDaAgenda[],
+      // os envios são um enfeite da Agenda: falhar ao lê-los não pode
+      // derrubar os lembretes, que são o que a tela existe para mostrar
+      envios: e.error ? [] : ((e.data ?? []) as EnvioAgendado[]),
     },
     error: null,
   }

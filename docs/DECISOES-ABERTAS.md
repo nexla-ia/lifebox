@@ -1055,7 +1055,8 @@ querem, é só dizer:
 6. **O lead que fez pedido e não pagou continua em Leads sem compra**, com o
    pedido ao lado: pela regra do item 36, ele ainda não comprou.
 7. **A Agenda mostra só o que o sistema já faz.** Os envios automáticos de
-   menu na segunda e os lembretes de terça a quinta entram na próxima etapa.
+   menu na segunda e os lembretes de terça a quinta entraram na etapa 3
+   (item 40): aparecem na Agenda quando estão ligados.
 
 **Precisamos de vocês para a origem dos anúncios.** Em Configurações ›
 Origens há agora "Origem automática dos leads do WhatsApp":
@@ -1091,6 +1092,66 @@ manual continua existindo. Antes de fazer, três perguntas:
 3. **Quem fecha o checkout sem pagar:** sugerimos que o pedido fique
    aguardando pagamento e que a mensagem de confirmação leve o link do
    Stripe para tentar de novo.
+
+## 40. Envios automáticos pelo WhatsApp (30/12/2026)
+
+É a terceira parte do documento "CRM da LifeBox" (bloco 3). Há uma tela nova
+no menu, **Envios**, com quatro mensagens:
+
+- **Menu da semana**, na segunda: o link do cardápio para todo mundo que está
+  em Aguardando seleção.
+- **Lembrete**, de terça a quinta: para quem ainda não escolheu, com outro
+  texto.
+- **Último dia**, no dia do fechamento, com o prazo em destaque. Ligado, ele
+  toma o lugar do lembrete nesse dia.
+- **Cobrança**: não sai sozinha. Na Semana, a coluna Aguardando pagamento tem
+  o botão "📲 Cobrar", que mostra a lista de quem deve, todos marcados.
+
+**Tudo começa desligado.** Os textos que estão lá são sugestão nossa: mudem à
+vontade antes de ligar. Na tela, "Ver quem recebe agora" mostra quem
+receberia naquele momento, quem fica de fora e por quê, e como a mensagem
+chega para a primeira pessoa.
+
+Para o número da LifeBox não ser marcado pelo WhatsApp como envio em massa,
+adotamos o seguinte. Se algum ponto não for o que vocês querem, é só dizer:
+
+1. **Uma mensagem de cada vez, com intervalo sorteado de 1 a 5 minutos**, em
+   lotes de 30 com meia hora de pausa entre eles. Setenta pessoas levam umas
+   quatro horas e meia.
+2. **Só das 9h às 20h** (horário de Boston). O que não sair até as 20h não
+   sai mais naquele dia: o dia seguinte tem a própria mensagem.
+3. **Cada pessoa recebe a mesma ideia escrita de um jeito diferente.** Uma IA
+   reescreve o texto de vocês para cada pessoa, sem mudar o que ele diz: não
+   põe preço, data, link ou promessa que o texto não tenha. A IA recebe só o
+   texto, nunca o nome ou o telefone da pessoa. Se a IA errar duas vezes
+   para alguém, essa pessoa recebe o texto como vocês escreveram.
+4. **Antes de cada mensagem, o sistema confere a pessoa de novo.** Quem já
+   escolheu os pratos, deu Skip, cancelou, está conversando com a equipe ou
+   pediu para não receber fica de fora. Na cobrança, quem mandou o
+   comprovante ou pagou sai da fila sozinho, e o mesmo pedido não é cobrado
+   duas vezes em 12 horas.
+5. **"Não mandar mais" fica na ficha do cliente.** O sistema não lê sozinho
+   quem responde "pare": a equipe marca na ficha. A cobrança continua indo,
+   porque é sobre um pedido que a pessoa fez.
+6. **Mensagens só em português.** O cadastro não guarda o idioma de cada
+   cliente, então não há como escolher quem recebe em inglês.
+7. **O que acontece com cada pessoa fica registrado** na ficha dela (enviada,
+   de fora e por quê, falhou) e na tela Envios, rodada por rodada. A Operação
+   vê tudo e pode parar uma rodada no meio; só o Administrador muda texto,
+   dia, hora e ritmo.
+
+O intervalo, os lotes e a IA diminuem o risco de bloqueio, mas não o
+eliminam: o WhatsApp não publica a regra, e esta conexão não é a oficial dele.
+O que mais protege o número é mandar só para quem já é cliente, que é o caso
+aqui, e respeitar quem pede para não receber.
+
+Perguntas para vocês:
+
+- Os quatro textos: querem mudar algo antes de ligar?
+- A janela de 9h às 20h e o horário de cada mensagem (menu às 10h,
+  lembretes às 11h) servem?
+- Querem uma versão em inglês para parte dos clientes? Para isso o cadastro
+  precisa dizer o idioma de cada um.
 
 ---
 

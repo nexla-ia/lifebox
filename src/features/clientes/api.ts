@@ -33,6 +33,9 @@ export type Cliente = {
   /** parceiro ou influenciador: todo pedido dele sai como parceria (§6.3).
    *  Opcional até a migration 20261209100000 chegar ao banco. */
   is_partner?: boolean
+  /** pediu para não receber os envios automáticos (CRM etapa 3). A cobrança
+   *  continua. Opcional até a migration 20261231120000 chegar ao banco. */
+  wa_sem_envios_at?: string | null
   created_at: string
   /** o selo exibido, derivado dos pedidos (lead.ts); `lead_type` é o cadastro */
   lead_semana?: LeadType

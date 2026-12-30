@@ -17,6 +17,7 @@ import { useAuth } from '../../lib/auth'
 import { BagsDoCliente } from '../montagem/BagsDoCliente'
 import { semanaIsoDe, somarDias } from '../../lib/datas'
 import { FunilSemana } from '../crm/FunilSemana'
+import { BotaoCobrar } from '../envios/QuemRecebe'
 
 /* Painel da Semana. Ref: protótipo 10a (painel) e 9a (modo planilha).
  *
@@ -399,8 +400,11 @@ function Quadro({ linhas, onMudou, onAbrir, inicioSemana, weekId, onNovoPedido, 
           const lista = coluna(c.id)
           return (
             <div key={c.id} className={`rounded-xl border p-2.5 ${c.cls}`}>
-              <div className="flex justify-between items-center mb-2">
-                <span className="text-[12px] font-bold text-ink-2">{c.rotulo}</span>
+              <div className="flex justify-between items-center gap-2 mb-2">
+                <span className="text-[12px] font-bold text-ink-2 flex-1">{c.rotulo}</span>
+                {/* CRM etapa 3: a cobrança pelo WhatsApp sai daqui, no ritmo
+                    dos envios automáticos */}
+                {c.id === 'aguardando_pagamento' && lista.length > 0 && <BotaoCobrar weekId={weekId} />}
                 <span className="bg-surface border border-line text-ink-3 rounded-full px-2 py-0.5 text-[11px] font-bold">
                   {lista.length}
                 </span>
