@@ -685,9 +685,13 @@ begin
   v_base  := jsonb_build_object('kind','plan','plan_id',v_plan,'size_id',v_s,'items',v_itens);
   delete from public_requests where created_at <= now();
 
-  raise notice 'minimo: nasce sem, e a previa diz quanto ha em produtos';
+  -- O minimo e cadastro: no Supabase a cliente ja tem o dela (30/12/2026),
+  -- e "nasce sem" falhava la sem haver bug. O teste parte do estado que ELE
+  -- grava; o rollback devolve o dela.
+  raise notice 'minimo: sem minimo cadastrado, a previa diz quanto ha em produtos';
+  update settings set value = 'null' where key = 'min_order_cents';
   v_prev := fn_link_precificar(v_base || jsonb_build_object('fulfillment','pickup'));
-  perform assert_eq(v_prev->>'min_order_cents', null, 'nasce sem minimo');
+  perform assert_eq(v_prev->>'min_order_cents', null, 'sem minimo cadastrado, a previa nao traz');
   perform assert_eq(fn_link_catalogo()->>'min_order_cents', null, 'o catalogo tambem');
   v_prod := (v_prev->>'produtos_cents')::int;
   perform assert_eq(v_prod, (v_prev->>'taxable_cents')::int + (v_prev->>'non_taxable_cents')::int,

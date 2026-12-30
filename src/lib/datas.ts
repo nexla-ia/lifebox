@@ -20,6 +20,18 @@ function hojeNaOperacao(): { a: number; m: number; d: number } {
   return { a: v('year'), m: v('month'), d: v('day') }
 }
 
+/** 'YYYY-MM-DD' de hoje, no fuso da operação. */
+export function hojeIso(): string {
+  const { a, m, d } = hojeNaOperacao()
+  return `${a}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+}
+
+/** Dia da semana de 'YYYY-MM-DD', de 1 (segunda) a 7 (domingo), como a semana ISO. */
+export function diaDaSemana(iso: string): number {
+  const [a, m, d] = iso.slice(0, 10).split('-').map(Number)
+  return new Date(Date.UTC(a, m - 1, d)).getUTCDay() || 7
+}
+
 /** Período do calendário de hoje, no formato das chaves do Overview:
  *  '2026-W50' (semana ISO, começa na segunda), '2026-12', '2026'. */
 export function periodoDeHoje(tipo: 'week' | 'month' | 'year'): string {

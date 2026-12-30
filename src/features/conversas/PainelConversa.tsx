@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../lib/auth'
+import { FaixaDaConversa } from '../crm/FaixaDaConversa'
 import { formatarTelefone, linkWhatsApp } from '../../lib/telefone'
 import {
   assumir, devolver, enviar, fetchMensagens, finalizar, marcarLida, PAGINA, urlsDosAnexos,
@@ -179,6 +180,8 @@ export function PainelConversa({ conversa: c, equipe, botAtivo, versao, onVoltar
         </div>
         {erroAcao && <p role="alert" className="w-full text-[12px] text-danger">{erroAcao}</p>}
       </header>
+
+      <FaixaDaConversa conversa={c.id} cliente={c.customer_id} lead={c.lead_id} />
 
       <div ref={rolagem} onScroll={aoRolar} className="flex-1 min-h-0 overflow-y-auto px-4 py-3">
         {erroLer && <p role="alert" className="text-[12px] text-danger text-center py-2">{erroLer}</p>}

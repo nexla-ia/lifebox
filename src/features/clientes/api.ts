@@ -19,6 +19,9 @@ export type Cliente = {
   zip_code: string | null
   route_id: string | null
   source_id: string | null
+  /** campanha, influenciador ou parceiro (CRM etapa 2). Opcional até a
+   *  migration 20261231100000 chegar ao banco. */
+  source_detail?: string | null
   lead_type: LeadType
   status: StatusCliente
   fulfillment_preference: Fulfillment

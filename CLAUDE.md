@@ -143,6 +143,10 @@ do cutoff são cadastro (§9.8); o que se testa é que o cutoff cai no dia e na
 hora CADASTRADOS, dentro da própria semana, lido no fuso da operação. O número
 sai de `setting()`, como o preço sai do seed.
 
+O mesmo vale para o pedido mínimo: `link_test.sql` afirmava "nasce sem
+mínimo" e quebrou no dia em que a cliente gravou os $50 dela (30/12/2026).
+Hoje o teste zera o mínimo no começo do bloco e o rollback devolve o dela.
+
 Do mesmo bloco: a prova de que o fuso **não** é deslocamento fixo compara duas
 leituras de parede do mesmo instante, `at time zone 'UTC'` menos `at time zone`
 o fuso da operação. Subtrair `timestamptz` de `timestamp` usa o `TimeZone` da
@@ -1219,6 +1223,50 @@ O que eles não fazem: **responder citando** (o nó da Evolution não tem o
 campo, e por isso a tela não oferece). Para ligar a Dani, o bot tem de sair
 do Redis: tirar o próprio "Repassar" (senão o comprovante recebe tudo em
 dobro) e registrar cada envio com `fn_wa_registrar_envio` + `fn_wa_status`.
+
+## CRM, etapa 2: funil, lembretes e origem
+
+Plano em `docs/PLANO-CRM-ETAPA2.md`; padrões no item 38 das DECISOES.
+Migration 20261231100000, aplicada em 30/12/2026 (796 linhas idênticas).
+
+**Reativação é sair da janela da Aguardando seleção**, não um número próprio:
+as duas leem `aguardando_semanas`, e por isso ninguém fica nas duas listas nem
+em nenhuma. O último pedido é o mais novo entre os do sistema (não
+cancelados) e `customers.last_order_week_import`, que vem da planilha por
+`supabase/tools/importar_ultima_semana.sql`. Essa coluna não é
+`customer_weeks` de propósito: o item 23 continua de pé, e o Overview não a
+conta.
+
+**Quem "voltou" se recalcula a partir dos pedidos** (`crm_reativacoes`,
+gatilho em `orders`), como a conversão do lead: pagamento desfeito, pedido
+cancelado ou apagado desfazem a volta sem ninguém precisar lembrar. O
+gatilho engole o próprio erro (`reativacao_falhou` no `audit_log`): nunca
+derruba pedido.
+
+**O lembrete grava os três** (cliente, lead e conversa), no que existia ao
+criá-lo. Quem era lead e virou cliente depois tem o lembrete só com o lead,
+então a ficha procura também pelos leads e pelas conversas do cliente
+(`fetchLembretesDaPessoa`). Sem isso, o "até quinta eu decido" sumia da ficha
+no dia da compra.
+
+**Origem de anúncio, dois caminhos:** o `ad` que o n8n repassa do
+`externalAdReply` (ainda não ligado no fluxo de entrada) e as frases prontas
+dos anúncios, que são cadastro (`wa_ads_frases`). A frase casa por palavra
+inteira, sem acento nem pontuação (`fn_crm_normalizar`), e precisa de 4
+letras, senão "oi" marcaria todo mundo. A tela grava por
+`fn_crm_salvar_origens_automaticas`, não por upsert: `value` não aceita nulo,
+e "nenhuma origem" gravada como `''` passaria pelo `jsonb_typeof = 'string'`
+do gatilho e quebraria no cast para uuid. Como o gatilho engole o erro, o
+lead simplesmente deixaria de nascer.
+
+**A Agenda é lista por dia, não grade de sete colunas.** No celular a grade
+viraria sete caixas de 50px, e no computador cada coluna teria uns 150px
+para nome, nota e quatro ações. As rotinas saem da própria semana (cutoff
+cadastrado, sexta, domingo); os envios automáticos entram quando a etapa 3
+existir: mostrar antes seria prometer o que não sai.
+
+O instante do primeiro contato vem em UTC: o dia que a tela mostra sai de
+`noFuso()`, não de `slice(0, 10)`, que à noite em Boston daria o dia seguinte.
 
 ## Montagem e bags
 

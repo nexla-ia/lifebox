@@ -583,6 +583,9 @@ O que a planilha tem e não vai para o cadastro:
 - **ZIP:** a planilha não tem. O link pede no primeiro pedido e guarda.
 - **Forma de pagamento:** no sistema ela é do pedido, não do cliente.
 - **Semana do último pedido:** é histórico, e só existe junto com o pedido.
+  Desde 30/12/2026 ela entra num campo à parte, só para a Reativação saber
+  há quanto tempo a pessoa não pede (item 38); não vira pedido nem semana, e
+  o Overview continua sem contá-la.
 
 > **O que precisamos saber:** todos entram como **cliente ativo**. Com isso, o
 > card "ativos sem pedido" do Overview passa a contar essa base inteira (hoje,
@@ -1003,6 +1006,84 @@ Na prática, hoje nenhum plano fica abaixo de $50 (o mais barato é $56). Quem
 sente a regra é o Personalizado: com os preços de agora, 4 Small dão $42,76 e
 não fecham; 5 Small dão $53,45 e fecham. É o "mínimo de 5 refeições" do item
 35.8, agora com trava.
+
+## 38. CRM: leads sem compra, Reativação, lembretes e origem (30/12/2026)
+
+É a segunda parte do documento "CRM da LifeBox" (blocos 1, 2 e 4). O que
+entrou no sistema:
+
+- **Na Semana, embaixo do quadro, "Quem ainda não pediu"**, em duas abas:
+  - **Leads sem compra:** quem escreveu pela primeira vez nesta semana ou na
+    anterior e ainda não tem pedido pago, com a origem, o último contato, o
+    próximo passo combinado e o botão de abrir a conversa.
+  - **Reativação:** cliente há mais semanas sem pedir do que a Aguardando
+    seleção acompanha, com a semana do último pedido e quantas semanas faz.
+  - Filtros rápidos: sem próximo passo, lembrete vencido, origem a conferir e
+    vindos de anúncio.
+- **Lembretes** ("até quinta eu decido"): dia, hora se tiver, e o que fazer.
+  Criados na conversa, na ficha do cliente ou no funil, aparecem nos três.
+- **Agenda**, no menu: os lembretes de cada dia da semana, os vencidos no
+  topo, e as rotinas que o sistema já tem (fechamento do link, rotina de
+  sexta, entrega de domingo).
+- **Origem:** a equipe confere ou corrige a origem de cada lead e escreve a
+  campanha, o influenciador ou o parceiro. O cadastro do cliente ganhou o
+  mesmo campo.
+
+Para fazer funcionar, adotamos o seguinte. Se algum ponto não for o que vocês
+querem, é só dizer:
+
+1. **"Mais de três semanas sem pedir" é sair da Aguardando seleção.** As duas
+   listas usam a mesma janela (hoje, 4 semanas): quem pediu na W49 ainda está
+   na Aguardando da W53; quem pediu na W48 já está na Reativação. Mudar uma
+   muda a outra, para ninguém ficar nas duas nem em nenhuma.
+2. **Pausado entra na Reativação; cancelado não.**
+3. **Quem já está na semana** (Skip, Follow-up, Aguardando, com pedido) não
+   aparece na Reativação: a equipe já está falando com a pessoa.
+4. **A semana do último pedido sai também da planilha.** Mais de 200 clientes
+   da planilha nunca pediram pelo sistema, e sem ela ficariam fora da lista.
+   Ela fica guardada à parte e **não conta no Overview** — não vira pedido
+   nem semana, que é o motivo do item 23, que continua valendo.
+5. **"Voltou" é o primeiro pedido PAGO depois da Reativação.** O cupom do
+   pedido fica registrado junto, como a campanha mais provável.
+6. **O lead que fez pedido e não pagou continua em Leads sem compra**, com o
+   pedido ao lado: pela regra do item 36, ele ainda não comprou.
+7. **A Agenda mostra só o que o sistema já faz.** Os envios automáticos de
+   menu na segunda e os lembretes de terça a quinta entram na próxima etapa.
+
+**Precisamos de vocês para a origem dos anúncios.** Em Configurações ›
+Origens há agora "Origem automática dos leads do WhatsApp":
+
+- **Qual origem o lead do WhatsApp recebe** quando chega, e **qual recebe
+  quem vem de anúncio** (Ads?). Hoje nenhuma está escolhida: o lead nasce
+  sem origem e aparece como "a conferir".
+- **As mensagens prontas dos anúncios** — o texto que o anúncio já deixa
+  escrito no WhatsApp da pessoa. Com elas, o sistema reconhece sozinho quem
+  veio do anúncio. Cada frase com pelo menos 4 letras.
+
+## 39. Pedidos de 30/12/2026 (áudios): mensagens rápidas e cartão pelo Stripe
+
+**Mensagens rápidas na caixa de Conversas**, como a barra "/" do WhatsApp
+Business. Fica assim: digitar "/" no campo de resposta abre a lista das
+respostas salvas, e a escolhida entra no campo para editar antes de mandar.
+As respostas que estão no celular **não vêm sozinhas**: o WhatsApp não deixa
+nenhuma integração ler essa lista. A equipe cadastra uma vez no sistema, ou
+nos manda o texto de cada uma e carregamos.
+
+**Cartão pelo checkout do Stripe:** quem escolhe cartão, ao fechar o pedido
+no link, vai direto para o checkout do Stripe com o valor do pedido, sem
+recorrência. Quando o pagamento entra, o pedido fica pago sozinho, e a baixa
+manual continua existindo. Antes de fazer, três perguntas:
+
+1. **Os 2,9% do cartão.** Hoje o sistema não cobra taxa nenhuma no cartão: o
+   total é o mesmo em qualquer forma de pagamento. Quem paga no cartão paga o
+   total mais 2,9%? Se sim, a taxa vira um campo da forma de pagamento, que
+   vocês mudam na tela, e aparece no resumo antes de fechar.
+2. **Acesso ao Stripe.** Quem tem acesso ao painel cria uma chave restrita,
+   que vai direto para o servidor — nunca por WhatsApp. Mandamos o passo a
+   passo.
+3. **Quem fecha o checkout sem pagar:** sugerimos que o pedido fique
+   aguardando pagamento e que a mensagem de confirmação leve o link do
+   Stripe para tentar de novo.
 
 ---
 

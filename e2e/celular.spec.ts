@@ -54,6 +54,7 @@ const TELAS = [
   ['/overview', 'Overview'],
   ['/semana', 'Semana'],
   ['/conversas', 'Conversas'],
+  ['/agenda', 'Agenda'],
   ['/clientes', 'Clientes'],
   ['/catalogo', 'Catálogo'],
   ['/catalogo?aba=menus', 'Catálogo · menus'],

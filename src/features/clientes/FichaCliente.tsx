@@ -11,6 +11,7 @@ import {
 import { SeletorRota } from './SeletorRota'
 import { BagsDoCliente } from '../montagem/BagsDoCliente'
 import { SeloStatus, SeloLead } from './selos'
+import { LembretesDaPessoa } from '../crm/Lembretes'
 
 /* Ficha do cliente. Ref: protótipo 4b.
  *
@@ -98,7 +99,8 @@ export function FichaCliente({
                     onMudou={onMudou} onErro={setErro} />
                 </dd>
               </div>
-              <Campo rotulo="Origem" valor={origem} />
+              <Campo rotulo="Origem" valor={origem}
+                dica={cliente.source_detail?.trim() || undefined} />
               <Campo
                 rotulo="Recebimento"
                 valor={cliente.fulfillment_preference === 'pickup' ? '🏠 Pick-up' : '🚚 Entrega'}
@@ -166,6 +168,10 @@ export function FichaCliente({
 
         <div className="flex flex-col gap-4">
           <StatusDaSemana clienteId={cliente.id} onMudou={reload} />
+
+          <Bloco titulo="Próximos passos" nota="lembretes do atendimento">
+            <LembretesDaPessoa pessoa={{ cliente: cliente.id }} />
+          </Bloco>
 
           <Bloco titulo="Plano e tamanho">
             {plano ? (

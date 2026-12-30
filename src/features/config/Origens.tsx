@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useQuery } from '../../lib/useQuery'
 import { EmptyState, ErrorState, Loading } from '../../ui/states'
 import {
-  alternarOrigem, clientesDaOrigem, fetchOrigens, removerOrigem, salvarOrigem, type Origem,
+  alternarOrigem, clientesDaOrigem, fetchOrigens, fetchOrigensAutomaticas, removerOrigem, salvarOrigem,
+  salvarOrigensAutomaticas, type Origem, type OrigensAutomaticas as Automaticas,
 } from './api'
 
 /* Configurações · Origens de lead. Ref: protótipo 9d.
@@ -85,6 +86,8 @@ export function Origens({ podeEditar }: { podeEditar: boolean }) {
           </p>
         </section>
       )}
+
+      <OrigensAutomaticas origens={origens} podeEditar={podeEditar} />
 
       <section className="bg-surface border border-line rounded-xl overflow-hidden">
         <header className="px-4 py-3 border-b border-line bg-surface-alt">
@@ -190,5 +193,104 @@ function Linha({
         </div>
       )}
     </li>
+  )
+}
+
+/** CRM etapa 2: com que origem o lead do WhatsApp nasce, e como se reconhece
+ *  quem chegou por anúncio. Some enquanto a migration 20261231100000 não
+ *  estiver no banco (as chaves não existem e não haveria onde gravar). */
+function OrigensAutomaticas({ origens, podeEditar }: { origens: Origem[]; podeEditar: boolean }) {
+  const { data, loading, error, reload } = useQuery(fetchOrigensAutomaticas, [])
+  if (loading) return <Loading shape="rows" label="Carregando origens automáticas…" />
+  if (error) return <ErrorState message={error} onRetry={reload} />
+  if (!data?.existe) return null
+  return <FormAutomaticas inicial={data} origens={origens} podeEditar={podeEditar} />
+}
+
+function FormAutomaticas({ inicial, origens, podeEditar }: {
+  inicial: Automaticas; origens: Origem[]; podeEditar: boolean
+}) {
+  const [whatsapp, setWhatsapp] = useState(inicial.whatsapp ?? '')
+  const [anuncio, setAnuncio] = useState(inicial.anuncio ?? '')
+  const [frases, setFrases] = useState(inicial.frases.join('\n'))
+  const [salvando, setSalvando] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const [salvo, setSalvo] = useState(false)
+
+  // a origem desativada que já estava escolhida continua na lista, senão o
+  // select mostraria outra e salvar trocaria sem ninguém ter mexido
+  const opcoes = (atual: string) => origens.filter((o) => o.active || o.id === atual)
+
+  async function salvar() {
+    setSalvando(true)
+    setErro(null)
+    setSalvo(false)
+    const { data, error } = await salvarOrigensAutomaticas({
+      whatsapp: whatsapp || null,
+      anuncio: anuncio || null,
+      frases: frases.split('\n'),
+    })
+    setSalvando(false)
+    if (error) { setErro(error.message); return }
+    setFrases((data?.frases ?? []).join('\n'))
+    setSalvo(true)
+  }
+
+  const campo = 'w-full border border-line-strong rounded-lg px-3 py-2 text-[13px] bg-surface-alt outline-none focus:border-brand disabled:opacity-60'
+  const rot = 'text-[11.5px] font-semibold text-ink-2'
+
+  return (
+    <section aria-label="Origem automática dos leads"
+      className="bg-surface border border-line rounded-xl px-4 py-3 flex flex-col gap-3">
+      <div>
+        <h2 className="text-[13.5px] font-bold text-brand">Origem automática dos leads do WhatsApp</h2>
+        <p className="text-[11.5px] text-ink-muted mt-0.5">
+          O lead nasce na primeira mensagem de quem ainda não é cliente. A origem escolhida aqui entra
+          sozinha e aparece como "origem a conferir" até alguém da equipe confirmar ou corrigir.
+        </p>
+      </div>
+      <div className="grid md:grid-cols-2 gap-3">
+        <label className="flex flex-col gap-1">
+          <span className={rot}>Quem escreve pela primeira vez</span>
+          <select aria-label="Origem de quem escreve pela primeira vez" className={campo} disabled={!podeEditar}
+            value={whatsapp} onChange={(e) => { setWhatsapp(e.target.value); setSalvo(false) }}>
+            <option value="">Sem origem: a equipe escolhe</option>
+            {opcoes(whatsapp).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className={rot}>Quem chega por anúncio</span>
+          <select aria-label="Origem de quem chega por anúncio" className={campo} disabled={!podeEditar}
+            value={anuncio} onChange={(e) => { setAnuncio(e.target.value); setSalvo(false) }}>
+            <option value="">A mesma de quem escreve pela primeira vez</option>
+            {opcoes(anuncio).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        </label>
+      </div>
+      <label className="flex flex-col gap-1">
+        <span className={rot}>
+          Frases prontas dos anúncios <span className="font-normal text-ink-muted">· uma por linha</span>
+        </span>
+        <textarea aria-label="Frases prontas dos anúncios" rows={4} className={`${campo} resize-y`}
+          disabled={!podeEditar} value={frases}
+          placeholder={'Olá! Quero saber mais sobre o LifeBox\nVi o anúncio e quero o menu da semana'}
+          onChange={(e) => { setFrases(e.target.value); setSalvo(false) }} />
+        <span className="text-[11px] text-ink-muted">
+          É o texto que o anúncio já deixa escrito no WhatsApp da pessoa. A primeira mensagem que contém
+          uma dessas frases conta como vinda de anúncio. Maiúscula, acento e pontuação não fazem
+          diferença; cada frase precisa de pelo menos 4 letras.
+        </span>
+      </label>
+      {erro && <p role="alert" className="text-[12px] text-danger">{erro}</p>}
+      {podeEditar && (
+        <div className="flex items-center gap-3">
+          <button type="button" onClick={salvar} disabled={salvando}
+            className="bg-brand hover:bg-brand-hover disabled:bg-line-strong text-cream rounded-lg px-4 py-2 text-[12.5px] font-semibold">
+            {salvando ? 'Salvando…' : 'Salvar origens automáticas'}
+          </button>
+          {salvo && <span role="status" className="text-[12px] text-ok font-semibold">✓ Salvo</span>}
+        </div>
+      )}
+    </section>
   )
 }

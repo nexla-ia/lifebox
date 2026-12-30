@@ -59,6 +59,51 @@ export async function fetchOrigens() {
   return { error: null, data: (data ?? []) as Origem[] }
 }
 
+// ------------------------------- origens automáticas (CRM etapa 2, 31/12)
+/** A origem com que o lead do WhatsApp nasce, a de quem chega por anúncio e
+ *  as frases prontas dos anúncios. `existe` é falso até a migration
+ *  20261231100000 estar no banco: sem ela não há onde gravar as duas
+ *  últimas, e a tela não oferece um campo que não grava. */
+export type OrigensAutomaticas = {
+  existe: boolean
+  whatsapp: string | null
+  anuncio: string | null
+  frases: string[]
+}
+
+export async function fetchOrigensAutomaticas() {
+  const { data, error } = await supabase.from('settings').select('key, value')
+    .in('key', ['wa_lead_source_id', 'wa_ads_source_id', 'wa_ads_frases'])
+  if (error) return { data: null, error: { message: error.message } }
+  const v = (k: string) => (data ?? []).find((r) => r.key === k)?.value
+  const id = (x: unknown) => (typeof x === 'string' && x ? x : null)
+  const frases = v('wa_ads_frases')
+  return {
+    error: null,
+    data: {
+      existe: (data ?? []).some((r) => r.key === 'wa_ads_frases'),
+      whatsapp: id(v('wa_lead_source_id')),
+      anuncio: id(v('wa_ads_source_id')),
+      frases: Array.isArray(frases) ? frases.filter((f): f is string => typeof f === 'string') : [],
+    } as OrigensAutomaticas,
+  }
+}
+
+/** Pela função, que tem o guarda de Administrador e grava o null de JSON
+ *  (a coluna `value` não aceita nulo, e um texto vazio quebraria o gatilho
+ *  que cria o lead). Devolve as frases como ficaram gravadas. */
+export async function salvarOrigensAutomaticas(o: { whatsapp: string | null; anuncio: string | null; frases: string[] }) {
+  const { data, error } = await supabase.rpc('fn_crm_salvar_origens_automaticas', {
+    p_whatsapp: o.whatsapp, p_anuncio: o.anuncio, p_frases: o.frases,
+  })
+  if (error) return { data: null, error: { message: error.message } }
+  const d = (data ?? {}) as { wa_ads_frases?: unknown }
+  return {
+    data: { frases: Array.isArray(d.wa_ads_frases) ? (d.wa_ads_frases as string[]) : [] },
+    error: null,
+  }
+}
+
 export const salvarOrigem = (o: Partial<Origem> & { name: string }) =>
   o.id
     ? supabase.from('sources').update({ name: o.name, kind: o.kind }).eq('id', o.id)

@@ -16,6 +16,7 @@ import { definirStatusSemana, dispensarDaSemana } from '../clientes/api'
 import { useAuth } from '../../lib/auth'
 import { BagsDoCliente } from '../montagem/BagsDoCliente'
 import { semanaIsoDe, somarDias } from '../../lib/datas'
+import { FunilSemana } from '../crm/FunilSemana'
 
 /* Painel da Semana. Ref: protótipo 10a (painel) e 9a (modo planilha).
  *
@@ -133,6 +134,9 @@ export function PainelSemana({
           <Quadro linhas={linhasFiltradas} onMudou={recarregar} onAbrir={onAbrirPedido}
                   inicioSemana={inicioSemana} weekId={weekId} onNovoPedido={onNovoPedido}
                   cancelados={data.cancelados} />
+          {/* CRM etapa 2: quem ainda não pediu (leads e reativação), embaixo
+              do quadro, que é quem já pediu ou costuma pedir. */}
+          <FunilSemana weekId={weekId} />
         </>
       ) : (
         <Planilha linhas={linhasFiltradas} />

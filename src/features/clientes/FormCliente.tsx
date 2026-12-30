@@ -42,6 +42,7 @@ export function FormCliente({ dados, cliente, nomeInicial, onCancelar, onSalvo }
   const [cidade, setCidade] = useState(cliente?.city ?? '')
   const [rotaId, setRotaId] = useState(cliente?.route_id ?? '')
   const [origemId, setOrigemId] = useState(cliente?.source_id ?? '')
+  const [origemDetalhe, setOrigemDetalhe] = useState(cliente?.source_detail ?? '')
   const [status, setStatus] = useState<StatusCliente>(cliente?.status ?? 'lead')
   const [fulfillment, setFulfillment] = useState<Fulfillment>(
     cliente?.fulfillment_preference ?? 'delivery',
@@ -119,6 +120,9 @@ export function FormCliente({ dados, cliente, nomeInicial, onCancelar, onSalvo }
       // só vai quando há o que dizer: mandar a coluna antes de a migration
       // chegar ao banco derrubaria o cadastro inteiro com "coluna não existe"
       ...(parceiro || cliente?.is_partner !== undefined ? { is_partner: parceiro } : {}),
+      // mesmo cuidado: a coluna chega com a migration 20261231100000
+      ...(origemDetalhe.trim() || cliente?.source_detail !== undefined
+        ? { source_detail: origemDetalhe.trim() || null } : {}),
     })
     setSalvando(false)
 
@@ -226,6 +230,13 @@ export function FormCliente({ dados, cliente, nomeInicial, onCancelar, onSalvo }
           </div>
         </div>
       </div>
+
+      <label>
+        <span className={rot}>Campanha, influenciador ou parceiro <span className="font-normal text-ink-muted">· o detalhe da origem, se houver</span></span>
+        <input aria-label="Campanha, influenciador ou parceiro" className={campo} value={origemDetalhe}
+               maxLength={200} onChange={(e) => setOrigemDetalhe(e.target.value)}
+               placeholder="Ex.: Black Friday, @influenciadora, academia do bairro" />
+      </label>
 
       <div className="grid md:grid-cols-3 gap-3 items-end">
         <label><span className={rot}>Plano padrão <span className="font-normal text-ink-muted">· puxa na renovação</span></span>
