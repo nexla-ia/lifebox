@@ -1354,6 +1354,25 @@ Supabase, porque o rollback desfaz a fila do pg_net.
 `e2e/envios.spec.ts` só LÊ. Ligar rotina, salvar ritmo ou mandar cobrança
 mandaria WhatsApp para cliente de verdade pelas horas seguintes.
 
+**O prompt da IA mora no n8n e foi ensaiado** (30/12/2026), num fluxo
+descartável com os mesmos nós e só a OpenAI, sem banco nem WhatsApp: os
+quatro modelos, três vezes cada, e seis lembretes. Três coisas mudaram o
+resultado, e valem para mexer no prompt:
+
+- **A IA não sabe em que a variável vira.** Escrevia "encerra em
+  {fechamento}" e "no dia {data_entrega}", que chegam como "em sexta (01/01)
+  às 6 PM". O prompt descreve cada uma, SEM exemplo com número: exemplo
+  concreto vaza (seção do bot), e aqui o validador ainda recusaria o número.
+- **"A mesma ideia" não segurou o sentido.** Uma versão do último dia tirou o
+  "hoje é o último dia". O validador não vê perda de sentido; quem segura é a
+  regra do prompt de que nada some, prazo e urgência inclusive.
+- **Um estilo sorteado por pedido deu duas versões IDÊNTICAS em três
+  lembretes**, que é exatamente o padrão que se quer evitar. Dois estilos
+  sorteados e temperatura 1,1 deram seis diferentes em seis.
+
+Mudou o prompt, rode o ensaio de novo antes de confiar: o que sai dali vai
+para o cliente sem ninguém ler.
+
 ## Montagem e bags
 
 Marcar **Montado** e registrar o envio da bag são a mesma operação

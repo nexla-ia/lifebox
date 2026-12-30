@@ -55,13 +55,16 @@ Ao mesmo tempo, o n8n pede até 10 textos por minuto
 
 ## O que falta
 
-- [ ] Aplicar a migration no Supabase, conferir a divergência e rodar a
-  suíte SQL lá.
-- [ ] Criar o fluxo "lifebox - disparos" no n8n e ligá-lo. Ligado, ele só bate
-  o relógio: nada sai enquanto as rotinas estiverem desligadas.
-- [ ] Preencher o endereço do site em Envios › Ritmo do envio (os links das
-  mensagens saem dele).
+- [x] Migration aplicada no Supabase (30/12/2026): esquema idêntico ao das
+  migrations, 864 linhas nos dois sentidos, e a suíte SQL passando lá.
+- [x] Fluxo "lifebox - disparos" criado e ligado no n8n (30/12/2026). O
+  relógio bate a cada minuto; nada sai enquanto as rotinas estiverem
+  desligadas. Prompt ensaiado com os quatro modelos (ver CLAUDE.md).
+- [x] Endereço do site preenchido com o do link público
+  (`https://lifebox-sage.vercel.app`); a equipe troca em Envios › Ritmo do envio.
 - [ ] A cliente revisar os textos e ligar as rotinas que quiser (item 40).
+- [x] `e2e/envios.spec.ts`, o celular e o menu da Operação contra o banco
+  dela (30/12/2026), só leitura.
 
 ## Próximas etapas
 
