@@ -667,6 +667,100 @@ begin
   raise notice 'FORMA DE PAGAMENTO OK';
 end $pagamento$;
 
+-- ------------------------- pedido minimo do link, em produtos (30/12/2026)
+-- Entrou um Personalizado de $49.84 com a entrega; a cliente quer minimo em
+-- PRODUTOS, sem a entrega. O numero sai do preco do pedido, nao do seed.
+do $minimo_link$
+declare
+  v_plan uuid; v_s uuid; v_d uuid; v_pm uuid; v_zip text;
+  v_itens jsonb; v_prev jsonb; v_prod int; r jsonb; v_base jsonb;
+  v_adm uuid := gen_random_uuid(); v_op uuid := gen_random_uuid();
+begin
+  select id into v_plan from plans  where name_en = 'TEST LINK';
+  select id into v_s    from sizes  where code = 'S';
+  select id into v_d    from dishes where name_en = 'Link dish';
+  select id into v_pm   from payment_methods where name_pt = 'Venmo teste';
+  select zip into v_zip from zip_codes where active and min_order_cents is null order by zip limit 1;
+  v_itens := jsonb_build_array(jsonb_build_object('type','dish','dish_id',v_d,'qty',5));
+  v_base  := jsonb_build_object('kind','plan','plan_id',v_plan,'size_id',v_s,'items',v_itens);
+  delete from public_requests where created_at <= now();
+
+  raise notice 'minimo: nasce sem, e a previa diz quanto ha em produtos';
+  v_prev := fn_link_precificar(v_base || jsonb_build_object('fulfillment','pickup'));
+  perform assert_eq(v_prev->>'min_order_cents', null, 'nasce sem minimo');
+  perform assert_eq(fn_link_catalogo()->>'min_order_cents', null, 'o catalogo tambem');
+  v_prod := (v_prev->>'produtos_cents')::int;
+  perform assert_eq(v_prod, (v_prev->>'taxable_cents')::int + (v_prev->>'non_taxable_cents')::int,
+                    'produtos = tributavel + nao tributavel, sem tax e sem entrega');
+
+  raise notice 'minimo: so o Administrador grava, e zero nao existe';
+  insert into auth.users (id, email) values (v_op, 'min.op@teste.local');
+  update profiles set role = 'operacao', status = 'ativo' where id = v_op;
+  perform set_config('request.jwt.claim.sub', v_op::text, true);
+  begin
+    perform fn_salvar_pedido_minimo(5000);
+    raise exception 'FALHOU: a Operacao gravou o minimo';
+  exception when sqlstate 'LB403' then raise notice '  ok  recusa a Operacao';
+  end;
+  insert into auth.users (id, email) values (v_adm, 'min.adm@teste.local');
+  update profiles set role = 'admin', status = 'ativo' where id = v_adm;
+  perform set_config('request.jwt.claim.sub', v_adm::text, true);
+  begin
+    perform fn_salvar_pedido_minimo(0);
+    raise exception 'FALHOU: aceitou minimo zero';
+  exception when sqlstate 'LB400' then raise notice '  ok  recusa zero';
+  end;
+  perform fn_salvar_pedido_minimo(v_prod + 1);
+  perform set_config('request.jwt.claim.sub', '', true);
+
+  raise notice 'minimo: a previa mostra e nao recusa';
+  v_prev := fn_link_precificar(v_base || jsonb_build_object('fulfillment','pickup'));
+  perform assert_eq((v_prev->>'min_order_cents')::int, v_prod + 1, 'a previa devolve o minimo');
+  perform assert_eq(v_prev->>'total_cents' is not null, true, 'e o resumo continua inteiro');
+  perform assert_eq((fn_link_catalogo()->>'min_order_cents')::int, v_prod + 1,
+                    'o catalogo avisa antes de montar o pedido');
+
+  raise notice 'minimo: abaixo dele o link recusa, em retirada tambem';
+  begin
+    perform fn_link_criar_pedido(v_base || jsonb_build_object(
+      'phone','+15085550171','first_name','Minimo','fulfillment','pickup','payment_method_id',v_pm));
+    raise exception 'FALHOU: fechou abaixo do minimo';
+  exception when sqlstate 'LB427' then raise notice '  ok  %', sqlerrm;
+  end;
+
+  raise notice 'minimo: entrega e tax nao contam';
+  begin
+    perform fn_link_criar_pedido(v_base || jsonb_build_object(
+      'phone','+15085550172','first_name','Minimo','fulfillment','delivery',
+      'street_address','1 Test St','zip_code',v_zip,'payment_method_id',v_pm));
+    raise exception 'FALHOU: a entrega contou para o minimo';
+  exception when sqlstate 'LB427' then raise notice '  ok  com entrega, recusa igual';
+  end;
+
+  raise notice 'minimo: o cupom nao tira o pedido do minimo';
+  insert into coupons (code, percent_off, link_enabled) values ('MINTESTE', 10, true);
+  v_prev := fn_link_precificar(v_base || jsonb_build_object('fulfillment','pickup','coupon_code','MINTESTE'));
+  perform assert_eq((v_prev->>'discount_cents')::int > 0, true, 'o cupom deu desconto');
+  perform assert_eq((v_prev->>'produtos_cents')::int, v_prod, 'produtos contam antes do cupom');
+
+  raise notice 'minimo: no valor exato, fecha';
+  perform set_config('request.jwt.claim.sub', v_adm::text, true);
+  perform fn_salvar_pedido_minimo(v_prod);
+  perform set_config('request.jwt.claim.sub', '', true);
+  r := fn_link_criar_pedido(v_base || jsonb_build_object(
+    'phone','+15085550173','first_name','Minimo','fulfillment','pickup','payment_method_id',v_pm));
+  perform assert_eq(r->>'code' is not null, true, 'no minimo exato o pedido fecha');
+
+  raise notice 'minimo: em branco tira o minimo';
+  perform set_config('request.jwt.claim.sub', v_adm::text, true);
+  perform fn_salvar_pedido_minimo(null);
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform assert_eq(fn_link_catalogo()->>'min_order_cents', null, 'voltou a nao ter');
+  perform assert_eq((select value from settings where key = 'min_order_cents'), 'null'::jsonb,
+                    'gravado como null de JSON, nao como zero');
+  raise notice 'PEDIDO MINIMO DO LINK OK';
+end $minimo_link$;
+
 -- ---------------------------------------------------- a porta e so a funcao
 -- Os dois ambientes barram o anon de formas diferentes, e as duas valem:
 -- no cluster local ele nao tem GRANT e leva 42501; no Supabase o bootstrap ja

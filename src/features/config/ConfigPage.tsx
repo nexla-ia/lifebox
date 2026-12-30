@@ -70,7 +70,7 @@ export function ConfigPage() {
         ))}
       </nav>
 
-      {aba === 'link' ? <LinkPublico />
+      {aba === 'link' ? <LinkPublico podeEditar={podeEditar} />
         : aba === 'zips' ? <ZipCodes podeEditar={podeEditar} />
         : aba === 'origens' ? <Origens podeEditar={podeEditar} />
         : aba === 'cutoff' ? <Cutoff podeEditar={podeEditar} />

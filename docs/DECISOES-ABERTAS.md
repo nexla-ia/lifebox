@@ -975,6 +975,35 @@ o pedido cancelado por falta de pagamento contava como convertido. Vale agora
 o que vocês decidiram: só pedido pago converte. Se um pagamento for desfeito
 por engano e não sobrar outro pedido pago, a conversão sai junto.
 
+## 37. Pedido mínimo do link (30/12/2026)
+
+Pedido de vocês, em áudio: "o pedido mínimo é $50 de produtos, mais a taxa de
+entrega de $10; precisa barrar". O caso que fez a regra: um Personalizado de
+três marmitas Large, $37,23 em pratos, que fechou pelo link em $49,84 com tax e
+entrega.
+
+O valor fica em **Configurações › Link público › Pedido mínimo do link**, e só
+o Administrador muda. Abaixo dele o link mostra quanto falta e não deixa
+fechar; o Personalizado avisa o mínimo já na escolha dos pratos.
+
+Para fazer funcionar, adotamos o seguinte. Se algum ponto não for o que vocês
+querem, é só dizer:
+
+1. **Conta só o que é comida:** refeições, breakfasts e adicionais, pelo preço
+   do cardápio. Entrega e tax ficam de fora.
+2. **Antes do cupom.** Quem tem $55 em produtos e um cupom de 10% continua
+   passando: o cupom é de vocês, e barrar quem o usa seria contra a promoção.
+3. **Vale também para quem retira na cozinha.** O áudio falou da entrega;
+   entendemos "pedido mínimo" como regra do pedido, não da viagem.
+4. **Só no link.** Pela ficha de lançar, a equipe lança o que quiser.
+5. **O mínimo por ZIP continua à parte:** os 13 ZIPs com mínimo de $100 seguem
+   valendo sobre o total, como antes.
+
+Na prática, hoje nenhum plano fica abaixo de $50 (o mais barato é $56). Quem
+sente a regra é o Personalizado: com os preços de agora, 4 Small dão $42,76 e
+não fecham; 5 Small dão $53,45 e fecham. É o "mínimo de 5 refeições" do item
+35.8, agora com trava.
+
 ---
 
 ## Sobre o catálogo

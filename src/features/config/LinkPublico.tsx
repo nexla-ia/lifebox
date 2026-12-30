@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { apenasDecimal } from '../../lib/numero'
+import { parseMoney } from '../../lib/precos'
+import { money } from '../../lib/supabase'
 import { useQuery } from '../../lib/useQuery'
 import { ErrorState, Loading } from '../../ui/states'
-import { fetchProntidaoLink } from './api'
+import { fetchPedidoMinimo, fetchProntidaoLink, salvarPedidoMinimo } from './api'
 
 /* Configurações · Link público. Ref: §9.7, telas 6e e 6k.
  *
@@ -12,7 +15,7 @@ import { fetchProntidaoLink } from './api'
  * dá para fechar pedido agora? Quatro coisas derrubam o link em silêncio, e
  * cada uma de um jeito diferente. */
 
-export function LinkPublico() {
+export function LinkPublico({ podeEditar }: { podeEditar: boolean }) {
   const { data, loading, error, reload } = useQuery(fetchProntidaoLink, [])
   const [copiado, setCopiado] = useState<string | null>(null)
 
@@ -99,6 +102,8 @@ export function LinkPublico() {
         </p>
       </section>
 
+      <PedidoMinimo podeEditar={podeEditar} />
+
       {s && (
         <section className={`border rounded-xl px-4 py-3 text-[12.5px] ${
           s.aberto ? 'bg-ok-bg border-ok-line text-ok' : 'bg-warn-bg border-warn-line text-warn'}`}>
@@ -154,6 +159,86 @@ export function LinkPublico() {
         Abrir o link numa aba nova ↗
       </a>
     </div>
+  )
+}
+
+/** Pedido mínimo do link, em produtos (áudio da cliente, 30/12/2026: entrou
+ *  um Personalizado de $49.84 com a entrega). Quem grava é
+ *  fn_salvar_pedido_minimo, com o guarda de Administrador. */
+function PedidoMinimo({ podeEditar }: { podeEditar: boolean }) {
+  const { data, loading, error, reload } = useQuery(fetchPedidoMinimo, [])
+  const [texto, setTexto] = useState('')
+  const [salvando, setSalvando] = useState(false)
+  const [aviso, setAviso] = useState<string | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (data) setTexto(data.cents == null ? '' : (data.cents / 100).toFixed(2))
+  }, [data])
+
+  if (loading) return <Loading shape="cards" label="Carregando o pedido mínimo…" />
+  if (error) return <ErrorState message={error} onRetry={reload} />
+  // sem a chave no banco (migration ainda não aplicada) o campo não gravaria
+  if (!data?.existe) return null
+
+  const novo = texto.trim() === '' ? null : parseMoney(texto)
+  const invalido = texto.trim() !== '' && (novo === null || novo <= 0)
+  const mudou = !invalido && novo !== data.cents
+
+  async function salvar() {
+    setSalvando(true); setErro(null); setAviso(null)
+    const { error } = await salvarPedidoMinimo(novo)
+    setSalvando(false)
+    if (error) { setErro(error.message); return }
+    setAviso(novo == null
+      ? 'Salvo. O link não tem mais pedido mínimo.'
+      : `Salvo. O link pede no mínimo ${money(novo)} em produtos.`)
+    reload()
+  }
+
+  return (
+    <section className="bg-surface border border-line rounded-xl px-4 py-4 flex flex-col gap-3">
+      <h2 className="text-[13.5px] font-bold text-brand">Pedido mínimo do link</h2>
+      <p className="text-[11.5px] text-ink-3 leading-relaxed">
+        Valor mínimo em produtos (refeições, breakfasts e adicionais pelo preço do cardápio),
+        sem contar a entrega e o tax, e antes do cupom. Vale para entrega e para retirada.
+        Abaixo dele o link mostra quanto falta e não deixa fechar. Em branco, não há mínimo.
+      </p>
+      <p className="text-[11.5px] text-ink-muted leading-relaxed">
+        Vale só para o link: pela ficha de lançar, a equipe lança qualquer valor. O mínimo
+        por ZIP, na aba ZIP Codes, continua valendo à parte, sobre o total do pedido.
+      </p>
+      <div className="flex gap-3 flex-wrap items-end">
+        <label className="flex flex-col gap-1">
+          <span className="text-[11.5px] font-semibold text-ink-2">Mínimo em produtos ($)</span>
+          <input aria-label="Pedido mínimo do link" value={texto} inputMode="decimal"
+            disabled={!podeEditar} placeholder="sem mínimo"
+            onChange={(e) => setTexto(apenasDecimal(e.target.value))}
+            className="w-32 border border-line-strong rounded-lg px-3 py-2 text-[16px] md:text-[13px] bg-surface-alt outline-none focus:border-brand tnum disabled:text-ink-muted" />
+        </label>
+        {podeEditar && (
+          <button onClick={salvar} disabled={!mudou || salvando}
+            className="bg-brand hover:bg-brand-hover disabled:bg-line-strong text-cream rounded-lg px-4 py-2 text-[12.5px] font-semibold">
+            {salvando ? 'Salvando…' : 'Salvar mínimo'}
+          </button>
+        )}
+      </div>
+      {invalido && (
+        <p role="alert" className="text-[12px] text-danger">
+          Digite um valor maior que zero, ou deixe em branco para não ter mínimo.
+        </p>
+      )}
+      {aviso && (
+        <div role="status" className="bg-ok-bg border border-ok-line text-ok rounded-lg px-3 py-2 text-[12px]">
+          ✅ {aviso}
+        </div>
+      )}
+      {erro && (
+        <div role="alert" className="bg-danger-bg border border-danger-line text-danger rounded-lg px-3 py-2 text-[12px]">
+          {erro}
+        </div>
+      )}
+    </section>
   )
 }
 

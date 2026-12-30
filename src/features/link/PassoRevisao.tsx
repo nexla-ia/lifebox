@@ -100,6 +100,11 @@ export function PassoRevisao({
     setCupomDigitado('')
   }
 
+  // Pedido mínimo em produtos (áudio da cliente, 30/12/2026). Os dois números
+  // vêm da prévia do servidor; aqui só se mostra a diferença entre eles.
+  const minimo = preco?.min_order_cents ?? null
+  const faltaMinimo = preco && minimo != null ? Math.max(0, minimo - (preco.produtos_cents ?? 0)) : 0
+
   const plano = catalogo.plans.find((p) => p.id === escolha.plan_id)
   const tamanho = catalogo.sizes.find((s) => s.id === escolha.size_id)
   const linhaPlano = preco?.lines.find((l) => l.item_type === 'plan_base') ?? null
@@ -309,6 +314,17 @@ export function PassoRevisao({
         </section>
       )}
 
+      {/* abaixo do mínimo o servidor recusa (LB427); a revisão diz quanto
+          falta e leva de volta aos pratos, em vez de deixar o botão morto */}
+      {faltaMinimo > 0 && minimo != null && (
+        <Aviso tom="warn">
+          {t.minimoFalta.replace('{valor}', money(minimo)).replace('{falta}', money(faltaMinimo))}
+          <button onClick={() => onEditar('pratos')} className="block mt-1.5 underline font-semibold">
+            {t.minimoAdicionar}
+          </button>
+        </Aviso>
+      )}
+
       {catalogo.payment_methods.length > 0 && (
         <section className="bg-surface border border-line rounded-xl px-4 py-3">
           <Grupo label={t.formaPagamento}>
@@ -339,7 +355,7 @@ export function PassoRevisao({
       )}
 
       <BotaoPrincipal onClick={onConfirmar}
-        disabled={!preco || confirmando || faltaPagamento}>
+        disabled={!preco || confirmando || faltaPagamento || faltaMinimo > 0}>
         {confirmando ? t.enviando : t.confirmar}
       </BotaoPrincipal>
 

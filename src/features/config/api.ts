@@ -110,6 +110,25 @@ export async function fetchEnderecoCozinha() {
   return { data: { street: v.street ?? '', city: v.city ?? '' }, error: null }
 }
 
+// --------------------------------------- pedido mínimo do link (30/12/2026)
+/** Em produtos, sem entrega e sem tax; `cents: null` é "sem mínimo". A chave
+ *  falta até a migration 20261230120000 estar no banco: `existe` diz isso, e
+ *  a tela não oferece um campo que não grava. */
+export async function fetchPedidoMinimo() {
+  const { data, error } = await supabase
+    .from('settings').select('value').eq('key', 'min_order_cents').maybeSingle()
+  if (error) return { data: null, error: { message: error.message } }
+  const v = data?.value
+  return { data: { existe: data != null, cents: typeof v === 'number' ? v : null }, error: null }
+}
+
+/** Pela função, que tem o guarda de Administrador dentro e grava o null de
+ *  JSON (a coluna `value` não aceita nulo). */
+export async function salvarPedidoMinimo(cents: number | null) {
+  const { error } = await supabase.rpc('fn_salvar_pedido_minimo', { p_cents: cents })
+  return { error: error ? { message: error.message } : null }
+}
+
 /** Confere a linha que voltou: sem ser Administrador, a RLS devolve zero
  *  linhas e nenhum erro, e a tela diria "salvo" sem ter salvo. */
 export async function salvarEnderecoCozinha(street: string, city: string) {

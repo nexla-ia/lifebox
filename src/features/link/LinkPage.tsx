@@ -156,6 +156,8 @@ export function LinkPage() {
           : cod === 'LB429' ? t.erroLimite
           : cod === 'LB423' ? t.erroFechado
           : cod === ERRO.semFormaPagamento ? t.erroPagamento
+          : cod === ERRO.pedidoMinimo && cat.min_order_cents != null
+            ? t.erroMinimo.replace('{valor}', money(cat.min_order_cents))
           : cod === 'LB422' ? t.naoEntregamos
           : cod === 'LB400' ? t.erroTelefone
           : error?.message ?? t.erroGenerico,

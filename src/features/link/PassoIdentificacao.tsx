@@ -114,7 +114,11 @@ export function PassoIdentificacao({
           city: data.city ?? '',
           delivery_notes: data.delivery_notes ?? '',
         }))
-        setEditandoEndereco(false)
+        // Cadastro sem rua ou sem ZIP abre os campos. O resumo "Entregar em…",
+        // que é onde mora o "Alterar endereço", só aparece com rua: fechado,
+        // a tela pedia endereço e ZIP sem ter onde digitar (áudio da cliente,
+        // 30/12/2026).
+        setEditandoEndereco(!(data.street_address?.trim() && normalizarZip(data.zip_code ?? '')))
         if (data.zip_code) void conferirZip(data.zip_code, false)
       } else {
         setDados((p) => ({
@@ -134,7 +138,9 @@ export function PassoIdentificacao({
     if (!z) { setZip({ estado: 'vazio' }); return }
     setZip({ estado: 'conferindo' })
     const { data } = await consultarZipAtendido(z)
-    if (!data?.atende) { setZip({ estado: 'fora' }); return }
+    // ZIP do cadastro que deixou de ser atendido: abre os campos para a
+    // pessoa trocar, senão a pendência "fora da área" ficava sem saída
+    if (!data?.atende) { setZip({ estado: 'fora' }); setEditandoEndereco(true); return }
     setZip({
       estado: 'atende', city: data.city ?? '', rota: data.rota ?? '',
       minimo: data.min_order_cents ?? null,

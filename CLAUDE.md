@@ -934,6 +934,25 @@ cidade nem motivo. Debounce de 500ms porque `fn_link_zip` tem limite por IP. O
 atendido sem cidade em `zip_codes` deixava um campo vazio que não aceitava
 digitação. Agora fica editável, com o aviso de escrever à mão.
 
+**Cadastro achado pelo telefone sem rua ou sem ZIP abre os campos** (áudio
+da cliente, 30/12/2026). Com cadastro, os campos ficam fechados atrás do
+resumo "Entregar em…", que é onde mora o "Alterar endereço" — e o resumo só
+aparece com rua. Quem tinha cadastro sem endereço via "ainda precisamos de
+seu endereço e seu ZIP code" sem ter onde digitar. ZIP guardado que deixou
+de ser atendido também abre os campos.
+
+**Pedido mínimo do link, em PRODUTOS** (`settings.min_order_cents`, migration
+20261230120000, DECISOES item 37). Refeições, breakfasts e adicionais pelo
+preço do cardápio: sem entrega, sem tax, antes do cupom
+(`fn_link_produtos_cents`), em entrega e em retirada. Só o link; a equipe
+lança qualquer valor. Convive com o mínimo por ZIP, que segue sobre o total.
+A prévia NÃO recusa: devolve `min_order_cents` e `produtos_cents`, e a
+revisão diz quanto falta e trava o botão — recusar ali trocaria o resumo
+inteiro por um erro. Quem recusa é o fechamento, com **LB427**. Nasce nulo;
+o número é posto em Configurações › Link público, por
+`fn_salvar_pedido_minimo` (`value` não aceita nulo, e "sem mínimo" é o null
+de JSON).
+
 **Grupo de botões não vai dentro de `<label>`** (`Grupo` em `link/ui.tsx`). O
 label envolvendo botões cola o texto dela no nome acessível de CADA um —
 "Como você quer receber? 🏠 Retirar…" — e aí dois botões diferentes casam com

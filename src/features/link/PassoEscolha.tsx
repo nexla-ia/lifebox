@@ -142,7 +142,16 @@ export function PassoPlano({
         </div>
       )}
 
-      {escolha.kind === 'custom' && <Aviso tom="info">✎ {t.personalizadoNota}</Aviso>}
+      {escolha.kind === 'custom' && (
+        <Aviso tom="info">
+          ✎ {t.personalizadoNota}
+          {catalogo.min_order_cents != null && (
+            <strong className="block mt-1">
+              {t.minimoNota.replace('{valor}', money(catalogo.min_order_cents))}
+            </strong>
+          )}
+        </Aviso>
+      )}
 
       <BotaoPrincipal onClick={onAvancar} disabled={!podeAvancar}>
         {t.escolherPratos}
@@ -306,6 +315,12 @@ export function PassoPratos({
           servidor recusaria (LB424), e a frase não promete valor nenhum. */}
       {bkfAvulso && unitAvulso !== null && (
         <Aviso tom="info">🥐 {t.bkfOpcional.replace('{preco}', money(unitAvulso))}</Aviso>
+      )}
+
+      {/* no Personalizado o mínimo aparece de novo onde se escolhe: é ali que
+          a pessoa decide quantas marmitas leva */}
+      {custom && !bkfEtapa && catalogo.min_order_cents != null && (
+        <Aviso tom="info">{t.minimoNota.replace('{valor}', money(catalogo.min_order_cents))}</Aviso>
       )}
 
       {/* etapa sem item nenhum no menu da semana: sem isto a página fica

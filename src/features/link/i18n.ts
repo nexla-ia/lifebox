@@ -183,6 +183,10 @@ export const T = {
     erroLimite: 'Too many attempts. Please wait a few minutes.',
     erroFechado: 'Orders for this week just closed.',
     erroPagamento: 'Choose how you want to pay.',
+    minimoNota: 'Minimum order: {valor} in food (delivery not included).',
+    minimoFalta: 'Minimum order is {valor} in food, before delivery and tax. Add {falta} more to place your order.',
+    minimoAdicionar: 'Add more items',
+    erroMinimo: 'Minimum order is {valor} in food, before delivery and tax.',
     voltar: 'Back',
   },
 
@@ -338,6 +342,10 @@ export const T = {
     erroLimite: 'Muitas tentativas. Aguarde alguns minutos.',
     erroFechado: 'Os pedidos desta semana acabaram de fechar.',
     erroPagamento: 'Escolha a forma de pagamento.',
+    minimoNota: 'Pedido mínimo: {valor} em produtos (sem contar a entrega).',
+    minimoFalta: 'O pedido mínimo é de {valor} em produtos, sem a entrega e o tax. Faltam {falta} para fechar.',
+    minimoAdicionar: 'Adicionar mais itens',
+    erroMinimo: 'O pedido mínimo é de {valor} em produtos, sem a entrega e o tax.',
     voltar: 'Voltar',
   },
 } satisfies Record<Idioma, Record<string, string>>

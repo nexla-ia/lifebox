@@ -90,6 +90,9 @@ export const enderecoCozinha = (e: EnderecoCozinha | undefined): string | null =
 export type CatalogoLink = {
   tax_rate: number
   delivery_fee_cents: number
+  /** pedido mínimo em produtos (migration 20261230120000); nulo = sem mínimo.
+   *  Opcional até a migration estar no banco */
+  min_order_cents?: number | null
   pickup_window: Janela
   kitchen_address?: EnderecoCozinha
   delivery_window: Janela
@@ -132,6 +135,10 @@ export type Preco = {
   discount_cents?: number
   coupon_code?: string | null
   taxable_bruto_cents?: number
+  /** o mínimo em produtos e quanto o pedido tem em produtos (sem entrega,
+   *  sem tax, antes do cupom). A prévia não recusa: a revisão diz quanto falta */
+  min_order_cents?: number | null
+  produtos_cents?: number
   // contagens que o servidor derivou dos itens — o front não soma nada (§2),
   // só mostra o que voltou
   meals_qty: number
@@ -165,6 +172,8 @@ export const ERRO = {
   cupomInvalido: 'LB425',
   /** forma de pagamento faltando ou desligada (migration 20261229100000) */
   semFormaPagamento: 'LB426',
+  /** abaixo do pedido mínimo em produtos (migration 20261230120000) */
+  pedidoMinimo: 'LB427',
 } as const
 
 export type CodigoErro = (typeof ERRO)[keyof typeof ERRO] | 'desconhecido'
